@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { compareVersions, planUpdate, isReleaseDownload, isPlainAssetName, checksumFromYml, type GithubRelease, type InstallContext } from './updateCore'
+import { compareVersions, planUpdate, isReleaseDownload, isPlainAssetName, checksumFromYml, versionFromYml, type GithubRelease, type InstallContext } from './updateCore'
 
 const dl = (name: string, tag = 'v1.2.0') => `https://github.com/Naftaliro/worldbox-suite/releases/download/${tag}/${name}`
 const asset = (name: string, url = dl(name)) => ({ name, browser_download_url: url, size: 100 })
@@ -40,6 +40,19 @@ describe('planUpdate', () => {
     const plan = planUpdate(release(), '1.1.0', win)
     expect(plan).toMatchObject({ available: true, latestVersion: '1.2.0', method: 'win-setup', releaseNotes: 'notes' })
     expect(plan.asset?.name).toBe('WorldBox-Studio-Setup-1.2.0.exe')
+    // latest.yml comes along: unsigned builds trust the installer by its sha512
+    expect(plan.checksumAsset?.name).toBe('latest.yml')
+  })
+
+  it('installed Windows copy still plans the setup without latest.yml (signed builds can use it)', () => {
+    const plan = planUpdate(release({ assets: [asset('WorldBox-Studio-Setup-1.2.0.exe')] }), '1.1.0', win)
+    expect(plan.method).toBe('win-setup')
+    expect(plan.checksumAsset).toBeUndefined()
+  })
+
+  it("never takes a latest.yml from somewhere else", () => {
+    const plan = planUpdate(release({ assets: [asset('WorldBox-Studio-Setup-1.2.0.exe'), asset('latest.yml', 'https://evil.example/latest.yml')] }), '1.1.0', win)
+    expect(plan.checksumAsset).toBeUndefined()
   })
 
   it('portable Windows copy gets the release page (its app.asar and mod packs carry no signature)', () => {
@@ -115,5 +128,17 @@ describe('checksumFromYml', () => {
   it('null for a file it does not list', () => {
     expect(checksumFromYml(yml, 'other.AppImage')).toBeNull()
     expect(checksumFromYml('', 'x')).toBeNull()
+  })
+})
+
+describe('versionFromYml', () => {
+  it('reads the version the checksums belong to', () => {
+    expect(versionFromYml(['version: 1.2.0', 'files:', '  - url: a.exe'].join('\n'))).toBe('1.2.0')
+    expect(versionFromYml("version: '1.2.0'")).toBe('1.2.0')
+  })
+  it('null without a plain x.y.z version line', () => {
+    expect(versionFromYml('files: []')).toBeNull()
+    expect(versionFromYml('version: 1.2.0-beta')).toBeNull()
+    expect(versionFromYml('  version: 1.2.0')).toBeNull()
   })
 })

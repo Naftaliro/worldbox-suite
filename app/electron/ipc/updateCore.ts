@@ -54,7 +54,7 @@ export interface UpdatePlan {
   method: UpdateMethod
   // the file to download (absent for manual)
   asset?: GithubAsset
-  // electron-builder's latest*.yml for the asset, with its sha512 (AppImage)
+  // electron-builder's latest*.yml for the asset, with its sha512 (AppImage, Windows setup)
   checksumAsset?: GithubAsset
 }
 
@@ -95,6 +95,7 @@ export const assetPatterns = {
   winZip: /^WorldBox-Studio-\d+\.\d+\.\d+-win\.zip$/i,
   appImage: (arch: string) => new RegExp(`^WorldBox-Studio-\\d+\\.\\d+\\.\\d+-linux-${linuxArch(arch)}\\.AppImage$`, 'i'),
   linuxYml: /^latest-linux(-arm64)?\.yml$/i,
+  winYml: /^latest\.yml$/i,
 }
 
 export function planUpdate(release: GithubRelease, currentVersion: string, ctx: InstallContext): UpdatePlan {
@@ -112,7 +113,10 @@ export function planUpdate(release: GithubRelease, currentVersion: string, ctx: 
 
   if (ctx.platform === 'win32') {
     const setup = find(assetPatterns.winSetup, 'exe')
-    if (ctx.installedWithSetup && setup) return { ...base, method: 'win-setup', asset: setup }
+    // electron-builder's latest.yml has the installer's sha512: what an unsigned build trusts
+    // its updates by (see installerProblem in winScripts.ts)
+    const yml = release.assets.find(a => assetPatterns.winYml.test(a.name) && isReleaseDownload(a.browser_download_url, 'yml'))
+    if (ctx.installedWithSetup && setup) return { ...base, method: 'win-setup', asset: setup, ...(yml ? { checksumAsset: yml } : {}) }
   }
   if (ctx.platform === 'linux' && ctx.appImagePath) {
     const image = find(assetPatterns.appImage(ctx.arch), 'AppImage')
@@ -148,6 +152,12 @@ export function checksumFromYml(yml: string, fileName: string): { sha512: string
     return sha512 ? { sha512, size } : null
   }
   return null
+}
+
+/** The `version:` line at the top of a latest*.yml (which build the checksums belong to) */
+export function versionFromYml(yml: string): string | null {
+  const m = /^version:\s*['"]?(\d+\.\d+\.\d+)['"]?\s*$/m.exec(yml)
+  return m ? m[1] : null
 }
 
 // What the window is shown about updates (one state, pushed from the main process)

@@ -202,6 +202,47 @@ export function signedByUs(sig: SignatureInfo): boolean {
     && Array.isArray(sig.eku) && sig.eku.includes(ARTIFACT_SIGNING_EKU) && sig.eku.includes(CODE_SIGNING_EKU)
 }
 
+// ── Unsigned builds ──────────────────────────────────────────────────────────
+//
+// Releases are built unsigned until code signing is set up again. An unsigned app can't ask its
+// updates for a signature it doesn't have itself, so it trusts them by the release's own
+// checksum instead: latest.yml (electron-builder's, from the same GitHub release, over https)
+// lists the installer's sha512 and size. A signed app never goes back to that: once a copy is
+// signed by RELEASE_SIGNER, every update has to be too.
+
+// 'signature': updates must be signed by us. 'checksum': latest.yml's sha512 is enough
+export type InstallerTrust = 'signature' | 'checksum'
+
+/**
+ * How this copy of the app trusts its updates, from its own exe's signature. Only a copy that
+ * Windows says is plainly NotSigned gets 'checksum'; signed by us, signed by anyone else, a
+ * broken signature or a check that couldn't run (null) all keep 'signature'
+ */
+export function installerTrust(self: SignatureInfo | null): InstallerTrust {
+  if (self && self.status === 'NotSigned' && !self.signer) return 'checksum'
+  return 'signature'
+}
+
+// What comparing the download with latest.yml found
+export type ChecksumResult = 'match' | 'mismatch' | 'missing'
+
+/**
+ * What's wrong with a downloaded installer, null when it can run. A checksum that doesn't
+ * match always stops it. One signed by us is always fine. Otherwise a 'signature' copy refuses
+ * it, and a 'checksum' copy needs the checksum to match and no broken signature on it (a
+ * signature that's there but not Valid means the file was changed after it was signed)
+ */
+export function installerProblem(trust: InstallerTrust, sig: SignatureInfo | null, checksum: ChecksumResult): string | null {
+  if (checksum === 'mismatch') return "The downloaded installer doesn't match the release's checksum, so it won't be run."
+  if (sig && signedByUs(sig)) return null
+  if (trust === 'signature') {
+    return sig ? `The downloaded installer isn't signed by ${RELEASE_SIGNER}, so it won't be run.` : "Couldn't check the downloaded installer's signature."
+  }
+  if (checksum !== 'match') return "The release doesn't list a checksum for its installer, so it can't be checked."
+  if (sig && sig.status !== 'NotSigned' && sig.status !== 'Valid') return `The downloaded installer has a broken signature (${sig.status}), so it won't be run.`
+  return null
+}
+
 /**
  * What's wrong with an unpacked portable update, null when it can go in. The app's exe has to
  * be signed by us, the same check as the installer. Every other program and library in it is

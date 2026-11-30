@@ -8,18 +8,20 @@ import path from 'path'
 import { createHash } from 'crypto'
 import { spawn, execFile } from 'child_process'
 import {
-  uninstallerFor, installerUpdateArgs, isNsisInstaller, RELEASE_SIGNER, signatureQueryScript, signedByUs, psJson,
-  type SignatureInfo,
+  uninstallerFor, installerUpdateArgs, isNsisInstaller, signatureQueryScript, psJson, installerTrust, installerProblem,
+  type SignatureInfo, type InstallerTrust, type ChecksumResult,
 } from './winScripts'
 import { redirectTarget } from './httpsOnly'
 import {
-  LATEST_RELEASE_API, RELEASES_PAGE, GITHUB_OWNER, GITHUB_REPO, isReleaseDownload, checksumFromYml,
+  LATEST_RELEASE_API, RELEASES_PAGE, GITHUB_OWNER, GITHUB_REPO, isReleaseDownload, checksumFromYml, versionFromYml, compareVersions,
   type GithubRelease, type InstallContext, type UpdatePlan, type UpdaterState,
 } from './updateCore'
 import { UpdateController, type PreparedUpdate } from './updateController'
 import { loadSettings } from './appSettings'
 
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000
+// No release file is anywhere near this; a download that keeps going past it isn't one
+const MAX_DOWNLOAD_BYTES = 600 * 1024 * 1024
 const FIRST_CHECK_AFTER_MS = 5000
 
 function currentVersion(): string {
@@ -90,15 +92,26 @@ async function fetchLatest(): Promise<GithubRelease> {
   return json as GithubRelease
 }
 
-function downloadFile(url: string, dest: string, onProgress: (pct: number) => void): Promise<void> {
+// maxBytes: the size the release says the file is (or MAX_DOWNLOAD_BYTES); more than that stops it
+function downloadFile(url: string, dest: string, onProgress: (pct: number) => void, maxBytes = MAX_DOWNLOAD_BYTES): Promise<void> {
   return new Promise((resolve, reject) => {
     httpsGet(url, (res) => {
       const total = parseInt(res.headers['content-length'] || '0', 10)
+      if (total > maxBytes) { res.destroy(); reject(new Error('the download is bigger than the release says it is')); return }
       let received = 0
       let last = -1
+      let stopped = false
       const file = fs.createWriteStream(dest)
       res.on('data', (chunk: Buffer) => {
+        if (stopped) return
         received += chunk.length
+        if (received > maxBytes) {
+          stopped = true
+          res.destroy()
+          file.destroy()
+          reject(new Error('the download is bigger than the release says it is'))
+          return
+        }
         if (!file.write(chunk)) { res.pause(); file.once('drain', () => res.resume()) }
         if (total > 0) {
           const pct = Math.round((received / total) * 100)
@@ -106,6 +119,7 @@ function downloadFile(url: string, dest: string, onProgress: (pct: number) => vo
         }
       })
       res.on('end', () => {
+        if (stopped) return
         file.end()
         // a dropped connection can still end "normally" with only part of the file
         file.on('finish', () => (total > 0 && received !== total ? reject(new Error(`the download stopped early (${received} of ${total} bytes)`)) : resolve()))
@@ -117,16 +131,21 @@ function downloadFile(url: string, dest: string, onProgress: (pct: number) => vo
 }
 
 function hashFile(file: string, algo: 'sha256' | 'sha512'): Buffer {
-  const h = createHash(algo)
+  return hashFileAll(file, [algo])[algo]
+}
+
+// several hashes in one read of the file
+function hashFileAll<A extends 'sha256' | 'sha512'>(file: string, algos: A[]): Record<A, Buffer> {
+  const hs = algos.map(a => createHash(a))
   const fd = originalFs.openSync(file, 'r')
   try {
     const buf = Buffer.alloc(1024 * 1024)
     let n: number
-    while ((n = originalFs.readSync(fd, buf, 0, buf.length, null)) > 0) h.update(buf.subarray(0, n))
+    while ((n = originalFs.readSync(fd, buf, 0, buf.length, null)) > 0) for (const h of hs) h.update(buf.subarray(0, n))
   } finally {
     originalFs.closeSync(fd)
   }
-  return h.digest()
+  return Object.fromEntries(algos.map((a, i) => [a, hs[i].digest()])) as Record<A, Buffer>
 }
 
 function cleanDir(dir: string): void {
@@ -146,6 +165,17 @@ async function readSignature(file: string): Promise<SignatureInfo | null> {
   try { return out ? psJson(out) as SignatureInfo : null } catch { return null }
 }
 
+// How this copy trusts its updates (winScripts.installerTrust): asked once, its exe doesn't
+// change while it runs. A check that couldn't run isn't remembered, so it's tried again
+let ownTrustCache: InstallerTrust | null = null
+export async function ownTrust(): Promise<InstallerTrust> {
+  if (ownTrustCache) return ownTrustCache
+  const sig = await readSignature(app.getPath('exe'))
+  const trust = installerTrust(sig)
+  if (sig) ownTrustCache = trust
+  return trust
+}
+
 function windowsUpdateDir(): string {
   return path.join(process.env.LOCALAPPDATA || app.getPath('temp'), 'worldbox-studio-update')
 }
@@ -156,28 +186,58 @@ function readHead(file: string, bytes: number): Buffer {
   try { return head.subarray(0, fs.readSync(fd, head, 0, bytes, 0)) } finally { fs.closeSync(fd) }
 }
 
-// The installed copy: download the setup exe, check it's an NSIS installer signed by
-// RELEASE_SIGNER (the signature covers the whole installer, app files included, and only the
-// release build can make one), then run it silently when the app closes or restarts
+// The installed copy: download the setup exe and check it before it's ever run.
+//   - latest.yml from the same release gives its sha512 and size, and has to be for the
+//     version the release is (a checksum file left over from another build doesn't count)
+//   - it has to be an NSIS installer
+//   - signed copies (and copies whose signature couldn't be read) need it signed by
+//     RELEASE_SIGNER; a plainly unsigned copy takes it on the checksum (winScripts.installerProblem)
+// Then it runs silently when the app closes or restarts, if it's still the same file
 async function prepareSetup(plan: UpdatePlan, progress: (stage: string, pct: number) => void): Promise<PreparedUpdate> {
   const asset = plan.asset!
   if (!isReleaseDownload(asset.browser_download_url, 'exe')) throw new Error("That download isn't one of this app's releases.")
+  const trust = await ownTrust()
+
+  let expected: { sha512: string; size?: number } | null = null
+  if (plan.checksumAsset) {
+    if (!isReleaseDownload(plan.checksumAsset.browser_download_url, 'yml')) throw new Error("That download isn't one of this app's releases.")
+    const yml = await httpsGetText(plan.checksumAsset.browser_download_url)
+    const ymlVersion = versionFromYml(yml)
+    if (!ymlVersion || ymlVersion !== plan.latestVersion || compareVersions(ymlVersion, currentVersion()) <= 0) {
+      throw new Error("The release's checksum file is for a different version, so the update won't be used.")
+    }
+    expected = checksumFromYml(yml, asset.name)
+  }
+  if (trust === 'checksum' && !expected) throw new Error("The release doesn't list a checksum for its installer, so it can't be checked.")
+
   const dir = windowsUpdateDir()
   cleanDir(dir)
   fs.mkdirSync(dir, { recursive: true })
   const setup = path.join(dir, asset.name)
   progress('Downloading the update...', 0)
-  await downloadFile(asset.browser_download_url, setup, pct => progress('Downloading the update...', pct))
+  try {
+    await downloadFile(asset.browser_download_url, setup, pct => progress('Downloading the update...', pct), expected?.size ?? MAX_DOWNLOAD_BYTES)
+  } catch (err) {
+    cleanDir(dir)
+    throw err
+  }
   progress('Checking the download...', 100)
   if (!isNsisInstaller(readHead(setup, 1024 * 1024))) { cleanDir(dir); throw new Error("The downloaded installer isn't valid.") }
+  const before = hashFileAll(setup, ['sha256', 'sha512'])
+  let checksum: ChecksumResult = 'missing'
+  if (expected) {
+    const sizeOk = expected.size === undefined || fs.statSync(setup).size === expected.size
+    checksum = sizeOk && before.sha512.toString('base64') === expected.sha512 ? 'match' : 'mismatch'
+  }
   progress('Checking the signature...', 100)
   const sig = await readSignature(setup)
-  if (!sig || !signedByUs(sig)) {
+  const problem = installerProblem(trust, sig, checksum)
+  // the file that was hashed is the file whose signature was read
+  if (problem || !hashFile(setup, 'sha256').equals(before.sha256)) {
     cleanDir(dir)
-    throw new Error(sig ? `The downloaded installer isn't signed by ${RELEASE_SIGNER}, so it won't be run.` : "Couldn't check the downloaded installer's signature.")
+    throw new Error(problem ?? 'the downloaded installer changed while it was being checked')
   }
-  // what was checked, so a file swapped in afterwards doesn't get run
-  const checked = hashFile(setup, 'sha256')
+  const checked = before.sha256
   return {
     async apply(relaunch) {
       if (!hashFile(setup, 'sha256').equals(checked)) throw new Error('the downloaded installer changed after it was checked')
@@ -246,6 +306,14 @@ let quitting = false
 
 export function setupUpdaterHandlers() {
   ipcMain.handle('updater:getVersion', () => ({ version: currentVersion() }))
+  // how updates are checked, for Settings: 'signature', 'checksum', or 'none' where there's
+  // nothing to check here (development copies, the portable zip, macOS, the .deb)
+  ipcMain.handle('updater:trust', async () => {
+    const ctx = installContext()
+    if (process.platform === 'linux' && ctx.appImagePath) return { trust: 'checksum' as const }
+    if (process.platform !== 'win32' || !ctx.installedWithSetup) return { trust: 'none' as const }
+    return { trust: await ownTrust() }
+  })
   ipcMain.handle('updater:state', () => updater.state)
   ipcMain.handle('updater:check', () => updater.check(true))
   ipcMain.handle('updater:download', () => updater.download())

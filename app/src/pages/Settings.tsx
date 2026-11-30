@@ -8,6 +8,14 @@ import CopyDiagnosticsButton from '../components/CopyDiagnosticsButton'
 import { useModsStore } from '../store/useModsStore'
 
 type Info = Awaited<ReturnType<typeof window.electronAPI.app.info>>
+type Trust = Awaited<ReturnType<typeof window.electronAPI.updater.trust>>['trust']
+
+// Said plainly: what an update has to pass before it's put in
+const TRUST_HINT: Record<Trust, string> = {
+  signature: "Updates are downloaded in the background, checked against the developer's signature, and put in when you close the app.",
+  checksum: "Updates are downloaded in the background, checked against the checksum published with the release on GitHub, and put in when you close the app. This build isn't code-signed yet, so Windows may ask before the first install.",
+  none: "This copy doesn't update itself (development copy, portable zip, macOS or the .deb): you get a link to the new version instead.",
+}
 
 export default function Settings() {
   const settings = useAppStore(s => s.settings)
@@ -16,11 +24,13 @@ export default function Settings() {
   const setGame = useAppStore(s => s.setGame)
   const updater = useAppStore(s => s.updater)
   const [info, setInfo] = useState<Info | null>(null)
+  const [trust, setTrust] = useState<Trust | null>(null)
   const [message, setMessage] = useState('')
   const modsReply = useModsStore(s => s.status)
   const refreshMods = useModsStore(s => s.refreshStatus)
 
   useEffect(() => { window.electronAPI.app.info().then(setInfo).catch(() => undefined) }, [])
+  useEffect(() => { window.electronAPI.updater.trust().then(r => setTrust(r.trust)).catch(() => undefined) }, [])
 
   const save = async (patch: Partial<AppSettings>) => setSettings(await window.electronAPI.settings.set(patch))
   const refreshGame = async () => {
@@ -55,7 +65,7 @@ export default function Settings() {
         <Section title="Updates">
           <Row
             label="Install updates automatically"
-            hint="Updates are downloaded in the background, checked against the developer's signature, and put in when you close the app. On macOS and the .deb version, you get a link to the new version instead."
+            hint={trust ? TRUST_HINT[trust] : 'Updates are downloaded in the background and put in when you close the app.'}
           >
             <Toggle checked={settings.autoUpdate} onChange={v => void save({ autoUpdate: v })} label="Install updates automatically" />
           </Row>

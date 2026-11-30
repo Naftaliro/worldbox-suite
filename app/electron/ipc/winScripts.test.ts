@@ -6,6 +6,7 @@ import { join } from 'path'
 import {
   batText, updateScript, updaterWindowCommand, uninstallerFor, installerUpdateArgs, isNsisInstaller,
   RELEASE_SIGNER, signatureQueryScript, signedByUs, folderSignaturesScript, updatePackageProblem, expandArchiveScript,
+  installerTrust, installerProblem,
   ARTIFACT_SIGNING_EKU, CODE_SIGNING_EKU, PS_UTF8_OUTPUT, psJson, APP_EXE_NAME, type SignatureInfo,
 } from './winScripts'
 
@@ -216,5 +217,57 @@ describe.runIf(process.platform === 'win32')('installer on Windows', () => {
     expect(isNsisInstaller(head(join(release, zip!)))).toBe(false)
     const exe = join(release, 'win-unpacked', APP_EXE_NAME)
     if (existsSync(exe)) expect(isNsisInstaller(head(exe))).toBe(false)
+  })
+})
+
+describe('unsigned builds: installerTrust / installerProblem', () => {
+  const ours: SignatureInfo = {
+    status: 'Valid',
+    signer: RELEASE_SIGNER,
+    subject: [`CN=${RELEASE_SIGNER}`, `O=${RELEASE_SIGNER}`, 'L=Somewhere'],
+    issuer: 'Microsoft ID Verified CS EOC CA 01',
+    timestamped: true,
+    eku: ['1.3.6.1.4.1.311.97.1.0', '1.3.6.1.5.5.7.3.3'],
+  }
+  const unsigned: SignatureInfo = { status: 'NotSigned', signer: '' }
+  const someoneElse: SignatureInfo = { ...ours, signer: 'Someone Else', subject: ['CN=Someone Else', 'O=Someone Else'] }
+
+  it('only a plainly unsigned app trusts updates by checksum', () => {
+    expect(installerTrust(unsigned)).toBe('checksum')
+    expect(installerTrust(ours)).toBe('signature')
+    expect(installerTrust(someoneElse)).toBe('signature')
+    expect(installerTrust({ ...ours, status: 'HashMismatch' })).toBe('signature')
+    expect(installerTrust({ status: 'NotSigned', signer: 'odd' })).toBe('signature')
+    // a check that couldn't run never loosens anything
+    expect(installerTrust(null)).toBe('signature')
+  })
+
+  it('a signed app needs the update signed by us, whatever the checksum says', () => {
+    expect(installerProblem('signature', ours, 'match')).toBeNull()
+    expect(installerProblem('signature', ours, 'missing')).toBeNull()
+    expect(installerProblem('signature', unsigned, 'match')).toMatch(/isn't signed by/)
+    expect(installerProblem('signature', someoneElse, 'match')).toMatch(/isn't signed by/)
+    expect(installerProblem('signature', null, 'match')).toMatch(/Couldn't check/)
+  })
+
+  it('a checksum that does not match always stops it, even signed', () => {
+    expect(installerProblem('signature', ours, 'mismatch')).toMatch(/checksum/)
+    expect(installerProblem('checksum', ours, 'mismatch')).toMatch(/checksum/)
+    expect(installerProblem('checksum', unsigned, 'mismatch')).toMatch(/checksum/)
+  })
+
+  it('an unsigned app takes an unsigned update only when the checksum matches', () => {
+    expect(installerProblem('checksum', unsigned, 'match')).toBeNull()
+    expect(installerProblem('checksum', null, 'match')).toBeNull()
+    expect(installerProblem('checksum', unsigned, 'missing')).toMatch(/doesn't list a checksum/)
+    // a signed update is welcome too (that's how the app moves to signed builds)
+    expect(installerProblem('checksum', ours, 'missing')).toBeNull()
+  })
+
+  it('an unsigned app refuses a download whose signature is there but broken', () => {
+    expect(installerProblem('checksum', { ...ours, status: 'HashMismatch' }, 'match')).toMatch(/broken signature/)
+    expect(installerProblem('checksum', { ...someoneElse, status: 'NotTrusted' }, 'match')).toMatch(/broken signature/)
+    // validly signed by someone else, matching the release's checksum: the checksum is what counts
+    expect(installerProblem('checksum', someoneElse, 'match')).toBeNull()
   })
 })

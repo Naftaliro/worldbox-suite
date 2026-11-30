@@ -105,6 +105,7 @@ const api = {
 
   updater: {
     getVersion: (): Promise<{ version: string }> => ipcRenderer.invoke('updater:getVersion'),
+    trust: (): Promise<{ trust: 'signature' | 'checksum' | 'none' }> => ipcRenderer.invoke('updater:trust'),
     state: (): Promise<UpdaterState> => ipcRenderer.invoke('updater:state'),
     check: (): Promise<UpdaterState> => ipcRenderer.invoke('updater:check'),
     download: (): Promise<UpdaterState> => ipcRenderer.invoke('updater:download'),
