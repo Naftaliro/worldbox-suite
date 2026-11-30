@@ -243,6 +243,18 @@ namespace ModernAge
 
             a.ignore_tile_speed_multiplier = true;
             a.shadow = false;
+
+            // Machines never breed: no baby form and no reproduction_* subspecies traits from the template
+            // (without this the clones could multiply past every vehicle cap)
+            a.has_baby_form = false;
+            a.default_subspecies_traits = a.default_subspecies_traits != null
+                ? a.default_subspecies_traits.FindAll(t => t == null || !t.StartsWith("reproduction", StringComparison.Ordinal))
+                : new List<string>();
+
+            // Game 0.51 has no "ufo" asset, so aircraft clone "fairy"; drop the fairy-only traits
+            // ("peaceful" made attack jets and helicopters refuse to fight)
+            a.traits.RemoveAll(t => t == "peaceful" || t == "healing_aura" || t == "moonchild" || t == "light_lamp");
+
             cfg?.Invoke(a);
         }
     }
