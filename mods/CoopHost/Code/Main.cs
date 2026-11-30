@@ -587,7 +587,9 @@ namespace CoopHost
 
             if (world.units?.units_only_alive != null)
             {
-                var alive = new List<Actor>(world.units.units_only_alive);
+                // Read in place: this runs on the main thread ~3 times a second and only samples every
+                // stride-th unit, so copying a list of (on crowded worlds) hundreds of thousands isn't needed
+                List<Actor> alive = world.units.units_only_alive;
                 int max = Math.Max(200, Settings.MaxStreamedUnits);
                 int stride = Math.Max(1, alive.Count / max);
                 for (int i = 0; i < alive.Count && unitsOut.Count < max; i += stride)

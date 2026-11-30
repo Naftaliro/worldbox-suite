@@ -307,7 +307,8 @@ namespace LinkedContinents
             var world = MapBox.instance;
             if (world?.units?.units_only_alive == null) return;
 
-            var alive = new List<Actor>(world.units.units_only_alive);
+            // Read in place (main thread, nothing is removed until after this loop)
+            List<Actor> alive = world.units.units_only_alive;
             var toDispatch = new List<Actor>();
 
             for (int i = 0; i < alive.Count; i++)
@@ -419,7 +420,7 @@ namespace LinkedContinents
                 TimestampUtc = DateTime.UtcNow.ToString("o")
             };
 
-            var alive = new List<Actor>(world.units.units_only_alive);
+            List<Actor> alive = world.units.units_only_alive;
             var picked = new List<Actor>();
             for (int i = 0; i < alive.Count && picked.Count < 12; i++)
             {
