@@ -198,7 +198,7 @@ describe('applyLifeEdits + checkLifeEdits', () => {
   })
 })
 
-const REAL = 'C:/Users/root/dev/wb-testdata/saves-copy/save12/map.wbox'
+const REAL = join(process.env.WBOX_REAL_SAVES ?? '', 'save12', 'map.wbox')
 describe.skipIf(!existsSync(REAL))('on a real save copy', () => {
   it('places a kingdom of an existing species and stays verify-clean', () => {
     const d = readWboxFile(REAL)

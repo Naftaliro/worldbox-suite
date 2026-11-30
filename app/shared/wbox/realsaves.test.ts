@@ -16,7 +16,7 @@ import { buildMapMeta, readMeta } from './slots'
 import { verifySave } from './stitch'
 import { decodeTiles, encodeTiles } from './tiles'
 
-const ROOT = process.env.WBOX_REAL_SAVES ?? 'C:/Users/root/dev/wb-testdata/saves-copy'
+const ROOT = process.env.WBOX_REAL_SAVES ?? ''
 const slots = existsSync(ROOT)
   ? readdirSync(ROOT)
       .filter(n => /^save\d+$/.test(n) && existsSync(join(ROOT, n, 'map.wbox')))

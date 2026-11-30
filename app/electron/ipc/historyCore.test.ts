@@ -118,7 +118,7 @@ describe.skipIf(!hasSqlite)('history database', () => {
   })
 })
 
-const REAL = 'C:/Users/root/dev/wb-testdata/saves-copy'
+const REAL = process.env.WBOX_REAL_SAVES ?? ''
 describe.skipIf(!existsSync(join(REAL, 'save12', 'map_stats.s3db')) || !hasSqlite)('a real save copy', () => {
   it('builds history and legends', () => {
     const sv = join(root, 'real')

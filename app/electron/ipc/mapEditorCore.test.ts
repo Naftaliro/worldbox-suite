@@ -275,7 +275,7 @@ describe('worker transfer', () => {
 })
 
 // The 12 real saves copied for testing (not in the repo): open, repaint, save to a test slot, reopen
-const REAL = 'C:/Users/root/dev/wb-testdata/saves-copy'
+const REAL = process.env.WBOX_REAL_SAVES ?? ''
 describe.skipIf(!existsSync(REAL))('real save copies', () => {
   it('every copied slot opens, saves back unchanged-but-for-paint and stays clean', () => {
     const slots = readdirSync(REAL).filter(d => /^save\d+$/.test(d) && existsSync(join(REAL, d, 'map.wbox')))
