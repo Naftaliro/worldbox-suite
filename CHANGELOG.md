@@ -2,17 +2,36 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
-## unreleased
+## 1.1.0
+
+a world that keeps changing, kingdoms of every kind, legends worth remembering, and a camera that watches it all for you.
 
 ### mods
 
 * **new core mod: LivingWorld** (`Alt+L`), a world that keeps changing over the centuries:
   * **climate eras:** ice ages, great droughts, volcanic eras and verdant ages roll across the world every century or two. each spreads from where it would naturally start (the poles, existing deserts, lava and mountains) as a moving front, holds, then fades and hands every tile back the way it came. a verdant age heals ruined land for good. only open soil changes: houses, farms, roads and walls never do, and special biomes stay put. habitats move with the biomes, so cold creatures thrive in an ice age.
   * **land reclamation:** cities with spare gold fund projects that turn wasteland, corruption, infernal ground, creep and climate damage in and around their land back into fertile soil, a few tiles a year (worse land costs more, with caps per city, kingdom and world).
-  * **sea reclamation:** crowded coastal cities pay stone and wood to fill coves and shallows next to their own land; the new sand turns into soil once land surrounds it. a tile is only filled if the sea around it stays connected, so straits and channels are never cut, and deep ocean is never touched.
+  * **sea reclamation:** crowded coastal cities pay stone and wood to fill coves and shallows next to their own land; the new sand turns into soil once land surrounds it. a tile is only filled if the sea around it stays connected, so straits and channels are never cut, inland lakes are left alone, and deep ocean is never touched.
   * **artificial islands:** crowded maritime kingdoms raise small islands in shallow seas near their cities, well clear of other land.
-  * the era, its scars and every project are stored inside the save, and all of it is tunable in the app's mod settings.
-* SuiteHub: a **Living World** toggle on the Suite: Rules bar and an **Advance the Climate** power.
+  * the era, its scars and every project are stored inside the save, and all of it is tunable in the app's mod settings. climate eras, new islands and big reclamations show up on WorldBox TV and in the Hall of Legends.
+* **VisualPolish: WorldBox TV** (`Alt+T`, `Alt+N` for the next shot): a hands-off cinematic camera for worlds left running on a second monitor. it finds the most interesting thing happening (battles, sieges, new and falling kingdoms, creature kingdoms, disasters, slain kings, dragons), glides there, follows it and names it in a lower-third caption, then drifts over the land when things are quiet. any click or key pauses it for a few seconds. other mods can hand it their own events.
+* **EraChronicle: the Hall of Legends.** heroes who rise and fall, kingdoms founded and fallen, great wars, dragon bonds and climate eras are written into the chronicle, and the app shows them in History and Chronicle. every world now keeps **its own chronicle** (a stable id stored in the save), so worlds that share a name no longer share a history; playing on from an older save starts a branch, and old name-keyed chronicles are adopted up to the world's year.
+* **ApexFactions: dragon protectors.** a wild dragon that rests peacefully near a kingdom for a few years bonds as its protector: it never burns that kingdom, wakes to hunt enemies near its cities (and can raid enemy cities), and neighbours think twice before crossing a kingdom with a dragon. attack a courting dragon and it holds a grudge; when a protector falls, its kingdom mourns. a **Bless Dragon** power on the Suite: Powers bar bonds the nearest wild dragon right away.
+* **balance:**
+  * living kingdoms don't awaken a wild horde bigger than 600 (`MaxAwakenHorde`): a 22k ghost horde used to become 13 realms holding two thirds of all people within a year. CoreScale thins it first, then it can found kingdoms.
+  * realms founded by a lone mage, necromancer, druid or plague doctor are orders and covens, not empires: their own species stops growing at 250 (`AscendedRealmMaxPopulation`). a lone necromancer's realm used to breed to 95% of everyone on a fresh pangaea.
+* SuiteHub: **Living World**, **Living Kingdoms** and **WorldBox TV** toggles on the Suite: Rules bar, plus **Advance the Climate** and **Bless Dragon** powers.
+* VisualPolish: the F9 panel saves slider changes on its own a moment after you let go (no more Save button).
+
+### WorldBox Studio (the app)
+
+* **difficulty & pace presets** on the Mods page: *Classic*, *Peaceful Sandbox*, *Endless Wars*, *Long Chronicle* and *Chaos* set many mods at once. you see every change before applying, your configs are backed up first, and one click undoes it.
+* History and Chronicle follow each world's own chronicle and branches, and fold in the Hall of Legends (fallen heroes marked with †, a Legends filter).
+* LivingWorld ships in the bundled core pack, and the new settings (WorldBox TV, dragon protectors, legends, horde and order caps, LivingWorld) all show up in the mod settings editor.
+
+### under the hood
+
+* **Balance Lab** (`tools/balancelab`): runs worlds at speed with the suite under the game lock, measures kingdoms, wars, spies, creature realms, ModernAge tiers and frame time, restores everything exactly afterwards, and writes a report. it's how the presets and the balance changes above were measured.
 
 ## 1.0.0
 
