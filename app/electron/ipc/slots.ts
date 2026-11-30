@@ -429,6 +429,7 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
   }))
 
   ipcMain.handle('slots:colors', () => guarded(async () => ({ success: true as const, colors: await gameColors() })))
+  ipcMain.handle('slots:history', (_e, slot: unknown) => guarded(async () => ({ success: true as const, history: await worldHistoryOf(cleanSlot(slot)) })))
 }
 
 
@@ -440,4 +441,10 @@ export async function importWorldFile(slot: number, file: string): Promise<{ nam
   const { savesDir } = await dirs()
   // run() queues it behind other slot writes and notes it as the app's own write
   return run<{ name: string; warnings: number; snapshot: string | null }>({ op: 'import', savesDir, slot, file, snapshotsRoot: snapshotsRoot(), keep: keep() })
+}
+
+/** A world's history and legends, read in the slots worker (read only, no slot lock needed) */
+export async function worldHistoryOf(slot: number): Promise<import('./historyCore').WorldHistory> {
+  const d = await dirs()
+  return run({ op: 'history', savesDir: d.savesDir, autosavesDir: d.autosavesDir, snapshotsRoot: snapshotsRoot(), slot })
 }

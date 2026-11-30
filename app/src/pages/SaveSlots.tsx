@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { RefreshCw, FolderOpen, AlertTriangle, Loader2, X, CheckCircle, XCircle, PackageOpen } from 'lucide-react'
 import ImportShareDialog from '../components/slots/ImportShareDialog'
+import HistoryView from '../components/slots/HistoryView'
 import type { SharePreview } from '../../electron/ipc/share'
 import PageHeader from '../components/PageHeader'
 import ConfirmDialog from '../components/ConfirmDialog'
@@ -38,6 +39,7 @@ export default function SaveSlots() {
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
   const [shareImport, setShareImport] = useState<SharePreview | null>(null)
+  const [historyOf, setHistoryOf] = useState<number | null>(null)
   // profiles and which world uses which live in the Mods page's store (mods:list)
   const modsList = useModsStore(s => s.list)
   const refreshModsList = useModsStore(s => s.refreshList)
@@ -139,6 +141,7 @@ export default function SaveSlots() {
       case 'export':
         void window.electronAPI.slots.exportWorld(c.slot).then(r => { if (r.success) say(true, `Saved a copy of ${c.name} to ${r.path}.`); else if (r.code !== 'canceled') say(false, r.message) })
         break
+      case 'history': setHistoryOf(c.slot); break
       case 'share':
         void window.electronAPI.share.exportWorld(c.slot).then(r => {
           if (r.success) say(true, `Shared ${r.name}: send ${r.path} to a friend. In WorldBox Studio they use "Import shared world"; without it, the readme inside says what to do.`)
@@ -205,6 +208,8 @@ export default function SaveSlots() {
   useEffect(() => {
     if (picker?.mode === 'autosave-into') { setAutosaveFor(picker.slot); setPicker(null); setTab('autosaves') }
   }, [picker])
+
+  if (historyOf !== null) return <HistoryView slot={historyOf} colors={colors} onBack={() => setHistoryOf(null)} />
 
   if (editor) {
     const prof = bindings[`slot:save${editor.slot}`] ?? null

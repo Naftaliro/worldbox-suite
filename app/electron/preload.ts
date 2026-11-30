@@ -8,6 +8,7 @@ import type { Catalog } from './ipc/mapEditorCore'
 import type { SlotCard, AutosaveInfo, WorldModel, WorldEdit, SnapshotEntry, SnapshotUsage, SlotsSettings, Chronicle } from './ipc/slotsCore'
 import type { GameColor } from './ipc/gameColors'
 import type { SharePreview } from './ipc/share'
+import type { WorldHistory } from './ipc/historyCore'
 import type { InstallInfo, LastSession } from './ipc/mods'
 import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
 import type { Diagnostics, ProfilesState } from '../shared/mods'
@@ -63,6 +64,7 @@ const slotsApi = {
   pickDataDir: (): Promise<Res<{ dir: string }>> => ipcRenderer.invoke('slots:pickDataDir'),
   chronicle: (worldName: string): Promise<Res<{ chronicle: Chronicle | null }>> => ipcRenderer.invoke('slots:chronicle', worldName),
   colors: (): Promise<Res<{ colors: GameColor[] | null }>> => ipcRenderer.invoke('slots:colors'),
+  history: (slot: number): Promise<Res<{ history: WorldHistory }>> => ipcRenderer.invoke('slots:history', slot),
 }
 
 // Everything the window can ask the main process for. Each call is a fixed channel with
