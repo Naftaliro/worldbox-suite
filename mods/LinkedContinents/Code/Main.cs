@@ -74,6 +74,10 @@ namespace LinkedContinents
         {
             Settings.AutoEdgeTransfers = !Settings.AutoEdgeTransfers;
             Settings.Save(_declare.FolderPath);
+            if (Settings.AutoEdgeTransfers && !HasDistinctTarget())
+            {
+                return "Auto Ocean Portals: ON, waiting for a target world (set it in the F11 panel)";
+            }
             return $"Auto Ocean Portals ({Settings.OutboundEdge}): {(Settings.AutoEdgeTransfers ? "ON" : "OFF")}";
         }
 
@@ -116,39 +120,103 @@ namespace LinkedContinents
             return BoatPassengersField.GetValue(boat) as IEnumerable<Actor>;
         }
 
+        // Beyond this many waiting fleets the oldest are dropped, so a target world that's never opened
+        // can't grow the queue file (parsed on the main thread) without end
+        private const int MaxQueuedPackets = 200;
+
+        // The queue is the only copy of every unit in transit, so a file that can't be read is set aside
+        // (portal_queue.corrupt-<time>.json) instead of being overwritten by the next write
+        private bool _queueUnreadable = false;
+
         private List<PortalFleetPacket> ReadQueue()
         {
+            _queueUnreadable = false;
             try
             {
                 if (File.Exists(_queuePath))
                 {
                     var list = JsonConvert.DeserializeObject<List<PortalFleetPacket>>(File.ReadAllText(_queuePath));
-                    if (list != null) return list;
+                    if (list != null)
+                    {
+                        list.RemoveAll(p => p == null || p.Units == null);
+                        return list;
+                    }
                 }
             }
             catch (Exception e)
             {
+                _queueUnreadable = true;
                 Debug.LogWarning($"[LinkedContinents] Could not read portal queue: {e.Message}");
+                try
+                {
+                    string aside = Path.Combine(Path.GetDirectoryName(_queuePath) ?? "", $"portal_queue.corrupt-{DateTime.Now:yyyyMMdd-HHmmss}.json");
+                    File.Move(_queuePath, aside);
+                    Debug.LogWarning($"[LinkedContinents] Kept the unreadable queue as {Path.GetFileName(aside)}");
+                    _queueUnreadable = false;
+                }
+                catch { }
             }
             return new List<PortalFleetPacket>();
         }
 
         private void WriteQueue(List<PortalFleetPacket> packets)
         {
+            if (_queueUnreadable)
+            {
+                Debug.LogWarning("[LinkedContinents] Not writing the portal queue: the existing file couldn't be read or moved aside.");
+                return;
+            }
             try
             {
-                File.WriteAllText(_queuePath, JsonConvert.SerializeObject(packets, Formatting.Indented));
+                if (packets.Count > MaxQueuedPackets)
+                {
+                    packets.RemoveRange(0, packets.Count - MaxQueuedPackets);
+                }
+                // Write a temp file, then swap it in, so quitting mid-write can't leave half a queue
+                string tmp = _queuePath + ".tmp";
+                File.WriteAllText(tmp, JsonConvert.SerializeObject(packets, Formatting.Indented));
+                if (!File.Exists(_queuePath))
+                {
+                    File.Move(tmp, _queuePath);
+                }
+                else
+                {
+                    try { File.Replace(tmp, _queuePath, null); }
+                    catch
+                    {
+                        // File.Replace isn't available on every runtime/file system: plain overwrite instead
+                        File.Copy(tmp, _queuePath, true);
+                        File.Delete(tmp);
+                    }
+                }
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[LinkedContinents] Could not write portal queue: {e.Message}");
             }
+            _queueStamp = DateTime.MinValue;
             RefreshPendingCount();
         }
+
+        // RefreshPendingCount runs every scan; only parse the queue when the file or the world changed
+        private DateTime _queueStamp = DateTime.MinValue;
+        private string _queueStampWorld = null;
 
         private void RefreshPendingCount()
         {
             string cur = CurrentWorldName();
+            bool exists = File.Exists(_queuePath);
+            DateTime stamp = exists ? File.GetLastWriteTimeUtc(_queuePath) : DateTime.MinValue;
+            if (!exists)
+            {
+                _pendingIncoming = 0;
+                _queueStamp = DateTime.MinValue;
+                return;
+            }
+            if (stamp == _queueStamp && cur == _queueStampWorld) return;
+            _queueStamp = stamp;
+            _queueStampWorld = cur;
+
             int count = 0;
             foreach (var p in ReadQueue())
             {
@@ -156,6 +224,16 @@ namespace LinkedContinents
                     count++;
             }
             _pendingIncoming = count;
+        }
+
+        /// <summary>
+        /// Auto transfers need a real destination: a named world that isn't this one. Without that a boat
+        /// would be removed here and land right back in the same world (or whatever world opens next).
+        /// </summary>
+        private bool HasDistinctTarget()
+        {
+            string target = Settings?.LinkedTargetWorld?.Trim();
+            return !string.IsNullOrEmpty(target) && !string.Equals(target, CurrentWorldName(), StringComparison.OrdinalIgnoreCase);
         }
 
         private void Update()
@@ -175,7 +253,7 @@ namespace LinkedContinents
                 _scanTimer = 0f;
                 try
                 {
-                    if (Settings.AutoEdgeTransfers)
+                    if (Settings.AutoEdgeTransfers && HasDistinctTarget())
                     {
                         ScanEdgeForDepartingFleets();
                     }
@@ -229,7 +307,8 @@ namespace LinkedContinents
             var world = MapBox.instance;
             if (world?.units?.units_only_alive == null) return;
 
-            var alive = new List<Actor>(world.units.units_only_alive);
+            // Read in place (main thread, nothing is removed until after this loop)
+            List<Actor> alive = world.units.units_only_alive;
             var toDispatch = new List<Actor>();
 
             for (int i = 0; i < alive.Count; i++)
@@ -244,11 +323,20 @@ namespace LinkedContinents
                 var pax = GetBoatPassengers(boat);
                 if (pax != null)
                 {
-                    foreach (var _ in pax)
+                    bool any = false, carriesLeader = false;
+                    foreach (Actor p in pax)
                     {
-                        toDispatch.Add(u);
-                        break;
+                        if (p == null) continue;
+                        any = true;
+                        // A boat carrying a king, city leader, army captain or favorite stays: removing
+                        // it would behead a kingdom (or lose the player's favorite) without warning
+                        if (p.isKing() || p.isCityLeader() || p.is_army_captain || p.isFavorite())
+                        {
+                            carriesLeader = true;
+                            break;
+                        }
                     }
+                    if (any && !carriesLeader) toDispatch.Add(u);
                 }
             }
 
@@ -332,12 +420,13 @@ namespace LinkedContinents
                 TimestampUtc = DateTime.UtcNow.ToString("o")
             };
 
-            var alive = new List<Actor>(world.units.units_only_alive);
+            List<Actor> alive = world.units.units_only_alive;
             var picked = new List<Actor>();
             for (int i = 0; i < alive.Count && picked.Count < 12; i++)
             {
                 Actor u = alive[i];
-                if (u != null && u.isAlive() && u.kingdom == top && u.asset != null && !u.asset.is_boat && u.army != null)
+                if (u != null && u.isAlive() && u.kingdom == top && u.asset != null && !u.asset.is_boat && u.army != null
+                    && !u.isKing() && !u.isCityLeader() && !u.is_army_captain && !u.isFavorite())
                 {
                     picked.Add(u);
                 }
@@ -512,7 +601,12 @@ namespace LinkedContinents
             GUILayout.Space(6);
 
             GameUiStyle.Label("Target Linked Continent Name:", "Destination World Name|Type the exact world name of another WorldBox save (or leave blank to land in the next save you open).");
-            Settings.LinkedTargetWorld = GUILayout.TextField(Settings.LinkedTargetWorld ?? "", GameUiStyle.TextFieldStyle);
+            string typedTarget = GUILayout.TextField(Settings.LinkedTargetWorld ?? "", 64, GameUiStyle.TextFieldStyle);
+            if (typedTarget != (Settings.LinkedTargetWorld ?? ""))
+            {
+                Settings.LinkedTargetWorld = typedTarget;
+                Settings.Save(_declare.FolderPath);
+            }
 
             if (GameUiStyle.Button(
                 $"Outbound Ocean Edge: {Settings.OutboundEdge}",
@@ -522,10 +616,14 @@ namespace LinkedContinents
                 Settings.Save(_declare.FolderPath);
             }
 
+            if (Settings.AutoEdgeTransfers && !HasDistinctTarget())
+            {
+                GameUiStyle.Subtle("Auto transfers wait until the target is another world's name.");
+            }
             if (GameUiStyle.ToggleButton(
                 $"Auto Edge Transfers: {(Settings.AutoEdgeTransfers ? "ON" : "OFF")}",
                 Settings.AutoEdgeTransfers,
-                "Automatic Ocean Portal|Automatically scans the configured outbound map edge and transfers departing passenger ships into portal_queue.json."))
+                "Automatic Ocean Portal|Kingdom boats with passengers that reach the outbound edge leave this world (boat and passengers are removed here) and land in the target world the next time you open it. Boats carrying kings, leaders, captains or favorites stay.|Needs a target world other than this one"))
             {
                 Settings.AutoEdgeTransfers = !Settings.AutoEdgeTransfers;
                 Settings.Save(_declare.FolderPath);

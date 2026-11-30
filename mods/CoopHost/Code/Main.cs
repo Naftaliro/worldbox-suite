@@ -81,7 +81,7 @@ namespace CoopHost
                 () => Settings.JoinPin,
                 () => _cachedStateJson,
                 () => _cachedTerrainJson,
-                req => _actionQueue.Enqueue(req)
+                EnqueueGuestAction
             );
 
             if (Settings.AutoStartServer)
@@ -89,7 +89,31 @@ namespace CoopHost
                 _server.Start();
             }
 
-            Debug.Log($"[CoopHost] Loaded v{_declare.Version} (port={Settings.Port}, pin={Settings.JoinPin})");
+            // The PIN stays out of Player.log: people paste that log into bug reports
+            Debug.Log($"[CoopHost] Loaded v{_declare.Version} (port={Settings.Port})");
+        }
+
+        // Guest actions wait here for the main thread, which runs 24 per frame. The cap keeps a flood of
+        // requests (or a stuck guest browser) from growing the queue without end.
+        private const int MaxQueuedActions = 256;
+
+        private void EnqueueGuestAction(CoopActionRequest req)
+        {
+            if (req == null || _actionQueue.Count >= MaxQueuedActions) return;
+            req.guestName = CleanGuestName(req.guestName);
+            _actionQueue.Enqueue(req);
+        }
+
+        private static string CleanGuestName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return "";
+            var sb = new System.Text.StringBuilder(24);
+            foreach (char c in name)
+            {
+                if (sb.Length >= 24) break;
+                if (!char.IsControl(c) && c != '<' && c != '>') sb.Append(c);
+            }
+            return sb.ToString().Trim();
         }
 
         public void OnUnload()
@@ -211,12 +235,14 @@ namespace CoopHost
                 string species = string.IsNullOrEmpty(req.asset) ? "human" : req.asset;
                 int count = Mathf.Clamp(rad, 1, 12);
                 int spawned = 0;
+                ActorAsset speciesAsset = AssetManager.actor_library != null && AssetManager.actor_library.has(species)
+                    ? AssetManager.actor_library.get(species)
+                    : null;
+                // Boats need a dock and a kingdom; spawned loose on a tile they break, so the console can't make them
+                if (speciesAsset == null || speciesAsset.is_boat) return;
                 for (int i = 0; i < count; i++)
                 {
-                    if (AssetManager.actor_library != null && AssetManager.actor_library.has(species))
-                    {
-                        if (world.units.spawnNewUnit(species, center) != null) spawned++;
-                    }
+                    if (world.units.spawnNewUnit(species, center) != null) spawned++;
                 }
                 AddLog($"{who} spawned {spawned}x {species} at ({center.x},{center.y})");
                 return;
@@ -227,7 +253,8 @@ namespace CoopHost
                 PaintTerrainBrush(world, center.x, center.y, rad, req.asset ?? "grass");
                 world.redrawTiles();
                 _terrainRevision++;
-                AddLog($"{who} painted {req.asset} (r={rad}) at ({center.x},{center.y})");
+                // A drag sends many strokes a second: show them in the feed, but don't write each to Player.log
+                AddLog($"{who} painted {req.asset} (r={rad}) at ({center.x},{center.y})", writeToGameLog: false);
                 return;
             }
 
@@ -403,11 +430,11 @@ namespace CoopHost
             }
         }
 
-        private void AddLog(string msg)
+        private void AddLog(string msg, bool writeToGameLog = true)
         {
             _activityLog.Add(msg);
             if (_activityLog.Count > 10) _activityLog.RemoveAt(0);
-            Debug.Log($"[CoopHost] {msg}");
+            if (writeToGameLog) Debug.Log($"[CoopHost] {msg}");
         }
 
         private void RefreshTerrainSnapshot()
@@ -560,7 +587,9 @@ namespace CoopHost
 
             if (world.units?.units_only_alive != null)
             {
-                var alive = new List<Actor>(world.units.units_only_alive);
+                // Read in place: this runs on the main thread ~3 times a second and only samples every
+                // stride-th unit, so copying a list of (on crowded worlds) hundreds of thousands isn't needed
+                List<Actor> alive = world.units.units_only_alive;
                 int max = Math.Max(200, Settings.MaxStreamedUnits);
                 int stride = Math.Max(1, alive.Count / max);
                 for (int i = 0; i < alive.Count && unitsOut.Count < max; i += stride)
@@ -667,11 +696,15 @@ namespace CoopHost
             bool running = _server != null && _server.IsRunning;
             GameUiStyle.Label($"Status: {(running ? "HOSTING LIVE" : "STOPPED")}", "Co-Op Server Status|When HOSTING LIVE, a second player can open your URL in any browser and share god powers with you.", isHeader: true);
             GameUiStyle.Label($"LAN URL: http://{_lanIp}:{Settings.Port}", "Join Address|Have your friend open this URL in their browser on the same Wi-Fi/LAN, or forward port " + Settings.Port + " with Tailscale or playit.gg.");
-            GameUiStyle.Label($"Join PIN: {Settings.JoinPin}   (LAN / Tailscale / playit.gg)", "4-Digit Security PIN|Your guest enters this PIN in the browser console before they can spawn units, paint terrain, or cast powers.", isHeader: true);
+            GameUiStyle.Label($"Join PIN: {Settings.JoinPin}   (LAN / Tailscale / playit.gg)", "Join PIN|Your guest enters this PIN in the browser console before they can spawn units, paint terrain, or cast powers.", isHeader: true);
 
             if (!string.IsNullOrEmpty(_server?.LastError))
             {
                 GameUiStyle.Subtle("Error: " + _server.LastError);
+            }
+            if (!string.IsNullOrEmpty(_server?.SecurityNotice))
+            {
+                GameUiStyle.Subtle(_server.SecurityNotice);
             }
 
             GUILayout.Space(6);
@@ -689,10 +722,10 @@ namespace CoopHost
             }
 
             if (GameUiStyle.Button(
-                "Generate New 4-Digit PIN",
-                "Rotate Join PIN|Creates a fresh random 4-digit PIN and saves it immediately so older guest sessions must re-enter the new code."))
+                "Generate New Join PIN",
+                "Rotate Join PIN|Creates a fresh random 6-digit PIN and saves it immediately so older guest sessions must re-enter the new code."))
             {
-                Settings.JoinPin = new System.Random().Next(1000, 9999).ToString();
+                Settings.JoinPin = CoopHostConfig.NewPin();
                 Settings.Save(_declare.FolderPath);
             }
 

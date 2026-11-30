@@ -69,11 +69,11 @@ to force the old script install instead of the app: `$env:WORLDBOX_CLASSIC_INSTA
 * **CoreScale** (`F8`): giant map presets (`12×12` up to `24×24` chunks) in the native *Create New World* screen, **10×–60× hyper speed**, wider zoom, turbo mode, fps governor, particle/flora throttling, adaptive AI throttling, battalion compression, and the **Population Guard**, which keeps wild creatures that breed without limits (demons, fire elementals, …) from swamping a long-running world.
 * **VisualPolish** (`F9`, `F6` photo mode): **Extended HD Zoom**, auto-distinct kingdom colors, enhanced borders, client-side always day, lock age of hope, lighting presets, vignette, closer zoom-in and a hud toggle.
 * **GrandWarfare** (`F10`): geopolitics (6 governments & trade specialties), real alliance trade, **divine interventions**, **2-click espionage with physical spies** (coups, infiltration, peaceful unions, optional AI spies), naval broadsides, coastal bombardment, blockades, supply-line attrition and defense pacts.
-* **LinkedContinents** (`F11`): links separate `.wbox` continents across ocean edges so fleets and expeditions cross between worlds.
+* **LinkedContinents** (`F11`): links separate `.wbox` continents across ocean edges so fleets and expeditions cross between worlds. automatic edge transfers are opt-in and need a target world (boats carrying kings, leaders or favorites never leave).
 * **EraChronicle** (`F7`): 5-tier kingdom eras (*Dawn Age* → *High Hegemony*) with milestone buffs and a history the app can chart.
 * **ApexFactions** (`F12`): the **Warden** sentinel species (34 animated sprites, 1v30 balance, sleeping-giant grudges, anti-alien coalitions & xeno reverse-engineering) and **animal kingdoms**: wild animals that gather in numbers awaken and found kingdoms, with 30 species personalities managed from the **Species Manager**.
 * **WorldRelics** (`Alt+R`): wide imperial highways & strait bridges, fortified citadels around capitals, city walls, dense cities, tectonic events (**Pangaea Drift**, **Empire-Safe Rift**) and centuries-long mossy ruins.
-* **CoopHost** (`Alt+C`): host-authoritative co-op god mode over LAN, Tailscale or playit.gg with a join PIN, and a live browser **Co-Op God Console** with its own camera, brushes, spawners and disasters.
+* **CoopHost** (`Alt+C`): host-authoritative co-op god mode over LAN, Tailscale or playit.gg with a join PIN (wrong guesses lock joining for 5 minutes), and a live browser **Co-Op God Console** with its own camera, brushes, spawners and disasters.
 
 ### opt-in expansion (`expansions/ModernAge/` — `Alt+M`)
 

@@ -144,11 +144,11 @@
 <div id="login-modal" class="modal-bg">
   <div class="modal">
     <h2>WorldBox Co-Op Console</h2>
-    <div style="color:var(--subtext0); font-size:13px; margin-bottom:12px;">Enter your name and the host's 4-digit Join PIN from WorldBox (Alt+C).</div>
+    <div style="color:var(--subtext0); font-size:13px; margin-bottom:12px;">Enter your name and the host's Join PIN from WorldBox (Alt+C).</div>
     <label style="font-size:12px; color:var(--subtext0);">Your Name</label>
     <input id="inp-name" type="text" value="Co-Op God" />
-    <label style="font-size:12px; color:var(--subtext0);">4-Digit Host PIN</label>
-    <input id="inp-pin" type="text" placeholder="e.g. 4829" />
+    <label style="font-size:12px; color:var(--subtext0);">Host Join PIN</label>
+    <input id="inp-pin" type="text" placeholder="e.g. 482915" inputmode="numeric" autocomplete="off" />
     <button id="btn-join">Connect to Live World</button>
     <div id="login-err" style="color:var(--red); font-size:12px; margin-top:8px;"></div>
   </div>
@@ -246,6 +246,10 @@ const COLORS = {
 };
 
 let pin = "", guestName = "Co-Op God";
+
+// Names come from the host's world and from other guests: never insert them as HTML
+const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const safeColor = (c) => (/^#[0-9a-fA-F]{6}$/.test(String(c)) ? c : "#cba6f7");
 let activeTool = { type: "pan", asset: "" };
 let worldW = 256, worldH = 256, terrainRev = -1;
 let terrainCanvas = document.createElement("canvas");
@@ -254,7 +258,7 @@ let latestState = null;
 // Camera (world coords at viewport center + zoom pixels per tile)
 let camX = 128, camY = 128, zoom = 2.5;
 let dragging = false, dragMode = "pan", lastMouseX = 0, lastMouseY = 0;
-let lastCursorSent = 0;
+let lastCursorSent = 0, lastPaintSent = 0;
 
 const canvas = document.getElementById("canvas");
 const ctx = canvas.getContext("2d");
@@ -362,15 +366,15 @@ async function pollState() {
     }
 
     document.getElementById("kingdoms-list").innerHTML = (st.kingdoms || [])
-      .map((k) => `<div class="item-row"><span><span class="dot" style="background:${k.color}"></span>${k.name}</span><span style="color:var(--subtext0)">${k.pop}</span></div>`)
+      .map((k) => `<div class="item-row"><span><span class="dot" style="background:${safeColor(k.color)}"></span>${esc(k.name)}</span><span style="color:var(--subtext0)">${esc(k.pop)}</span></div>`)
       .join("") || '<div class="log-line">No kingdoms yet</div>';
 
     document.getElementById("wars-list").innerHTML = (st.wars || [])
-      .map((w) => `<div class="item-row"><span style="color:var(--red)">${w.name}</span><span>${w.dead}</span></div>`)
+      .map((w) => `<div class="item-row"><span style="color:var(--red)">${esc(w.name)}</span><span>${esc(w.dead)}</span></div>`)
       .join("") || '<div class="log-line">World at peace</div>';
 
     document.getElementById("coop-log").innerHTML = (st.log || []).slice().reverse()
-      .map((l) => `<div class="log-line">• ${l}</div>`).join("");
+      .map((l) => `<div class="log-line">• ${esc(l)}</div>`).join("");
   } catch (_) {}
 }
 
@@ -457,7 +461,8 @@ canvas.addEventListener("mousemove", (e) => {
     camY += (e.offsetY - lastMouseY) / zoom;
     lastMouseX = e.offsetX;
     lastMouseY = e.offsetY;
-  } else if (activeTool.type === "terrain") {
+  } else if (activeTool.type === "terrain" && now - lastPaintSent > 66) {
+    lastPaintSent = now;
     sendAction({ type: "terrain", asset: activeTool.asset, x: wx, y: wy });
   }
 });
@@ -467,7 +472,9 @@ document.getElementById("btn-join").onclick = async () => {
   pin = document.getElementById("inp-pin").value.trim();
   const res = await fetch(`/api/state?pin=${encodeURIComponent(pin)}`);
   if (!res.ok) {
-    document.getElementById("login-err").textContent = "Wrong PIN or server not running.";
+    document.getElementById("login-err").textContent = res.status === 429
+      ? "Too many wrong PINs. Joining is paused for a few minutes."
+      : "Wrong PIN or server not running.";
     pin = "";
     return;
   }

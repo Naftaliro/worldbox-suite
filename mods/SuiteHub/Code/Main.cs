@@ -22,7 +22,6 @@ namespace SuiteHub
         private bool _showWarMatrix = false;
         private bool _showWorldBuilder = false;
         private bool _bottomBarTried = false;
-        private bool _autoUpdateChecked = false;
         private float _initDelay = 0f;
         private float _pruneTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
@@ -300,18 +299,7 @@ namespace SuiteHub
                     }
                 }
 
-                if (!_autoUpdateChecked && _bottomBarTried)
-                {
-                    _autoUpdateChecked = true;
-                    bool checkOnly = Settings != null && !Settings.AutoUpdateMods;
-                    AutoUpdateSystem.CheckAndUpdateAsync(_declare.FolderPath, forceCheckOnly: checkOnly, notifyWhenUpToDate: false);
-                }
-
-                string updateToast = AutoUpdateSystem.PopPendingToast();
-                if (!string.IsNullOrEmpty(updateToast))
-                {
-                    ShowToast(updateToast);
-                }
+                MultiContinentGenerator.Tick();
 
                 _pruneTimer += Time.unscaledDeltaTime;
                 if (_pruneTimer >= 1.0f)
@@ -399,27 +387,7 @@ namespace SuiteHub
                 ToggleWorldBuilder();
 
             GUILayout.Space(6);
-            GameUiStyle.Label($"Updates: {AutoUpdateSystem.StatusLabel}", "GitHub Auto-Updater|Checks Naftaliro/worldbox-suite on startup and downloads mod updates in the background while preserving your settings.", isHeader: true);
-            GUILayout.BeginHorizontal();
-            bool autoUpd = Settings == null || Settings.AutoUpdateMods;
-            if (GameUiStyle.ToggleButton(
-                $"Auto-Update: {(autoUpd ? "ON" : "OFF")}",
-                autoUpd,
-                "Automatic Mod Updates|When ON, SuiteHub automatically downloads new mod updates from GitHub in the background so your next game launch is always current."))
-            {
-                if (Settings != null)
-                {
-                    Settings.AutoUpdateMods = !Settings.AutoUpdateMods;
-                    Settings.Save(_declare.FolderPath);
-                }
-            }
-            if (GameUiStyle.Button(
-                "Update Now",
-                "Check & Apply Latest Update|Checks GitHub immediately and downloads any newer mod files into your WorldBox Mods folder."))
-            {
-                AutoUpdateSystem.CheckAndUpdateAsync(_declare.FolderPath, forceCheckOnly: false, notifyWhenUpToDate: true);
-            }
-            GUILayout.EndHorizontal();
+            GameUiStyle.Label($"Updates: {AutoUpdateSystem.StatusLabel}", "Mod Updates|WorldBox Studio keeps the suite up to date from signed releases while WorldBox is closed, and keeps your settings.", isHeader: true);
 
             GUILayout.Space(8);
             GameUiStyle.Label("Detailed Module Panels:", "Optional Detail Panels|Open a mod's full settings panel if you want fine-grained sliders or live logs.", isHeader: true);

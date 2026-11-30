@@ -99,6 +99,17 @@ namespace EraChronicle
 
         private static readonly FieldInfo MapStatsField = AccessTools.Field(typeof(MapBox), "map_stats");
         private static readonly object ChronicleWriteLock = new object();
+
+        // A chronicle keeps at most this many entries. Past that the older half is thinned (every other
+        // entry dropped), so a world run for thousands of years keeps its whole timeline at a coarser
+        // grain instead of a file that grows, and is rewritten, forever.
+        private const int MaxChronicleEntries = 720;
+
+        // Entries wait here for the one background writer; it takes them all at once, so a slow disk
+        // never stacks up one write task per snapshot
+        private static readonly List<(string dir, string path, string world, ChronicleEntry entry)> PendingWrites =
+            new List<(string, string, string, ChronicleEntry)>();
+        private static bool _writerRunning = false;
         private static readonly string[] EraNames =
         {
             "Dawn Age",
@@ -119,6 +130,18 @@ namespace EraChronicle
         private float _lastUpdateWarnTime = -99f;
         private readonly Dictionary<long, int> _kingdomEraTier = new Dictionary<long, int>();
         private readonly List<string> _recentEvents = new List<string>();
+
+        // Which world the state above belongs to. Loading another world (or an older save of this one)
+        // starts fresh, and the first pass after that only records eras: kingdoms that already reached
+        // an era don't "enter" it again, get its bonus again, or flood the log on every load.
+        private MapStats _trackedStats;
+        private string _trackedWorldName;
+        private int _lastSeenYear = int.MinValue;
+        private bool _seedErasSilently = true;
+        // Set while the game is loading a world; the first pass after that treats it as a new world.
+        // A world loads over several frames, and a pass in the middle of it sees kingdoms without
+        // their cities, so it would seed low eras and then "advance" them a moment later.
+        private bool _worldLoadSeen = false;
         private Rect _windowRect = new Rect(360, 320, 330, 315);
 
         public ModDeclare GetDeclaration() => _declare;
@@ -197,7 +220,18 @@ namespace EraChronicle
                 ToggleHud();
             }
 
-            if (Config.paused || MapBox.instance == null) return;
+            if (!Config.game_loaded || MapBox.instance == null || SmoothLoader.isLoading() || SaveManager.isLoadingSaveAnimationActive())
+            {
+                _worldLoadSeen = true;
+                return;
+            }
+            if (_worldLoadSeen)
+            {
+                _worldLoadSeen = false;
+                _trackedStats = null; // next pass starts fresh for whatever world just loaded
+                _pollTimer = 0f;
+            }
+            if (Config.paused) return;
 
             _pollTimer += Time.deltaTime;
             if (_pollTimer < 2.0f) return;
@@ -209,6 +243,9 @@ namespace EraChronicle
                 if (stats == null) return;
 
                 int year = stats.history_current_year;
+                // Before a world finishes loading the year reads -1: nothing to record yet
+                if (year < 0) return;
+                TrackWorld(stats, year);
 
                 if (Settings.EnableEraProgression)
                 {
@@ -236,6 +273,24 @@ namespace EraChronicle
             }
         }
 
+        private void TrackWorld(MapStats stats, int year)
+        {
+            string name = stats.name ?? "";
+            bool otherWorld = !ReferenceEquals(stats, _trackedStats)
+                || name != _trackedWorldName
+                || (_lastSeenYear != int.MinValue && year < _lastSeenYear);
+            if (otherWorld)
+            {
+                _trackedStats = stats;
+                _trackedWorldName = name;
+                _kingdomEraTier.Clear();
+                _recentEvents.Clear();
+                _lastSnapshotYear = -1;
+                _seedErasSilently = true;
+            }
+            _lastSeenYear = year;
+        }
+
         private static int ComputeEraTier(Kingdom k)
         {
             int pop = k.getPopulationPeople();
@@ -252,13 +307,22 @@ namespace EraChronicle
             var world = MapBox.instance;
             if (world?.kingdoms == null) return;
 
+            bool seeding = _seedErasSilently;
+            _seedErasSilently = false;
             var kingdoms = new List<Kingdom>(world.kingdoms);
+            var alive = new HashSet<long>();
             for (int i = 0; i < kingdoms.Count; i++)
             {
                 Kingdom k = kingdoms[i];
                 if (k == null || !k.isCiv() || !k.isAlive()) continue;
+                alive.Add(k.id);
 
                 int tier = ComputeEraTier(k);
+                if (seeding)
+                {
+                    _kingdomEraTier[k.id] = tier;
+                    continue;
+                }
                 _kingdomEraTier.TryGetValue(k.id, out int prevTier);
                 if (tier > prevTier)
                 {
@@ -270,6 +334,17 @@ namespace EraChronicle
                     GrantEraMilestoneBonus(k, tier);
                     Debug.Log($"[EraChronicle] {ev}");
                 }
+            }
+
+            // Fallen kingdoms leave the table, so it doesn't grow with every kingdom a long world ever had
+            if (_kingdomEraTier.Count > alive.Count + 64)
+            {
+                var gone = new List<long>();
+                foreach (long id in _kingdomEraTier.Keys)
+                {
+                    if (!alive.Contains(id)) gone.Add(id);
+                }
+                for (int i = 0; i < gone.Count; i++) _kingdomEraTier.Remove(gone[i]);
             }
         }
 
@@ -284,14 +359,15 @@ namespace EraChronicle
                 if (tier >= 4 && traits != null && traits.has("blessed")) k.king.addTrait("blessed");
             }
 
-            var aliveRaw = MapBox.instance?.units?.units_only_alive;
-            if (aliveRaw == null || aliveRaw.Count == 0) return;
-            var alive = new List<Actor>(aliveRaw);
+            // Only this kingdom's own units (copying every unit in the world for this got slow on big worlds)
+            var own = k.getUnits();
+            if (own == null) return;
+            var members = new List<Actor>(own);
             int buffed = 0;
-            for (int i = 0; i < alive.Count && buffed < 30; i++)
+            for (int i = 0; i < members.Count && buffed < 30; i++)
             {
-                Actor u = alive[i];
-                if (u != null && u.isAlive() && u.kingdom == k && u.army != null)
+                Actor u = members[i];
+                if (u != null && u.isAlive() && u.army != null)
                 {
                     u.restoreHealthPercent(0.5f);
                     if (tier >= 3 && traits != null && traits.has("veteran")) u.addTrait("veteran");
@@ -303,7 +379,7 @@ namespace EraChronicle
         public void RecordSnapshot(MapStats stats)
         {
             var world = MapBox.instance;
-            if (world == null || stats == null) return;
+            if (world == null || stats == null || stats.history_current_year < 0) return;
 
             string worldName = string.IsNullOrEmpty(stats.name) ? "Untitled_World" : stats.name;
             string safeName = SanitizeFileName(worldName);
@@ -360,37 +436,109 @@ namespace EraChronicle
                 }
             }
 
-            Task.Run(() => WriteChronicleEntryBackground(chroniclesDir, filePath, worldName, entry));
-        }
-
-        private static void WriteChronicleEntryBackground(string chroniclesDir, string filePath, string worldName, ChronicleEntry entry)
-        {
             lock (ChronicleWriteLock)
             {
-                try
+                PendingWrites.Add((chroniclesDir, filePath, worldName, entry));
+                if (_writerRunning) return;
+                _writerRunning = true;
+            }
+            Task.Run(DrainPendingWrites);
+        }
+
+        private static void DrainPendingWrites()
+        {
+            while (true)
+            {
+                List<(string dir, string path, string world, ChronicleEntry entry)> batch;
+                lock (ChronicleWriteLock)
                 {
-                    Directory.CreateDirectory(chroniclesDir);
-                    WorldChronicleFile doc;
+                    if (PendingWrites.Count == 0)
+                    {
+                        _writerRunning = false;
+                        return;
+                    }
+                    batch = new List<(string, string, string, ChronicleEntry)>(PendingWrites);
+                    PendingWrites.Clear();
+                }
+
+                // One read and one write per chronicle file, however many entries piled up
+                var byFile = new Dictionary<string, List<(string dir, string path, string world, ChronicleEntry entry)>>();
+                foreach (var item in batch)
+                {
+                    if (!byFile.TryGetValue(item.path, out var list)) byFile[item.path] = list = new List<(string, string, string, ChronicleEntry)>();
+                    list.Add(item);
+                }
+                foreach (var kv in byFile)
+                {
+                    WriteChronicleEntries(kv.Value);
+                }
+            }
+        }
+
+        private static void WriteChronicleEntries(List<(string dir, string path, string world, ChronicleEntry entry)> items)
+        {
+            string chroniclesDir = items[0].dir;
+            string filePath = items[0].path;
+            try
+            {
+                Directory.CreateDirectory(chroniclesDir);
+                WorldChronicleFile doc = null;
+                if (File.Exists(filePath))
+                {
                     try
                     {
-                        doc = File.Exists(filePath)
-                            ? JsonConvert.DeserializeObject<WorldChronicleFile>(File.ReadAllText(filePath)) ?? new WorldChronicleFile()
-                            : new WorldChronicleFile();
+                        doc = JsonConvert.DeserializeObject<WorldChronicleFile>(File.ReadAllText(filePath));
                     }
                     catch
                     {
-                        doc = new WorldChronicleFile();
+                        // Don't overwrite history that can't be read: keep it next to the new file
+                        try { File.Move(filePath, filePath + $".corrupt-{DateTime.Now:yyyyMMdd-HHmmss}"); } catch { }
                     }
-
-                    doc.WorldName = worldName;
-                    doc.Entries.Add(entry);
-                    File.WriteAllText(filePath, JsonConvert.SerializeObject(doc, Formatting.Indented));
                 }
-                catch (Exception e)
+                if (doc == null) doc = new WorldChronicleFile();
+                if (doc.Entries == null) doc.Entries = new List<ChronicleEntry>();
+
+                foreach (var item in items)
                 {
-                    Debug.LogWarning($"[EraChronicle] Failed to write chronicle: {e.Message}");
+                    doc.WorldName = item.world;
+                    doc.Entries.Add(item.entry);
+                }
+                ThinOldEntries(doc.Entries);
+
+                // Temp file + swap, so quitting mid-write can't leave a half-written chronicle
+                string tmp = filePath + ".tmp";
+                File.WriteAllText(tmp, JsonConvert.SerializeObject(doc, Formatting.None));
+                if (!File.Exists(filePath))
+                {
+                    File.Move(tmp, filePath);
+                }
+                else
+                {
+                    try { File.Replace(tmp, filePath, null); }
+                    catch
+                    {
+                        File.Copy(tmp, filePath, true);
+                        File.Delete(tmp);
+                    }
                 }
             }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[EraChronicle] Failed to write chronicle: {e.Message}");
+            }
+        }
+
+        private static void ThinOldEntries(List<ChronicleEntry> entries)
+        {
+            if (entries.Count <= MaxChronicleEntries) return;
+            // Keep the newest half as is; in the older half keep every other entry
+            int keepRecent = MaxChronicleEntries / 2;
+            int olderCount = entries.Count - keepRecent;
+            var thinned = new List<ChronicleEntry>(MaxChronicleEntries);
+            for (int i = 0; i < olderCount; i += 2) thinned.Add(entries[i]);
+            for (int i = olderCount; i < entries.Count; i++) thinned.Add(entries[i]);
+            entries.Clear();
+            entries.AddRange(thinned);
         }
 
         private static string SanitizeFileName(string name)
