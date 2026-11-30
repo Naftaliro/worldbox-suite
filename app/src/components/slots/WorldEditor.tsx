@@ -94,7 +94,7 @@ export default function WorldEditor({ base, colors, profiles, profile, onSaved, 
         {tab === 'cities' && <CitiesTab m={m} add={add} />}
         {tab === 'wars' && <WarsTab m={m} add={add} />}
         {tab === 'creatures' && <CreaturesTab m={m} base={base} add={add} />}
-        {tab === 'chronicle' && <ChronicleView worldName={base.name} />}
+        {tab === 'chronicle' && <ChronicleView worldName={base.name} worldId={base.worldId} />}
       </div>
 
       {(dirty || message) && (

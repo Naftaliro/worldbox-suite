@@ -8,6 +8,7 @@ import {
   applyEdits,
   chronicleFileName,
   chronicleFor,
+  chronicleLineage,
   cleanEdits,
   cleanSlot,
   cleanSlotsSettings,
@@ -23,6 +24,7 @@ import {
   slotCards,
   snapshotEntries,
   snapshotUsage,
+  worldIdOf,
   worldModel,
 } from './slotsCore'
 import { findColorLibrary } from './gameColors'
@@ -237,6 +239,60 @@ describe('chronicles', () => {
     expect(all).toHaveLength(1)
     expect(chronicleFor(all, 'Blue Box')?.entries[0].population).toBe(4)
     expect(chronicleFor(all, 'Nope')).toBeNull()
+  })
+
+  const A = 'a'.repeat(32)
+  const B = 'b'.repeat(32)
+  const C = 'c'.repeat(32)
+  it('reads the world id EraChronicle keeps in mapStats.custom_data', () => {
+    expect(worldIdOf({ custom_data: { custom_data_string: { erachronicle_world_id: A } } })).toBe(A)
+    expect(worldIdOf({ custom_data: { erachronicle_world_id: B } })).toBe(B)
+    expect(worldIdOf({ custom_data: { custom_data_string: { dict: { erachronicle_world_id: C } } } })).toBe(C)
+    expect(worldIdOf({ custom_data: {} })).toBe('')
+    expect(worldIdOf({ custom_data: { erachronicle_world_id: '../../evil' } })).toBe('')
+    expect(worldIdOf(null)).toBe('')
+  })
+  it('parses legends, ids and branch info', () => {
+    const c = parseChronicle('W_aaaaaaaaaaaa_chronicle.json', JSON.stringify({
+      WorldName: 'W', WorldId: A, ParentId: B, BranchedAtYear: 40,
+      Entries: [{ Year: 50, WorldTime: 3000, TotalPopulation: 9 }],
+      Legends: [
+        { Year: 45, WorldTime: 2700, Kind: 'hero_died', Name: 'Ana', Species: 'human', Kingdom: 'K', Kills: 30, Renown: 120, Level: 6, Text: 'Ana fell' },
+        { Year: 41, Kind: 'kingdom_founded', Name: 'K', Text: 'K was founded' },
+        { Year: 3, Name: 'no kind' },
+        null,
+      ],
+    }))!
+    expect(c.worldId).toBe(A)
+    expect(c.parentId).toBe(B)
+    expect(c.branchedAtYear).toBe(40)
+    expect(c.entries[0].worldTime).toBe(3000)
+    expect(c.legends.map(l => l.kind)).toEqual(['kingdom_founded', 'hero_died'])
+    expect(c.legends[1]).toMatchObject({ name: 'Ana', kills: 30, renown: 120, level: 6 })
+    // an old one-file-per-name chronicle has no id
+    expect(parseChronicle('x', JSON.stringify({ WorldName: 'X', WorldId: 'nope' }))!.worldId).toBe('')
+  })
+  it('finds a world by id first, so worlds that share a name keep separate chronicles', () => {
+    const mk = (file: string, o: object) => parseChronicle(file, JSON.stringify({ WorldName: 'Never Box', Entries: [{ Year: 1, TotalPopulation: 1 }], ...o }))!
+    const legacy = mk('Never_Box_chronicle.json', {})
+    const one = mk('Never_Box_aaaaaaaaaaaa_chronicle.json', { WorldId: A })
+    const two = mk('Never_Box_bbbbbbbbbbbb_chronicle.json', { WorldId: B, ParentId: A })
+    const all = [legacy, one, two]
+    expect(chronicleFor(all, 'Never Box', A)).toBe(one)
+    expect(chronicleFor(all, 'Never Box', B)).toBe(two)
+    // a save the mod hasn't seen yet (no id) still shows its old history
+    expect(chronicleFor(all, 'Never Box')).toBe(legacy)
+    // an id with no file of its own yet: its pre-id history
+    expect(chronicleFor(all, 'Never Box', C)).toBe(legacy)
+    expect(chronicleFor([one, two], 'Never Box', C)).toBeNull()
+    expect(chronicleFor([one], 'Never Box')).toBe(one)
+    expect([...chronicleLineage(all, B)]).toEqual([B, A])
+    expect([...chronicleLineage(all, C)]).toEqual([C])
+  })
+  it('lineage survives a cycle', () => {
+    const x = parseChronicle('x', JSON.stringify({ WorldName: 'L', WorldId: A, ParentId: B }))!
+    const y = parseChronicle('y', JSON.stringify({ WorldName: 'L', WorldId: B, ParentId: A }))!
+    expect([...chronicleLineage([x, y], A)].sort()).toEqual([A, B])
   })
 })
 

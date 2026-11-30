@@ -62,7 +62,7 @@ const slotsApi = {
   getSettings: (): Promise<SlotsSettings> => ipcRenderer.invoke('slots:getSettings'),
   setSettings: (patch: Partial<SlotsSettings>): Promise<SlotsSettings> => ipcRenderer.invoke('slots:setSettings', patch),
   pickDataDir: (): Promise<Res<{ dir: string }>> => ipcRenderer.invoke('slots:pickDataDir'),
-  chronicle: (worldName: string): Promise<Res<{ chronicle: Chronicle | null }>> => ipcRenderer.invoke('slots:chronicle', worldName),
+  chronicle: (worldName: string, worldId = ''): Promise<Res<{ chronicle: Chronicle | null }>> => ipcRenderer.invoke('slots:chronicle', worldName, worldId),
   colors: (): Promise<Res<{ colors: GameColor[] | null }>> => ipcRenderer.invoke('slots:colors'),
   history: (slot: number): Promise<Res<{ history: WorldHistory }>> => ipcRenderer.invoke('slots:history', slot),
 }

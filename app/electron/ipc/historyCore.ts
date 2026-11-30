@@ -10,6 +10,7 @@ import { copyFileSync, existsSync, mkdtempSync, readFileSync, readdirSync, rmSyn
 import { join } from 'path'
 import { tmpdir } from 'os'
 import { CHUNK_SIZE, ZONE_SIZE, SLOT_FILES, listSnapshots, readMeta, readWboxFile, slotDir, type SaveData } from '../../shared/wbox'
+import { chronicleFor, chronicleLineage, readChronicles, worldIdOf, type Chronicle, type ChronicleLegend } from './slotsCore'
 
 export const MAX_FRAMES = 30
 /** Autosaves are plain JSON; a giant one is ~100 MB. Bigger than this is skipped */
@@ -33,7 +34,7 @@ export interface HistoryFrame {
 }
 
 export interface Ruler { name: string; kingdom: string; colorId: number; from: number; to: number | null; years: number }
-export interface Hero { name: string; species: string; kingdom: string; kills: number; renown: number; level: number }
+export interface Hero { name: string; species: string; kingdom: string; kills: number; renown: number; level: number; /** year they fell (from EraChronicle's legends), null while alive */ died: number | null }
 export interface FallenKingdom { name: string; colorId: number; founded: number; fell: number; years: number; kills: number; deaths: number; births: number; renown: number }
 export interface GreatWar { name: string; attacker: string; defender: string; from: number; to: number | null; deaths: number; outcome: string }
 export interface OldKingdom { name: string; colorId: number; founded: number; years: number; species: string }
@@ -50,6 +51,8 @@ export interface Legends {
   population: PopulationSeries | null
   /** the history database was read */
   historyDb: boolean
+  /** EraChronicle's Hall of Legends for this world was found and merged in */
+  chronicle: boolean
 }
 
 export interface WorldHistory {
@@ -115,22 +118,28 @@ export function frameOf(data: SaveData, source: string): HistoryFrame {
 
 interface Candidate { file: string; source: string; worldTime: number; size: number }
 
-function metaOf(dir: string): { name: string; w: number; h: number; t: number } | null {
+function metaOf(dir: string): { name: string; w: number; h: number; t: number; id: string } | null {
   try {
     const m = readMeta(join(dir, SLOT_FILES.meta))
-    return { name: str(m.mapStats?.name), w: num(m.width), h: num(m.height), t: num((m.mapStats as Record<string, unknown> | undefined)?.world_time) }
+    return { name: str(m.mapStats?.name), w: num(m.width), h: num(m.height), t: num((m.mapStats as Record<string, unknown> | undefined)?.world_time), id: worldIdOf(m.mapStats) }
   } catch {
     return null
   }
 }
 
-/** Saves of the same world: same name and size, from its snapshots and the game's autosaves */
-export function historySources(savesDir: string, autosavesDir: string, snapshotsRoot: string, slot: number): { current: Candidate | null; others: Candidate[]; name: string } {
+/**
+ * Saves of the same world: same name and size, from its snapshots and the game's autosaves. When the
+ * world carries EraChronicle's id, saves with a different id are another world that happens to share
+ * the name; `lineage` (the id and the ids it branched from) says which ids count as this world's past.
+ */
+export function historySources(savesDir: string, autosavesDir: string, snapshotsRoot: string, slot: number, lineage: Set<string> | null = null): { current: Candidate | null; others: Candidate[]; name: string; id: string } {
   const dir = slotDir(savesDir, slot)
   const map = join(dir, SLOT_FILES.map)
   const meta = metaOf(dir)
-  if (!existsSync(map) || !meta) return { current: null, others: [], name: '' }
-  const same = (m: { name: string; w: number; h: number } | null) => !!m && m.name === meta.name && m.w === meta.w && m.h === meta.h
+  if (!existsSync(map) || !meta) return { current: null, others: [], name: '', id: '' }
+  const ids = meta.id ? (lineage && lineage.size ? lineage : new Set([meta.id])) : null
+  const same = (m: { name: string; w: number; h: number; id: string } | null) =>
+    !!m && m.name === meta.name && m.w === meta.w && m.h === meta.h && (!ids || !m.id || ids.has(m.id))
   const current: Candidate = { file: map, source: 'This slot', worldTime: meta.t, size: statSync(map).size }
   const others: Candidate[] = []
   for (const s of listSnapshots(snapshotsRoot, slot)) {
@@ -147,7 +156,7 @@ export function historySources(savesDir: string, autosavesDir: string, snapshots
       if (f && same(m)) others.push({ file: f, source: 'Autosave', worldTime: m!.t, size: statSync(f).size })
     }
   }
-  return { current, others, name: meta.name }
+  return { current, others, name: meta.name, id: meta.id }
 }
 
 /** At most `max` sources spread over the world's history, oldest first; the current one always last */
@@ -171,7 +180,7 @@ export function pickSources(current: Candidate, others: Candidate[], max = MAX_F
 
 const WAR_OUTCOME: Record<number, string> = { 1: 'attackers won', 2: 'defenders won', 3: 'ended in peace', 4: 'the sides merged' }
 
-export function legendsFromSave(data: SaveData, deadNames: Map<number, string> = new Map()): Omit<Legends, 'fallen' | 'timeline' | 'population' | 'historyDb'> {
+export function legendsFromSave(data: SaveData, deadNames: Map<number, string> = new Map()): Omit<Legends, 'fallen' | 'timeline' | 'population' | 'historyDb' | 'chronicle'> {
   const spy = secondsPerYear(data)
   const year = (t: number) => Math.round(t / spy)
   const now = num(data.mapStats?.world_time)
@@ -194,7 +203,7 @@ export function legendsFromSave(data: SaveData, deadNames: Map<number, string> =
 
   const heroes: Hero[] = (data.actors_data ?? [])
     .filter(a => num(a.kills) > 0 || num(a.renown) > 0)
-    .map(a => ({ name: str(a.name) || 'Nameless', species: str(a.asset_id), kingdom: num(a.civ_kingdom_id, -1) > 0 ? kingdomName(num(a.civ_kingdom_id)) : '', kills: num(a.kills), renown: num(a.renown), level: num(a.level, 1) }))
+    .map(a => ({ name: str(a.name) || 'Nameless', species: str(a.asset_id), kingdom: num(a.civ_kingdom_id, -1) > 0 ? kingdomName(num(a.civ_kingdom_id)) : '', kills: num(a.kills), renown: num(a.renown), level: num(a.level, 1), died: null }))
     .sort((a, b) => b.renown - a.renown || b.kills - a.kills)
     .slice(0, 12)
 
@@ -336,9 +345,13 @@ export function legendsFromDb(db: Db, spy: number): Pick<Legends, 'fallen' | 'ti
 
 // ── All of it ───────────────────────────────────────────────────────────────────────────────
 
-export function worldHistory(savesDir: string, autosavesDir: string, snapshotsRoot: string, slot: number, maxFrames = MAX_FRAMES): WorldHistory {
+export function worldHistory(savesDir: string, autosavesDir: string, snapshotsRoot: string, slot: number, maxFrames = MAX_FRAMES, chronicleDirs: string[] = []): WorldHistory {
   const notes: string[] = []
-  const src = historySources(savesDir, autosavesDir, snapshotsRoot, slot)
+  const meta = metaOf(slotDir(savesDir, slot))
+  let chronicles: Chronicle[] = []
+  try { chronicles = chronicleDirs.length ? readChronicles(chronicleDirs) : [] } catch { /* no chronicles */ }
+  const lineage = meta?.id ? chronicleLineage(chronicles, meta.id) : null
+  const src = historySources(savesDir, autosavesDir, snapshotsRoot, slot, lineage)
   if (!src.current) throw new Error(`Slot ${slot} is empty.`)
   const picked = pickSources(src.current, src.others, maxFrames)
   const frames: HistoryFrame[] = []
@@ -385,6 +398,12 @@ export function worldHistory(savesDir: string, autosavesDir: string, snapshotsRo
   } else notes.push('This slot has no history database (map_stats.s3db), so there are no fallen kingdoms, world log or population graphs yet. The game starts one the next time it saves this world.')
 
   const fromSave = legendsFromSave(latest, fromDb?.deadNames)
+  const chronicle = meta ? chronicleFor(chronicles, meta.name, meta.id) : null
+  const merged = mergeChronicleLegends(
+    { ...fromSave, fallen: fromDb?.fallen ?? [], timeline: fromDb?.timeline ?? [] },
+    chronicle?.legends ?? [],
+    num(latest.mapStats?.history_current_year),
+  )
   // names and colors for the population lines
   const kInfo = new Map<number, { name: string; colorId: number }>()
   for (const k of latest.kingdoms ?? []) kInfo.set(num(k.id), { name: str(k.name), colorId: num(k.color_id, -1) })
@@ -414,7 +433,70 @@ export function worldHistory(savesDir: string, autosavesDir: string, snapshotsRo
     zonesH: Math.ceil(hT / ZONE_SIZE),
     base,
     frames,
-    legends: { ...fromSave, fallen: fromDb?.fallen ?? [], timeline: fromDb?.timeline ?? [], population, historyDb: !!fromDb },
+    legends: { ...merged, population, historyDb: !!fromDb, chronicle: !!chronicle && chronicle.legends.length > 0 },
     notes,
   }
+}
+
+// ── EraChronicle's Hall of Legends ──────────────────────────────────────────────────────────
+
+const LEGEND_COLOR: Record<string, string> = {
+  hero_rose: '#f9e2af',
+  hero_died: '#eba0ac',
+  kingdom_founded: '#a6e3a1',
+  kingdom_fell: '#9399b2',
+  great_war: '#fab387',
+  dragon_bond: '#cba6f7',
+  dragon_fell: '#cba6f7',
+}
+
+type Mergeable = Pick<Legends, 'rulers' | 'heroes' | 'wars' | 'oldest' | 'fallen' | 'timeline'>
+
+/**
+ * Fold the chronicle's legends into what the save and the history database already gave: heroes who
+ * fell (the save only holds the living), fallen kingdoms and great wars the save no longer lists, and
+ * every legend as a line in the chronicle of events. Lines after the world's current year are left out
+ * (they belong to a later save of the same world).
+ */
+export function mergeChronicleLegends(base: Mergeable, legends: ChronicleLegend[], currentYear: number): Mergeable {
+  const upTo = legends.filter(l => l.year <= currentYear)
+  if (!upTo.length) return base
+
+  const living = new Set(base.heroes.map(h => `${h.name}|${h.species}`))
+  const fallenHeroes: Hero[] = []
+  const seenFallen = new Set<string>()
+  for (const l of upTo) {
+    if (l.kind !== 'hero_died') continue
+    const key = `${l.name}|${l.species}`
+    if (living.has(key) || seenFallen.has(key)) continue
+    seenFallen.add(key)
+    fallenHeroes.push({ name: l.name || 'Nameless', species: l.species, kingdom: l.kingdom, kills: l.kills, renown: l.renown, level: l.level || 1, died: l.year })
+  }
+  const heroes = [...base.heroes, ...fallenHeroes].sort((a, b) => b.renown - a.renown || b.kills - a.kills).slice(0, 16)
+
+  const fallenNames = new Set(base.fallen.map(f => f.name))
+  const fallen = [...base.fallen]
+  for (const l of upTo) {
+    if (l.kind !== 'kingdom_fell' || !l.name || fallenNames.has(l.name)) continue
+    fallenNames.add(l.name)
+    fallen.push({ name: l.name, colorId: -1, founded: Math.max(0, l.year - l.age), fell: l.year, years: l.age, kills: 0, deaths: 0, births: 0, renown: 0 })
+  }
+  fallen.sort((a, b) => b.years - a.years)
+
+  const warNames = new Set(base.wars.map(w => w.name))
+  const wars = [...base.wars]
+  for (const l of upTo) {
+    if (l.kind !== 'great_war' || !l.name || warNames.has(l.name)) continue
+    warNames.add(l.name)
+    const [attacker, defender] = (/\((.*) against (.*)\)/.exec(l.text) ?? []).slice(1)
+    wars.push({ name: l.name, attacker: attacker || l.kingdom || '?', defender: defender || '?', from: Math.max(0, l.year - l.age), to: l.year, deaths: l.deaths, outcome: 'over' })
+  }
+  wars.sort((a, b) => b.deaths - a.deaths)
+
+  const timeline: LogEvent[] = [
+    ...base.timeline,
+    ...upTo.filter(l => l.text).map(l => ({ year: l.year, kind: `legend_${l.kind}`, text: l.text, color: LEGEND_COLOR[l.kind] ?? '#cba6f7' })),
+  ].sort((a, b) => a.year - b.year)
+
+  return { ...base, heroes, fallen: fallen.slice(0, 30), wars: wars.slice(0, 12), timeline: timeline.slice(-3000) }
 }

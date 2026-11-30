@@ -2,7 +2,7 @@ import { describe, expect, it, beforeEach, afterEach } from 'vitest'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync, copyFileSync, readFileSync } from 'fs'
 import { tmpdir } from 'os'
 import { join } from 'path'
-import { worldHistory, frameOf, logText, pickSources, legendsFromSave, openReadOnlyDb } from './historyCore'
+import { worldHistory, frameOf, logText, pickSources, legendsFromSave, openReadOnlyDb, mergeChronicleLegends } from './historyCore'
 import { writeSlot, slotDir, SLOT_FILES, buildMapMeta, type SaveData } from '../../shared/wbox'
 
 const inputs = JSON.parse(readFileSync(join(__dirname, '../../shared/wbox/__golden__/inputs.json'), 'utf8')) as { worlds: Record<string, SaveData> }
@@ -130,5 +130,58 @@ describe.skipIf(!existsSync(join(REAL, 'save12', 'map_stats.s3db')) || !hasSqlit
     expect(h.legends.timeline.length).toBeGreaterThan(20)
     expect(h.legends.rulers.length).toBeGreaterThan(0)
     expect(h.legends.population!.years.length).toBeGreaterThan(10)
+  })
+})
+
+describe('EraChronicle legends', () => {
+  const A = 'a'.repeat(32)
+  const B = 'b'.repeat(32)
+  const withId = (d: SaveData, id: string) => { d.mapStats = { ...(d.mapStats ?? {}), custom_data: { custom_data_string: { erachronicle_world_id: id } } }; return d }
+  const legend = (o: Record<string, unknown>) => ({ Year: 0, Kind: 'hero_died', Name: '', Species: '', Kingdom: '', Kills: 0, Renown: 0, Level: 1, Age: 0, Deaths: 0, Text: '', ...o })
+  const L = (o: Record<string, unknown>) => ({ year: 0, worldTime: 0, kind: 'hero_died', name: '', species: '', kingdom: '', kills: 0, renown: 0, level: 1, age: 0, deaths: 0, text: '', ...o })
+
+  it('merges fallen heroes, fallen kingdoms, great wars and the chronicle of events', () => {
+    const base = { rulers: [], heroes: [{ name: 'Living', species: 'human', kingdom: 'K', kills: 3, renown: 50, level: 2, died: null }], wars: [], oldest: [], fallen: [], timeline: [{ year: 5, kind: 'kingdom_new', text: 'game log line' }] }
+    const merged = mergeChronicleLegends(base, [
+      L({ year: 10, kind: 'hero_died', name: 'Ana', species: 'elf', kingdom: 'K', kills: 40, renown: 300, level: 7, text: 'Ana fell' }),
+      L({ year: 11, kind: 'hero_died', name: 'Living', species: 'human', text: 'not really' }),
+      L({ year: 12, kind: 'kingdom_fell', name: 'Old Realm', age: 80, text: 'Old Realm fell after 80 years' }),
+      L({ year: 13, kind: 'great_war', name: 'The Long War', deaths: 900, age: 7, text: 'The Long War (North against South) ended after 7 years and 900 dead' }),
+      L({ year: 99, kind: 'hero_died', name: 'Future', text: 'from a later save' }),
+    ], 50)
+    expect(merged.heroes.map(x => x.name)).toEqual(['Ana', 'Living'])
+    expect(merged.heroes[0].died).toBe(10)
+    expect(merged.fallen[0]).toMatchObject({ name: 'Old Realm', founded: 0, fell: 12, years: 80 })
+    expect(merged.wars[0]).toMatchObject({ name: 'The Long War', attacker: 'North', defender: 'South', deaths: 900, from: 6, to: 13 })
+    expect(merged.timeline.map(e => e.kind)).toEqual(['kingdom_new', 'legend_hero_died', 'legend_hero_died', 'legend_kingdom_fell', 'legend_great_war'])
+    expect(merged.timeline.some(e => e.text === 'from a later save')).toBe(false)
+  })
+
+  it('leaves the save legends alone when there is no chronicle', () => {
+    const base = { rulers: [], heroes: [], wars: [], oldest: [], fallen: [], timeline: [] }
+    expect(mergeChronicleLegends(base, [], 10)).toBe(base)
+  })
+
+  it('reads the chronicle for the slot by id and skips autosaves of another world with the same name', () => {
+    writeSlot(saves, 2, withId(at(world(), 1800, 30), A), { snapshotsRoot: snaps })
+    const add = (name: string, d: SaveData) => {
+      const dir = join(autos, name); mkdirSync(dir)
+      writeFileSync(join(dir, 'map.wbax'), JSON.stringify(d))
+      writeFileSync(join(dir, 'map.meta'), JSON.stringify(buildMapMeta(d)))
+    }
+    add('2001', withId(at(world(), 600, 10), B)) // its parent: part of its past
+    add('2002', withId(at(world(), 900, 15), 'c'.repeat(32))) // another world sharing the name
+    add('2003', at(world(), 1200, 20)) // from before the mod gave ids: kept
+    const chron = join(root, 'chronicles'); mkdirSync(chron)
+    writeFileSync(join(chron, 'Old_World_aaaaaaaaaaaa_chronicle.json'), JSON.stringify({
+      WorldName: 'Old World', WorldId: A, ParentId: B, BranchedAtYear: 12,
+      Entries: [], Legends: [legend({ Year: 25, Kind: 'kingdom_fell', Name: 'Gone', Age: 20, Text: 'Gone fell after 20 years' })],
+    }))
+    writeFileSync(join(chron, 'Old_World_bbbbbbbbbbbb_chronicle.json'), JSON.stringify({ WorldName: 'Old World', WorldId: B, Entries: [], Legends: [] }))
+    const h = worldHistory(saves, autos, snaps, 2, undefined, [chron])
+    expect(h.frames.map(f => f.year)).toEqual([10, 20, 30])
+    expect(h.legends.chronicle).toBe(true)
+    expect(h.legends.fallen.map(f => f.name)).toContain('Gone')
+    expect(h.legends.timeline.some(e => e.kind === 'legend_kingdom_fell')).toBe(true)
   })
 })

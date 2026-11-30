@@ -37,7 +37,7 @@ export type WorkerRequest =
   | { op: 'snapshotNow'; savesDir: string; slot: number; snapshotsRoot: string; keep: number }
   | { op: 'colors'; resourcesAssets: string }
   | { op: 'census'; autosavesDir: string; id: string }
-  | { op: 'history'; savesDir: string; autosavesDir: string; snapshotsRoot: string; slot: number }
+  | { op: 'history'; savesDir: string; autosavesDir: string; snapshotsRoot: string; slot: number; chronicleDirs?: string[] }
 
 export type WorkerReply = { id: number; ok: true; result: unknown } | { id: number; ok: false; message: string; code?: string }
 
@@ -147,7 +147,7 @@ function handle(req: WorkerRequest): unknown {
     }
     case 'history':
       // read only: borders over time and the Hall of Legends (historyCore.ts)
-      return worldHistory(req.savesDir, req.autosavesDir, req.snapshotsRoot, req.slot)
+      return worldHistory(req.savesDir, req.autosavesDir, req.snapshotsRoot, req.slot, undefined, Array.isArray(req.chronicleDirs) ? req.chronicleDirs.filter((d): d is string => typeof d === 'string') : [])
     case 'colors': {
       if (!existsSync(req.resourcesAssets)) return null
       return findColorLibrary(readFileSync(req.resourcesAssets))

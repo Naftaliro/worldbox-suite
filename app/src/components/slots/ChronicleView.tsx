@@ -9,12 +9,12 @@ const PAD = { l: 44, r: 12, t: 10, b: 24 }
 
 // EraChronicle's history of this world: population over the years, and where each kingdom
 // stood at the last snapshot. EraChronicle records one every few years while the world runs.
-export default function ChronicleView({ worldName }: { worldName: string }) {
+export default function ChronicleView({ worldName, worldId = '' }: { worldName: string; worldId?: string }) {
   const [chron, setChron] = useState<Chronicle | null | undefined>(undefined)
   const [hover, setHover] = useState<number | null>(null)
   useEffect(() => {
-    window.electronAPI.slots.chronicle(worldName).then(r => setChron(r.success ? r.chronicle : null)).catch(() => setChron(null))
-  }, [worldName])
+    window.electronAPI.slots.chronicle(worldName, worldId).then(r => setChron(r.success ? r.chronicle : null)).catch(() => setChron(null))
+  }, [worldName, worldId])
 
   const entries = chron?.entries ?? []
   const chart = useMemo(() => {
@@ -31,7 +31,7 @@ export default function ChronicleView({ worldName }: { worldName: string }) {
   }, [entries])
 
   if (chron === undefined) return <div className="flex justify-center py-10"><Loader2 className="animate-spin text-wb-overlay1" /></div>
-  if (!chron || !entries.length) {
+  if (!chron || (!entries.length && !chron.legends.length)) {
     return (
       <div className="card p-6 flex items-start gap-3 max-w-2xl">
         <ScrollText className="text-wb-overlay1 flex-shrink-0" size={20} />
@@ -39,6 +39,8 @@ export default function ChronicleView({ worldName }: { worldName: string }) {
       </div>
     )
   }
+  const legends = chron.legends.slice(-15).reverse()
+  if (!entries.length) return <div className="space-y-4 max-w-3xl"><LegendsCard legends={legends} branchedAt={chron.branchedAtYear} /></div>
   const last = entries[entries.length - 1]
   const shown = hover !== null ? entries[hover] : last
 
@@ -89,6 +91,28 @@ export default function ChronicleView({ worldName }: { worldName: string }) {
         {!!shown.wars.length && <p className="text-xs text-wb-subtext0 mt-3">At war: {shown.wars.map(w => `${w.name} (${w.deaths.toLocaleString()} dead)`).join(', ')}</p>}
         {!!shown.events.length && <ul className="text-xs text-wb-subtext0 mt-3 list-disc pl-5">{shown.events.slice(0, 10).map((e, i) => <li key={i}>{e}</li>)}</ul>}
       </div>
+      {legends.length > 0 && <LegendsCard legends={legends} branchedAt={chron.branchedAtYear} />}
+    </div>
+  )
+}
+
+const LEGEND_DOT: Record<string, string> = { hero_rose: '#f9e2af', hero_died: '#eba0ac', kingdom_founded: '#a6e3a1', kingdom_fell: '#9399b2', great_war: '#fab387' }
+
+// The newest lines of the world's Hall of Legends (the History view has all of them)
+function LegendsCard({ legends, branchedAt }: { legends: Chronicle['legends']; branchedAt: number }) {
+  return (
+    <div className="card p-4">
+      <h3 className="text-sm font-semibold text-wb-text mb-2">Latest legends</h3>
+      {branchedAt >= 0 && <p className="text-xs text-wb-overlay1 mb-2">This world was played on from an older save in year {branchedAt}; its history before that is shared with the original.</p>}
+      <ol className="space-y-1 text-sm">
+        {legends.map((l, i) => (
+          <li key={i} className="flex gap-2 items-baseline">
+            <span className="w-2 h-2 rounded-full flex-shrink-0 translate-y-[-1px]" style={{ background: LEGEND_DOT[l.kind] ?? '#cba6f7' }} />
+            <span className="text-wb-overlay1 tabular-nums w-16 flex-shrink-0">Year {l.year}</span>
+            <span className="text-wb-subtext1">{l.text || l.name}</span>
+          </li>
+        ))}
+      </ol>
     </div>
   )
 }

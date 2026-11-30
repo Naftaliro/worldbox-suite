@@ -421,11 +421,10 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
   })
 
 
-  ipcMain.handle('slots:chronicle', (_e, worldName: unknown) => guarded(async () => {
+  ipcMain.handle('slots:chronicle', (_e, worldName: unknown, worldId: unknown) => guarded(async () => {
     if (typeof worldName !== 'string') return fail('No world name.')
-    const install = await gameInstall()
-    const dirsToRead = install ? [join(install.modsDir, 'EraChronicle', 'chronicles'), join(install.legacyDisabledDir, 'EraChronicle', 'chronicles')] : []
-    return { success: true as const, chronicle: chronicleFor(readChronicles(dirsToRead), worldName) }
+    const id = typeof worldId === 'string' && /^[0-9a-f]{32}$/.test(worldId) ? worldId : ''
+    return { success: true as const, chronicle: chronicleFor(readChronicles(await chronicleDirs()), worldName, id) }
   }))
 
   ipcMain.handle('slots:colors', () => guarded(async () => ({ success: true as const, colors: await gameColors() })))
@@ -443,8 +442,14 @@ export async function importWorldFile(slot: number, file: string): Promise<{ nam
   return run<{ name: string; warnings: number; snapshot: string | null }>({ op: 'import', savesDir, slot, file, snapshotsRoot: snapshotsRoot(), keep: keep() })
 }
 
+/** Where EraChronicle writes chronicles (its folder in Mods, and the old disabled-mods folder) */
+async function chronicleDirs(): Promise<string[]> {
+  const install = await gameInstall()
+  return install ? [join(install.modsDir, 'EraChronicle', 'chronicles'), join(install.legacyDisabledDir, 'EraChronicle', 'chronicles')] : []
+}
+
 /** A world's history and legends, read in the slots worker (read only, no slot lock needed) */
 export async function worldHistoryOf(slot: number): Promise<import('./historyCore').WorldHistory> {
   const d = await dirs()
-  return run({ op: 'history', savesDir: d.savesDir, autosavesDir: d.autosavesDir, snapshotsRoot: snapshotsRoot(), slot })
+  return run({ op: 'history', savesDir: d.savesDir, autosavesDir: d.autosavesDir, snapshotsRoot: snapshotsRoot(), slot, chronicleDirs: await chronicleDirs() })
 }

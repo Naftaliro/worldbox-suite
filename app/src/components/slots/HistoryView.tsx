@@ -13,13 +13,14 @@ export function kingdomHex(colors: GameColor[] | null, colorId: number, fallback
   return ACCENTS[((k % ACCENTS.length) + ACCENTS.length) % ACCENTS.length]
 }
 
-type EventFilter = 'all' | 'kingdoms' | 'rulers' | 'wars' | 'disasters'
+type EventFilter = 'all' | 'legends' | 'kingdoms' | 'rulers' | 'wars' | 'disasters'
 
 const FILTERS: { id: EventFilter; label: string; test: (k: string) => boolean }[] = [
   { id: 'all', label: 'Everything', test: () => true },
-  { id: 'kingdoms', label: 'Kingdoms', test: k => k.startsWith('kingdom_') || k.startsWith('city_') || k.startsWith('alliance_') },
+  { id: 'legends', label: 'Legends', test: k => k.startsWith('legend_') },
+  { id: 'kingdoms', label: 'Kingdoms', test: k => k.startsWith('kingdom_') || k.startsWith('city_') || k.startsWith('alliance_') || k.startsWith('legend_kingdom_') },
   { id: 'rulers', label: 'Rulers', test: k => k.startsWith('king_') || k.includes('royal_clan') },
-  { id: 'wars', label: 'Wars', test: k => k.startsWith('diplomacy_war') },
+  { id: 'wars', label: 'Wars', test: k => k.startsWith('diplomacy_war') || k === 'legend_great_war' },
   { id: 'disasters', label: 'Disasters', test: k => k.startsWith('disaster_') },
 ]
 
@@ -103,9 +104,9 @@ export default function HistoryView({ slot, colors, onBack }: { slot: number; co
           ))}
         </LegendCard>
         <LegendCard icon={<Swords size={15} className="text-wb-red" />} title="Heroes" empty="No one has made a name for themselves yet.">
-          {L.heroes.map((x, k) => <Row key={k} main={x.name} sub={`${pretty(x.species)}${x.kingdom ? ` of ${x.kingdom}` : ''} · level ${x.level}`} value={`${x.kills} kills`} />)}
+          {L.heroes.map((x, k) => <Row key={k} main={x.died !== null ? `${x.name} †` : x.name} sub={`${pretty(x.species)}${x.kingdom ? ` of ${x.kingdom}` : ''} · level ${x.level}${x.died !== null ? ` · fell in year ${x.died}` : ''}`} value={`${x.kills} kills`} />)}
         </LegendCard>
-        <LegendCard icon={<Skull size={15} className="text-wb-overlay2" />} title="Fallen kingdoms" empty={L.historyDb ? 'No kingdom has fallen yet.' : 'Needs the history database (see above).'}>
+        <LegendCard icon={<Skull size={15} className="text-wb-overlay2" />} title="Fallen kingdoms" empty={L.historyDb || L.chronicle ? 'No kingdom has fallen yet.' : 'Needs the history database (see above).'}>
           {L.fallen.map((f, k) => <Row key={k} color={kingdomHex(colors, f.colorId, k)} main={f.name} sub={`year ${f.founded}-${f.fell} · ${f.kills} kills, ${f.deaths} deaths`} value={`${f.years} yr`} />)}
         </LegendCard>
         <LegendCard icon={<Swords size={15} className="text-wb-peach" />} title="Deadliest wars" empty="No wars yet. Peaceful world.">
@@ -128,7 +129,7 @@ export default function HistoryView({ slot, colors, onBack }: { slot: number; co
             {[...events].reverse().map((e, k) => <EventRow key={k} e={e} past={e.year <= frame.year} />)}
           </ol>
         </section>
-      ) : <p className="text-sm text-wb-subtext0">{L.historyDb ? 'Nothing recorded yet.' : "The world's event log lives in its history database, which this slot doesn't have yet."}</p>}
+      ) : <p className="text-sm text-wb-subtext0">{L.historyDb || L.chronicle ? 'Nothing recorded yet.' : "The world's event log lives in its history database, which this slot doesn't have yet. With the EraChronicle mod on, heroes, founded and fallen kingdoms and great wars are recorded here too."}</p>}
     </Shell>
   )
 }
