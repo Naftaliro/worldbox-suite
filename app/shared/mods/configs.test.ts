@@ -1,0 +1,121 @@
+import { readFileSync } from 'fs'
+import path from 'path'
+import { afterEach, describe, expect, it } from 'vitest'
+import {
+  keyCodeName, parseConfigClass, parseConfigJson, readConfigSchemas, readModConfig, serializeConfigJson, validateConfig, writeModConfig, type ConfigSchema,
+} from './configs'
+import { cleanupTemp, REPO_ROOT, tempDir, write } from './testUtil'
+
+afterEach(cleanupTemp)
+
+const modDir = (folder: string) => path.join(REPO_ROOT, folder === 'ModernAge' ? 'expansions' : 'mods', folder)
+
+describe('config schemas from the suite source', () => {
+  it('finds a config file for every suite mod', async () => {
+    const expected: Record<string, string> = {
+      ApexFactions: 'apexfactions_config.json', CoopHost: 'coophost_config.json', CoreScale: 'corescale_config.json',
+      EraChronicle: 'erachronicle_config.json', GrandWarfare: 'grandwarfare_config.json', LinkedContinents: 'linked_continents_config.json',
+      SuiteHub: 'suitehub_config.json', VisualPolish: 'visualpolish_config.json', WorldRelics: 'worldrelics_config.json', ModernAge: 'modernage_config.json',
+    }
+    for (const [folder, file] of Object.entries(expected)) {
+      const schemas = await readConfigSchemas(modDir(folder))
+      expect(schemas.map(s => s.fileName), folder).toContain(file)
+      const s = schemas.find(x => x.fileName === file)!
+      expect(s.fields.length, folder).toBeGreaterThan(0)
+      expect(s.fields.filter(f => f.type === 'unknown').map(f => f.csType), folder).toEqual([])
+    }
+  })
+
+  it('reads CoreScale types and defaults', async () => {
+    const [s] = await readConfigSchemas(modDir('CoreScale'))
+    const f = (n: string) => s.fields.find(x => x.name === n)!
+    expect(f('TurboMode')).toMatchObject({ type: 'bool', default: false })
+    expect(f('BattalionPopThreshold')).toMatchObject({ type: 'int', default: 12000 })
+    expect(f('ZoomOutMultiplier')).toMatchObject({ type: 'float', default: 2.4 })
+    expect(f('OverlayToggleKey')).toMatchObject({ type: 'keycode', default: 289 })
+    expect(keyCodeName(289)).toBe('F8')
+    expect(f('LodTier1Population').section).toMatch(/Population thresholds/)
+    expect(s.fields.some(x => x.name === 'LoadOrCreate')).toBe(false)
+  })
+
+  it('reads enums, ranges and choices from comments', async () => {
+    const [vp] = await readConfigSchemas(modDir('VisualPolish'))
+    const preset = vp.fields.find(x => x.name === 'Preset')!
+    expect(preset.type).toBe('enum')
+    expect(preset.enumValues?.find(e => e.name === 'MochaTwilight')?.value).toBe(5)
+    expect(preset.default).toBe(0)
+
+    const [apex] = await readConfigSchemas(modDir('ApexFactions'))
+    const cluster = apex.fields.find(x => x.name === 'ClusterSizeToFound')!
+    expect(cluster).toMatchObject({ min: 4, max: 25, default: 10 })
+    expect(apex.fields.find(x => x.name === 'AnimalFoundingPreset')?.choices).toEqual(['AllEligible', 'ApexAndSmart', 'Custom'])
+    expect(apex.fields.find(x => x.name === 'SpeciesAllowed')?.type).toBe('map')
+  })
+
+  it('handles enums declared in another file and implicit enum values', () => {
+    const src = ['class C {', '  public Mode M = Mode.B;', '  public string Name = "a \\"q\\"";', '}'].join('\n')
+    const s = parseConfigClass(src, 'C', 'c_config.json', ['enum Mode { A, B = 5, C }'])!
+    expect(s.fields[0]).toMatchObject({ type: 'enum', default: 5 })
+    expect(s.fields[0].enumValues).toEqual([{ name: 'A', value: 0 }, { name: 'B', value: 5 }, { name: 'C', value: 6 }])
+    expect(s.fields[1].default).toBe('a "q"')
+  })
+})
+
+describe('config JSON', () => {
+  const REAL = `{
+  "EnableCustomMapSizes": true,
+  "BattalionPopThreshold": 8000,
+  "ZoomOutMultiplier": 2.4,
+  "ZoomInMin": 4.0,
+  "OverlayToggleKey": 289
+}`
+
+  it('keeps float literals as floats and ints as ints', () => {
+    const doc = parseConfigJson(REAL)
+    expect([...doc.floatKeys].sort()).toEqual(['ZoomInMin', 'ZoomOutMultiplier'])
+    expect(serializeConfigJson(doc.values, doc.floatKeys)).toBe(REAL)
+  })
+
+  it('writes edits with schema types and keeps unknown keys and order', async () => {
+    const [schema] = await readConfigSchemas(modDir('CoreScale'))
+    const dir = tempDir()
+    write(path.join(dir, 'corescale_config.json'), `{\n  "FutureSetting": "x",\n${REAL.slice(2)}`)
+    const res = await writeModConfig(dir, schema, { ZoomInMin: 5, BattalionPopThreshold: '9000', TurboMode: true })
+    expect(res.ok).toBe(true)
+    const text = readFileSync(path.join(dir, 'corescale_config.json'), 'utf8')
+    expect(text.startsWith('{\n  "FutureSetting": "x",')).toBe(true)
+    expect(text).toContain('"ZoomInMin": 5.0')
+    expect(text).toContain('"BattalionPopThreshold": 9000,')
+    expect(text).toContain('"TurboMode": true')
+    // fields missing from the file get their defaults, written with the right kind
+    expect(text).toContain('"ThrottleParticlesAndFlashes": true')
+    const back = await readModConfig(dir, schema)
+    expect(back.values.ZoomInMin).toBe(5)
+    expect(back.values.FutureSetting).toBe('x')
+  })
+
+  it('rejects bad values without writing', async () => {
+    const schema: ConfigSchema = {
+      className: 'X', fileName: 'x_config.json', fields: [
+        { name: 'N', type: 'int', csType: 'int', min: 1, max: 3 },
+        { name: 'F', type: 'float', csType: 'float' },
+        { name: 'B', type: 'bool', csType: 'bool' },
+        { name: 'S', type: 'string', csType: 'string', choices: ['a', 'b'] },
+      ],
+    }
+    const v = validateConfig(schema, { N: 9, F: 'abc', B: 'yes', S: 'c' })
+    expect(Object.keys(v.errors).sort()).toEqual(['B', 'F', 'N', 'S'])
+    const dir = tempDir()
+    const res = await writeModConfig(dir, schema, { N: 0 })
+    expect(res.ok).toBe(false)
+  })
+
+  it('reports a broken file and falls back to defaults', async () => {
+    const [schema] = await readConfigSchemas(modDir('CoreScale'))
+    const dir = tempDir()
+    write(path.join(dir, 'corescale_config.json'), '{ broken')
+    const r = await readModConfig(dir, schema)
+    expect(r.parseError).toBeTruthy()
+    expect(r.values.BattalionPopThreshold).toBe(12000)
+  })
+})
