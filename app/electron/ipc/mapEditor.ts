@@ -8,7 +8,7 @@ import { Worker } from 'worker_threads'
 import { existsSync, statSync } from 'fs'
 import { join, basename } from 'path'
 import { randomUUID } from 'crypto'
-import { dirs as slotDirs, loadSlotsSettings, snapshotsRoot as slotSnapshotsRoot, writeGuard } from './slots'
+import { dirs as slotDirs, loadSlotsSettings, noteAppWrite, snapshotsRoot as slotSnapshotsRoot, writeGuard } from './slots'
 import { pruneSnapshots } from './slotsCore'
 import { withSlotWrite } from './slotLock'
 import { MapEditorSession, buildCatalog, AUTOSAVE_ID, type CorePaths, type CoreSource, type CoreTarget } from './mapEditorCore'
@@ -227,6 +227,7 @@ export function setupMapEditorHandlers(getWindow: () => BrowserWindow | null) {
       // copy of the world that's never cleaned up
       if (res.success) {
         try { pruneSnapshots(slotSnapshotsRoot(), t.slot, loadSlotsSettings().snapshotKeep) } catch { /* next write tries again */ }
+        noteAppWrite((await slotDirs()).savesDir, t.slot)
       }
       return res
     })

@@ -21,6 +21,7 @@ import {
   slotCards,
   snapshotEntries,
   snapshotUsage,
+  type SlotCard,
   type SlotsSettings,
 } from './slotsCore'
 import type { GameColor } from './gameColors'
@@ -99,7 +100,35 @@ function startWorker(): UtilityProcess {
 const WRITE_OPS = new Set(['save', 'copy', 'clear', 'import', 'restoreAutosave', 'restoreSnapshot', 'snapshotNow'])
 
 function run<T>(req: WorkerRequest): Promise<T> {
-  return WRITE_OPS.has((req as { op: string }).op) ? withSlotWrite(() => send<T>(req)) : send<T>(req)
+  if (!WRITE_OPS.has(req.op)) return send<T>(req)
+  return withSlotWrite(async () => {
+    const res = await send<T>(req)
+    if ('savesDir' in req) for (const slot of writtenSlots(req)) noteAppWrite(req.savesDir, slot)
+    return res
+  })
+}
+
+function writtenSlots(req: WorkerRequest): number[] {
+  if (req.op === 'copy') return req.move ? [req.from, req.to] : [req.to]
+  if (req.op === 'snapshotNow') return []
+  return 'slot' in req ? [req.slot] : []
+}
+
+// What the app itself wrote while WorldBox was running, so its own saves don't make a slot look
+// like "the world the game has open" (that guess goes by which slot changed most recently)
+const appWrites = new Map<string, number | null>()
+const writeKey = (savesDir: string, slot: number) => `${savesDir.toLowerCase()}|${slot}`
+
+export function noteAppWrite(savesDir: string, slot: number): void {
+  let ms: number | null = null
+  try { ms = statSync(join(slotDir(savesDir, slot), SLOT_FILES.map)).mtimeMs } catch { /* cleared */ }
+  appWrites.set(writeKey(savesDir, slot), ms)
+}
+
+function withoutAppWrites(savesDir: string, cards: SlotCard[]): SlotCard[] {
+  return cards.map(c => (c.savedWhileRunning && appWrites.has(writeKey(savesDir, c.slot)) && appWrites.get(writeKey(savesDir, c.slot)) === (c.modifiedMs ?? null)
+    ? { ...c, savedWhileRunning: false }
+    : c))
 }
 
 function send<T>(req: WorkerRequest): Promise<T> {
@@ -141,7 +170,7 @@ export async function writeGuard(targets: number[], confirmRunning: unknown): Pr
   const g = await gameState()
   if (!g.running) return null
   const { savesDir } = await dirs()
-  const open = likelyOpenSlot(slotCards(savesDir, {}, g.since))
+  const open = likelyOpenSlot(withoutAppWrites(savesDir, slotCards(savesDir, {}, g.since)))
   if (open !== null && targets.includes(open)) {
     return { success: false, code: 'open-in-game', message: `Slot ${open} looks like the world open in WorldBox right now (it was saved while the game was running). Close WorldBox first; otherwise the game would save over this.` }
   }
@@ -210,7 +239,7 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
     const d = await dirs()
     const g = await gameState()
     // which profile each world uses comes from the Mods page's store (window side)
-    const slots = slotCards(d.savesDir, {}, g.since)
+    const slots = withoutAppWrites(d.savesDir, slotCards(d.savesDir, {}, g.since))
     return {
       success: true as const,
       ...d,
