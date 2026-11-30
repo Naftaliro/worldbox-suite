@@ -40,6 +40,25 @@ namespace CoopHost
         private volatile bool _running;
         private long _lastClientTicks = 0;
 
+        // At most this many requests are handled at once; extra connections are closed right away so a
+        // flood of slow or idle sockets can't tie up the thread pool the game's own background work uses
+        private const int MaxConcurrentClients = 16;
+        private int _activeClients = 0;
+
+        // Wrong-PIN throttle. The PIN is the only thing between the internet (playit.gg / port forward)
+        // and spawning or painting on the host's world, so guessing has to be slow: after
+        // MaxPinFailures wrong PINs inside PinFailureWindow every PIN check is refused for PinLockout.
+        // It's global rather than per address because playit.gg tunnels arrive from one shared address.
+        private const int MaxPinFailures = 10;
+        private static readonly TimeSpan PinFailureWindow = TimeSpan.FromMinutes(5);
+        private static readonly TimeSpan PinLockout = TimeSpan.FromMinutes(5);
+        private readonly object _pinLock = new object();
+        private readonly Queue<DateTime> _pinFailures = new Queue<DateTime>();
+        private DateTime _pinLockedUntil = DateTime.MinValue;
+
+        /// <summary>Set when guessing triggered the lockout, so the host's panel can say so</summary>
+        public volatile string SecurityNotice = "";
+
         public bool IsRunning => _running;
         public bool HasRecentClient => _lastClientTicks > 0 && (DateTime.UtcNow.Ticks - _lastClientTicks) < TimeSpan.TicksPerSecond * 12;
         public string LastError { get; private set; } = "";
@@ -98,7 +117,17 @@ namespace CoopHost
                 try
                 {
                     TcpClient client = _listener.AcceptTcpClient();
-                    ThreadPool.QueueUserWorkItem(_ => HandleClient(client));
+                    if (Interlocked.Increment(ref _activeClients) > MaxConcurrentClients)
+                    {
+                        Interlocked.Decrement(ref _activeClients);
+                        try { client.Close(); } catch { }
+                        continue;
+                    }
+                    ThreadPool.QueueUserWorkItem(_ =>
+                    {
+                        try { HandleClient(client); }
+                        finally { Interlocked.Decrement(ref _activeClients); }
+                    });
                 }
                 catch
                 {
@@ -135,12 +164,6 @@ namespace CoopHost
                         query = fullTarget.Substring(qIdx + 1);
                     }
 
-                    if (method == "OPTIONS")
-                    {
-                        WriteResponse(ns, 204, "text/plain", Array.Empty<byte>());
-                        return;
-                    }
-
                     if (method == "GET" && (path == "/" || path == "/index.html"))
                     {
                         _lastClientTicks = DateTime.UtcNow.Ticks;
@@ -151,12 +174,15 @@ namespace CoopHost
                         return;
                     }
 
-                    // All /api/* endpoints check the 4-digit join PIN
+                    // All /api/* endpoints check the join PIN. An empty PIN never means "no PIN":
+                    // CoopHostConfig always makes one, and a blank one here refuses everyone.
                     string expectedPin = _getPin?.Invoke() ?? "";
                     string suppliedPin = ExtractQueryParam(query, "pin");
-                    if (!string.IsNullOrEmpty(expectedPin) && !string.Equals(expectedPin, suppliedPin, StringComparison.Ordinal))
+                    if (!CheckPin(expectedPin, suppliedPin, out bool lockedOut))
                     {
-                        WriteJson(ns, 401, "{\"error\":\"Invalid join PIN\"}");
+                        WriteJson(ns, lockedOut ? 429 : 401, lockedOut
+                            ? "{\"error\":\"Too many wrong PINs. Try again in a few minutes.\"}"
+                            : "{\"error\":\"Invalid join PIN\"}");
                         return;
                     }
 
@@ -198,6 +224,39 @@ namespace CoopHost
             }
         }
 
+        private bool CheckPin(string expected, string supplied, out bool lockedOut)
+        {
+            lock (_pinLock)
+            {
+                DateTime now = DateTime.UtcNow;
+                lockedOut = now < _pinLockedUntil;
+                if (lockedOut) return false;
+
+                if (!string.IsNullOrEmpty(expected) && FixedTimeEquals(expected, supplied ?? "")) return true;
+
+                _pinFailures.Enqueue(now);
+                while (_pinFailures.Count > 0 && now - _pinFailures.Peek() > PinFailureWindow) _pinFailures.Dequeue();
+                if (_pinFailures.Count >= MaxPinFailures)
+                {
+                    _pinFailures.Clear();
+                    _pinLockedUntil = now + PinLockout;
+                    SecurityNotice = $"Too many wrong PINs at {DateTime.Now:HH:mm}: joining is paused for {(int)PinLockout.TotalMinutes} minutes. Generate a new PIN if you don't know who it was.";
+                    UnityEngine.Debug.LogWarning("[CoopHost] Too many wrong join PINs: PIN checks paused for 5 minutes.");
+                }
+                return false;
+            }
+        }
+
+        private static bool FixedTimeEquals(string a, string b)
+        {
+            int diff = a.Length ^ b.Length;
+            for (int i = 0; i < a.Length; i++)
+            {
+                diff |= a[i] ^ (i < b.Length ? b[i] : 0);
+            }
+            return diff == 0;
+        }
+
         private static string ReadHttpRequest(NetworkStream ns, out string body)
         {
             body = "";
@@ -206,8 +265,12 @@ namespace CoopHost
             int headerEnd = -1;
             int contentLength = 0;
 
+            DateTime deadline = DateTime.UtcNow.AddSeconds(8);
             while (true)
             {
+                // Whole-request deadline on top of the per-read timeout, so a client trickling one byte
+                // at a time can't hold a slot forever
+                if (DateTime.UtcNow > deadline) break;
                 int read = ns.Read(buf, 0, buf.Length);
                 if (read <= 0) break;
                 ms.Write(buf, 0, read);
@@ -215,6 +278,7 @@ namespace CoopHost
                 byte[] arr = ms.ToArray();
                 if (headerEnd < 0)
                 {
+                    if (arr.Length > 16384 && FindHeaderEnd(arr) < 0) break; // headers that big aren't ours
                     headerEnd = FindHeaderEnd(arr);
                     if (headerEnd >= 0)
                     {
@@ -224,6 +288,7 @@ namespace CoopHost
                             if (line.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
                             {
                                 int.TryParse(line.Substring(15).Trim(), out contentLength);
+                                if (contentLength < 0 || contentLength > 65536) return "";
                             }
                         }
                     }
@@ -274,14 +339,14 @@ namespace CoopHost
 
         private static void WriteResponse(NetworkStream ns, int status, string contentType, byte[] payload)
         {
-            string reason = status == 200 ? "OK" : (status == 204 ? "No Content" : (status == 401 ? "Unauthorized" : "Error"));
+            string reason = status == 200 ? "OK" : (status == 401 ? "Unauthorized" : (status == 429 ? "Too Many Requests" : "Error"));
+            // No CORS headers: the console page is served from this same server, so it never needs them,
+            // and leaving them out stops other websites the host has open from reading the API.
             string header =
                 $"HTTP/1.1 {status} {reason}\r\n" +
                 $"Content-Type: {contentType}\r\n" +
                 $"Content-Length: {payload.Length}\r\n" +
-                "Access-Control-Allow-Origin: *\r\n" +
-                "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n" +
-                "Access-Control-Allow-Headers: Content-Type\r\n" +
+                "X-Content-Type-Options: nosniff\r\n" +
                 "Cache-Control: no-store\r\n" +
                 "Connection: close\r\n\r\n";
             byte[] hBytes = Encoding.ASCII.GetBytes(header);
