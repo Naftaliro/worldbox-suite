@@ -49,6 +49,7 @@ namespace CoreScale
         public float CapacityTaperStart = 0.6f; // Births start slowing at this fraction of the limit (range 0.1 to 0.95)
         public float WildShareOfBudget = 0.5f; // Share of the world's unit budget all wild life together may use before every limit shrinks (range 0.05 to 1)
         public float HabitatRefreshSeconds = 30f; // Seconds between re-measuring biome sizes (range 5 to 600)
+        public float ThinAboveCapacityMultiple = 2f; // With the Population Guard on, a wild species more than this many times its limit is thinned back to it; 0 turns this off (range 0 to 20)
 
         // Performance Safety: steps in before a struggling world freezes
         public bool EnablePerformanceSafety = true; // When frames stay very slow, slow hyper speed one notch, then lower the unit budget, with an in-game message

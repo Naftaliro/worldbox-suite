@@ -219,9 +219,18 @@ namespace CoreScale
 
             // 2. Cure: how many wild units each species has to lose
             var excess = new Dictionary<string, int>();
+            var capacity = CarryingCapacity.Capacity;
+            float multiple = settings.EnableCarryingCapacity ? settings.ThinAboveCapacityMultiple : 0f;
+            int keepMin = Math.Max(25, settings.WildSpeciesKeepAtLeast);
             foreach (var kv in bySpecies)
             {
-                int over = kv.Value.Count - hardCap;
+                // A species far over what its habitat feeds (a world loaded with a horde, or births that
+                // were already under way) is brought back to a multiple of its capacity instead of
+                // waiting decades for natural deaths
+                int cap = hardCap;
+                if (multiple >= 1f && capacity.TryGetValue(kv.Key, out int k) && k > 0)
+                    cap = Math.Min(hardCap, Math.Max(keepMin, (int)(k * multiple)));
+                int over = kv.Value.Count - cap;
                 if (over > 0) excess[kv.Key] = over;
             }
             int alreadyGoing = 0;
