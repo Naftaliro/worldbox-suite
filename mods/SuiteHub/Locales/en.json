@@ -137,7 +137,7 @@
   "suite_tog_dense_cities_tip": "Click to toggle · WorldRelics: Alt+R",
 
   "suite_tog_coop": "Co-Op God Console Host",
-  "suite_tog_coop_description": "Start or stop the browser Co-Op God Console server and show your LAN URL + 4-digit PIN.",
+  "suite_tog_coop_description": "Start or stop the browser Co-Op God Console server and show your LAN URL + join PIN.",
   "suite_tog_coop_tip": "Click to toggle · Co-Op: Alt+C",
 
   "suite_tog_modern_auto": "ModernAge Auto Tech",
