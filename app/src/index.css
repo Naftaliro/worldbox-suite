@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Catppuccin Mocha, dark only */
+@layer base {
+  html, body, #root {
+    height: 100%;
+    width: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    background-color: #1e1e2e; /* Base */
+    color: #cdd6f4; /* Text */
+    font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, 'Inter', 'Ubuntu', 'Cantarell', sans-serif;
+    font-size: 14px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    user-select: none;
+    color-scheme: dark;
+  }
+
+  input, textarea, select, .selectable {
+    user-select: text;
+  }
+
+  ::selection {
+    background: rgba(203, 166, 247, 0.35); /* Mauve */
+  }
+
+  ::-webkit-scrollbar { width: 8px; height: 8px; }
+  ::-webkit-scrollbar-track { background: #181825; }
+  ::-webkit-scrollbar-thumb { background: #45475a; border-radius: 4px; }
+  ::-webkit-scrollbar-thumb:hover { background: #585b70; }
+
+  :focus-visible {
+    outline: 2px solid #cba6f7;
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex items-center justify-center gap-2 px-4 py-2 rounded-md font-medium text-sm transition-all duration-150 cursor-pointer select-none;
+  }
+  .btn:disabled {
+    @apply opacity-40 cursor-not-allowed active:scale-100;
+  }
+  .btn-primary {
+    @apply btn bg-wb-mauve text-wb-crust hover:bg-wb-lavender active:scale-95;
+  }
+  .btn-play {
+    @apply btn bg-wb-green text-wb-crust hover:brightness-110 active:scale-95 text-base px-6 py-3;
+  }
+  .btn-danger {
+    @apply btn bg-wb-red text-wb-crust hover:brightness-110 active:scale-95;
+  }
+  .btn-ghost {
+    @apply btn bg-transparent text-wb-subtext0 hover:text-wb-text hover:bg-wb-surface0 active:scale-95;
+  }
+  .btn-outline {
+    @apply btn border border-wb-surface1 text-wb-text hover:bg-wb-surface0 active:scale-95;
+  }
+  .card {
+    @apply bg-wb-mantle border border-wb-surface0 rounded-xl;
+  }
+  .input {
+    @apply bg-wb-crust border border-wb-surface1 rounded-md px-3 py-2 text-wb-text text-sm
+           focus:outline-none focus:border-wb-mauve focus:ring-1 focus:ring-wb-mauve
+           placeholder:text-wb-overlay0 transition-colors w-full;
+  }
+  .label {
+    @apply block text-xs font-semibold text-wb-subtext0 mb-1 uppercase tracking-wide;
+  }
+  .page {
+    @apply h-full overflow-y-auto px-8 py-6;
+  }
+  .kbd {
+    @apply inline-block px-1.5 py-0.5 rounded border border-wb-surface1 bg-wb-crust font-mono text-[11px] text-wb-subtext1;
+  }
+}
+
+/* Frameless window: the title bar is what you grab to move it */
+.drag-region { -webkit-app-region: drag; }
+.no-drag { -webkit-app-region: no-drag; }
+
+/* pixel art stays sharp when scaled */
+.pixelated { image-rendering: pixelated; }
+
+/* Toggle switch */
+.toggle-track { @apply relative inline-flex h-5 w-9 flex-shrink-0 items-center rounded-full transition-colors duration-200; }
+.toggle-thumb { @apply inline-block h-4 w-4 rounded-full bg-wb-text shadow transition-transform duration-200; }

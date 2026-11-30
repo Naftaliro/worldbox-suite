@@ -1,0 +1,91 @@
+// Play button and "is WorldBox running" for the window.
+// Finding the game folder by itself (Steam libraries on every platform) comes from
+// shared/mods; until that's wired in, the game folder is the one picked in Settings.
+
+import { ipcMain, shell, dialog, BrowserWindow } from 'electron'
+import { execFile, spawn } from 'child_process'
+import { existsSync } from 'fs'
+import { loadSettings, saveSettings } from './appSettings'
+import { STEAM_RUN_URL, looksLikeGameDir, gameExeCandidates, processListCommand, gameRunningIn } from './gameCore'
+import { localPath } from './allowedPaths'
+
+export interface GameStatus {
+  // the game folder in use, null when none is known yet
+  gameDir: string | null
+  // where it came from
+  source: 'settings' | 'none'
+  running: boolean
+}
+
+let running = false
+
+export function isGameRunning(): Promise<boolean> {
+  const { file, args } = processListCommand(process.platform)
+  return new Promise((resolve) => {
+    execFile(file, args, { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(!err && gameRunningIn(String(stdout), process.platform)))
+  })
+}
+
+export function currentGameDir(): string | null {
+  const dir = loadSettings().gameDir
+  return dir && looksLikeGameDir(dir, process.platform, existsSync) ? dir : null
+}
+
+async function status(): Promise<GameStatus> {
+  const gameDir = currentGameDir()
+  running = await isGameRunning()
+  return { gameDir, source: gameDir ? 'settings' : 'none', running }
+}
+
+async function launch(): Promise<{ success: boolean; message?: string }> {
+  if (await isGameRunning()) return { success: false, message: 'WorldBox is already running.' }
+  const s = loadSettings()
+  if (s.launchVia !== 'exe') {
+    try {
+      await shell.openExternal(STEAM_RUN_URL)
+      return { success: true }
+    } catch {
+      // no Steam to hand it to: start the game's own program instead, if the folder is known
+    }
+  }
+  const dir = currentGameDir()
+  if (!dir) return { success: false, message: s.launchVia === 'exe' ? 'Pick the WorldBox folder in Settings first.' : "Steam didn't start the game, and the WorldBox folder isn't known yet." }
+  const exe = gameExeCandidates(dir, process.platform).find(existsSync)
+  if (!exe) return { success: false, message: "The game's program isn't in the WorldBox folder." }
+  try {
+    const child = process.platform === 'darwin'
+      ? spawn('open', ['-a', exe], { detached: true, stdio: 'ignore' })
+      : spawn(exe, [], { cwd: dir, detached: true, stdio: 'ignore' })
+    child.unref()
+    return { success: true }
+  } catch (err) {
+    return { success: false, message: `WorldBox didn't start: ${(err as Error).message}` }
+  }
+}
+
+export function setupGameHandlers(getWindow: () => BrowserWindow | null) {
+  ipcMain.handle('game:status', () => status())
+  ipcMain.handle('game:launch', () => launch())
+  // pick the game folder by hand; only a folder that really is WorldBox is kept
+  ipcMain.handle('game:pickFolder', async () => {
+    const win = getWindow()
+    const result = win ? await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Pick the WorldBox folder' }) : null
+    if (!result || result.canceled || !result.filePaths[0]) return { success: false, canceled: true }
+    const dir = localPath(result.filePaths[0])
+    if (!dir || !looksLikeGameDir(dir, process.platform, existsSync)) {
+      return { success: false, message: "That folder doesn't look like WorldBox (worldbox_Data isn't in it)." }
+    }
+    saveSettings({ gameDir: dir })
+    return { success: true, gameDir: dir }
+  })
+
+  // tell the window when the game starts or stops, so Play and the mod buttons know
+  const poll = setInterval(async () => {
+    const now = await isGameRunning()
+    if (now === running) return
+    running = now
+    const win = getWindow()
+    if (win && !win.isDestroyed()) win.webContents.send('game:running', now)
+  }, 4000)
+  poll.unref?.()
+}
