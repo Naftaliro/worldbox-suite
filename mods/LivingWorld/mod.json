@@ -1,0 +1,9 @@
+{
+  "name": "LivingWorld",
+  "author": "naftaliro",
+  "version": "1.0.0",
+  "GUID": "dev.3hz.worldbox.livingworld",
+  "description": "A world that changes over the centuries: climate eras (ice ages, droughts, volcanic eras, verdant ages) shift biomes and then recover, kingdoms pay to reclaim ruined land, and crowded coastal kingdoms build out into the sea and raise new islands (Alt+L HUD).",
+  "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
+  "iconPath": "icon.png"
+}
