@@ -85,6 +85,8 @@ describe('config schemas from the suite source', () => {
     expect(apex.fields.find(x => x.name === 'CreatureClusterSize')).toMatchObject({ min: 3, max: 25, default: 8 })
     expect(apex.fields.find(x => x.name === 'MaxLivingKingdoms')).toMatchObject({ min: 5, max: 200, default: 40 })
     expect(apex.fields.find(x => x.name === 'MaxAwakenHorde')).toMatchObject({ type: 'int', min: 50, max: 20000, default: 600 })
+    expect(apex.fields.find(x => x.name === 'AscendedRealmMaxPopulation')).toMatchObject({ type: 'int', min: 0, max: 5000, default: 600 })
+    expect(apex.fields.find(x => x.name === 'AscendedLegendaryChance')).toMatchObject({ type: 'float', min: 0, max: 1, default: 0.1 })
     expect(apex.fields.find(x => x.name === 'CreatureAllowed')?.type).toBe('map')
   })
 

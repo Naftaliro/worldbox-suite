@@ -95,6 +95,7 @@ namespace ApexFactions
                 WildSovereigntySystem.ActiveDomains.Clear();
                 LivingKingdomsSystem.ResetWorldState();
                 DragonProtectors.ResetWorldState();
+                AscendedRealms.ResetWorldState();
             }
             catch (Exception e)
             {
@@ -322,6 +323,7 @@ namespace ApexFactions
                 {
                     _livingTimer = 0f;
                     LivingKingdomsSystem.Scan();
+                    AscendedRealms.Census();
                 }
 
                 _musterTimer += dt;
@@ -691,6 +693,13 @@ namespace ApexFactions
                 $"Living Kingdoms ({living}/{Settings.MaxLivingKingdoms} creature kingdoms)",
                 "Living Kingdoms|Every creature with a species of its own can found a kingdom. Packs found one when enough gather on free land; lone mages, necromancers and druids found one once old or battle-hardened.",
                 isHeader: true);
+            if (AscendedRealms.RealmCount > 0 || AscendedRealms.LegendaryCount > 0)
+            {
+                string cap = Settings.AscendedRealmMaxPopulation > 0 ? Settings.AscendedRealmMaxPopulation.ToString() : "no cap";
+                GameUiStyle.Label(
+                    $"Ascended orders: {AscendedRealms.RealmCount} (largest {AscendedRealms.LargestRealm}/{cap}) · legendary: {AscendedRealms.LegendaryCount}",
+                    $"Ascended Orders|Realms founded by a lone mage, necromancer, druid or plague doctor slow down near their cap (AscendedRealmMaxPopulation) and stop at it. {Mathf.RoundToInt(Settings.AscendedLegendaryChance * 100f)}% of ascensions are Legendary: no cap at all.");
+            }
 
             if (GameUiStyle.ToggleButton(
                 $"Creatures Found Kingdoms: {(Settings.EnableLivingKingdoms ? "ON" : "OFF")}",

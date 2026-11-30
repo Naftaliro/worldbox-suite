@@ -42,6 +42,10 @@ namespace ApexFactions
         // Making a horde sapient turned every member into kingdoms at once (Balance Lab: a 22k wild ghost
         // horde became 13 realms holding two thirds of all people within a year)
         public int MaxAwakenHorde = 600; // A wild subspecies bigger than this isn't awakened; CoreScale's limits thin it first, then it can found kingdoms (range 50 to 20000)
+        // Balance Lab: a lone necromancer's realm bred from 5 to 1,222 people (95% of everyone) on a fresh Pangaea.
+        // Most ascended realms stay orders and covens; now and then one becomes a legend and is left unbound.
+        public int AscendedRealmMaxPopulation = 600; // Soft cap for a realm founded by a lone mage, necromancer, druid or plague doctor: its births slow from 80% of this and stop at it. 0 = no cap (range 0 to 5000)
+        public float AscendedLegendaryChance = 0.1f; // Chance that an ascension is a Legendary Ascension: no cap at all, announced, and written into the Hall of Legends (range 0 to 1)
         public Dictionary<string, bool> CreatureAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         public KeyCode HudToggleKey = KeyCode.F12;
@@ -56,6 +60,8 @@ namespace ApexFactions
             SolitaryAscensionKills = Mathf.Clamp(SolitaryAscensionKills, 1, 200);
             SolitaryFollowers = Mathf.Clamp(SolitaryFollowers, 0, 12);
             MaxLivingKingdoms = Mathf.Clamp(MaxLivingKingdoms, 5, 200);
+            AscendedRealmMaxPopulation = Mathf.Clamp(AscendedRealmMaxPopulation, 0, 5000);
+            AscendedLegendaryChance = Mathf.Clamp01(AscendedLegendaryChance);
 
             var creatures = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             if (CreatureAllowed != null)

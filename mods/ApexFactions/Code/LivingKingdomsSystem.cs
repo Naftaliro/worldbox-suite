@@ -51,6 +51,9 @@ namespace ApexFactions
             "evil_mage", "white_mage", "necromancer", "druid", "plague_doctor"
         };
 
+        /// <summary>Lone beings that found a kingdom by ascension instead of as a pack</summary>
+        public static IEnumerable<string> SolitarySpecies => SolitaryIds;
+
         // servant -> the creature whose kingdoms it serves
         private static readonly Dictionary<string, string> ServantOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
@@ -365,6 +368,10 @@ namespace ApexFactions
                     : $"{joined} {WildSovereigntySystem.PluralizeSpecies(entry.Id)} banded together to found {kingdom.name}!";
                 Debug.Log($"[ApexFactions] {what}");
                 try { WorldTip.showNowTop(what, false); } catch { }
+                if (entry.Kind == CreatureKind.Solitary)
+                {
+                    try { AscendedRealms.OnAscended(leader, sub, kingdom, entry.Id); } catch { }
+                }
                 return true;
             }
             catch (Exception e)

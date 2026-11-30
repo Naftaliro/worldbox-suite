@@ -286,6 +286,10 @@ namespace LivingWorld
                     isl.Finished = true;
                     s.IslandsRaised++;
                     Engine.Announce(Loc.F("lw_msg_island_done", "{0} has risen from the sea ({1} tiles).", isl.Name, isl.LandTiles), force: true);
+                    string islandLine = Loc.F("lw_msg_island_done", "{0} has risen from the sea ({1} tiles).", isl.Name, isl.LandTiles);
+                    string builder = city.kingdom != null ? city.kingdom.name : "";
+                    Companions.TvEvent(islandLine, string.IsNullOrEmpty(builder) ? "" : $"raised by {builder}", TileKit.TileById(world, isl.SeedTileId), 65);
+                    Companions.Legend("island_raised", isl.Name, builder, islandLine);
                 }
                 else if (Engine.YearNow - isl.StartedYear > 80 && grown == 0)
                 {

@@ -448,6 +448,11 @@ const LEGEND_COLOR: Record<string, string> = {
   great_war: '#fab387',
   dragon_bond: '#cba6f7',
   dragon_fell: '#cba6f7',
+  // LivingWorld
+  climate_era: '#89dceb',
+  climate_era_end: '#74c7ec',
+  island_raised: '#94e2d5',
+  land_reclaimed: '#a6e3a1',
 }
 
 type Mergeable = Pick<Legends, 'rulers' | 'heroes' | 'wars' | 'oldest' | 'fallen' | 'timeline'>

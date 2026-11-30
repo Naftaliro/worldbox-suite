@@ -307,7 +307,10 @@ namespace LivingWorld
             }
             if (p.TilesDone >= 8 && k != null && city != null)
             {
-                Engine.Announce(Loc.F("lw_msg_reclaim_done", "{0} restored {1} tiles of land around {2}.", k.name, p.TilesDone, city.name));
+                string line = Loc.F("lw_msg_reclaim_done", "{0} restored {1} tiles of land around {2}.", k.name, p.TilesDone, city.name);
+                Engine.Announce(line);
+                Companions.TvEvent(line, "land reclaimed", world?.GetTile(p.ZoneX * 8 + 4, p.ZoneY * 8 + 4), p.TilesDone >= 40 ? 50 : 35);
+                if (p.TilesDone >= 40) Companions.Legend("land_reclaimed", city.name, k.name, line);
             }
         }
 
