@@ -24,6 +24,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", type=Path, default=REPO_ROOT / "local" / "balancelab")
     r.add_argument("--wait-lock", type=float, default=0, help="minutes to wait for the game lock")
     r.add_argument("--no-deploy", action="store_true", help="test the installed mods instead of the repo's")
+    r.add_argument("--after", type=Path, action="append", default=[], help="wait until this file exists before queueing for the lock (repeatable)")
 
     rep = sub.add_parser("report", help="summarize result folders")
     rep.add_argument("dirs", type=Path, nargs="+")
@@ -45,7 +46,7 @@ def main(argv: list[str] | None = None) -> int:
         from .session import run_session
 
         session = json.loads(a.session.read_text(encoding="utf-8"))
-        out = run_session(session, env, a.out, wait_lock_minutes=a.wait_lock, deploy_from_repo=not a.no_deploy)
+        out = run_session(session, env, a.out, wait_lock_minutes=a.wait_lock, deploy_from_repo=not a.no_deploy, after=a.after)
         print(out)
         return 0
     if a.cmd == "report":

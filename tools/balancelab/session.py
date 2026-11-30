@@ -20,11 +20,16 @@ def _log(msg: str) -> None:
     print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
 
 
-def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: float = 0, deploy_from_repo: bool = True) -> Path:
+def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: float = 0, deploy_from_repo: bool = True, after: list[Path] | None = None) -> Path:
     label = session["label"]
     profile = session.get("profile", "classic")
     if profile not in ("classic", "modern"):
         raise ValueError("profile must be 'classic' or 'modern'")
+    # don't even queue for the lock until these files exist (e.g. another job's "done" marker)
+    if after:
+        _log("waiting for: " + ", ".join(str(p) for p in after))
+        if not safety.wait_for(lambda: all(p.exists() for p in after), max(60.0, wait_lock_minutes * 60), poll=30):
+            raise RuntimeError("gave up waiting for: " + ", ".join(str(p) for p in after if not p.exists()))
     stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
     out = out_root / f"{stamp}-{label}"
     out.mkdir(parents=True, exist_ok=True)
