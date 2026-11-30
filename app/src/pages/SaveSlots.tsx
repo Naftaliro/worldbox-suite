@@ -1,21 +1,322 @@
-import { Save } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
+import { RefreshCw, FolderOpen, AlertTriangle, Loader2, X, CheckCircle, XCircle } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
-import ComingSoon from '../components/ComingSoon'
+import ConfirmDialog from '../components/ConfirmDialog'
+import SlotTile, { type SlotAction } from '../components/slots/SlotTile'
+import AutosaveList from '../components/slots/AutosaveList'
+import SlotPickerDialog from '../components/slots/SlotPickerDialog'
+import RollbackDialog from '../components/slots/RollbackDialog'
+import WorldEditor from '../components/slots/WorldEditor'
+import { useWriteAction } from '../components/slots/useWriteAction'
+import { formatBytes } from '../components/slots/format'
+import { useAppStore } from '../store/useAppStore'
+import { useMapTarget } from '../lib/mapTarget'
+import type { SlotsListing } from '../../electron/preload'
+import type { AutosaveInfo, SlotCard, WorldModel } from '../../electron/ipc/slotsCore'
+import type { GameColor } from '../../electron/ipc/gameColors'
+
+type Picker = { mode: 'copy' | 'move'; from: number } | { mode: 'autosave'; autosave: AutosaveInfo } | { mode: 'autosave-into'; slot: number }
+type Notice = { ok: boolean; text: string } | null
+type Profile = { name: string; description: string; builtIn: boolean }
 
 export default function SaveSlots() {
+  const [listing, setListing] = useState<SlotsListing | null>(null)
+  const [loadError, setLoadError] = useState('')
+  const [tab, setTab] = useState<'slots' | 'autosaves'>('slots')
+  const [editor, setEditor] = useState<WorldModel | null>(null)
+  const [opening, setOpening] = useState<number | null>(null)
+  const [picker, setPicker] = useState<Picker | null>(null)
+  const [rollback, setRollback] = useState<{ slot: number; name: string } | null>(null)
+  const [clearing, setClearing] = useState<SlotCard | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<Notice>(null)
+  const [profiles, setProfiles] = useState<Profile[]>([])
+  const [bindings, setBindings] = useState<Record<string, string>>({})
+  const [colors, setColors] = useState<GameColor[] | null>(null)
+  const gameRunning = useAppStore(s => s.game?.running ?? false)
+  const navigate = useAppStore(s => s.navigate)
+  const openInMap = useMapTarget(s => s.open)
+  const write = useWriteAction()
+
+  const load = useCallback(async () => {
+    const res = await window.electronAPI.slots.list().catch(e => ({ success: false as const, message: String(e) }))
+    if (res.success) { setListing(res); setLoadError('') } else setLoadError(res.message)
+  }, [])
+  const loadProfiles = useCallback(async () => {
+    const p = await window.electronAPI.slots.profiles().catch(() => null)
+    if (p?.success) { setProfiles(p.profiles); setBindings(p.bindings) }
+  }, [])
+
+  useEffect(() => {
+    void load()
+    void loadProfiles()
+    window.electronAPI.slots.colors().then(r => { if (r.success) setColors(r.colors) }).catch(() => undefined)
+    const onFocus = () => void load()
+    window.addEventListener('focus', onFocus)
+    return () => window.removeEventListener('focus', onFocus)
+  }, [])
+  // the game starting or stopping changes what's safe to write
+  useEffect(() => { void load() }, [gameRunning])
+
+  const say = (ok: boolean, text: string) => setNotice(text ? { ok, text } : null)
+  const slots = listing?.slots ?? []
+  const card = (n: number) => slots.find(s => s.slot === n)
+
+  // runs a write; reports, reloads. Returns whether it worked
+  const doWrite = async (label: string, fn: (confirm: boolean) => Promise<{ success: true } | { success: false; message: string; code?: string }>, done: string) => {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const res = await write.run(fn)
+      if (res.success) say(true, done)
+      else if (res.code !== 'canceled') say(false, res.message || `${label} didn't work.`)
+      return res.success
+    } finally {
+      setBusy(false)
+      void load()
+    }
+  }
+
+  const openSlot = async (slot: number) => {
+    setOpening(slot)
+    setNotice(null)
+    const res = await window.electronAPI.slots.open(slot)
+    setOpening(null)
+    if (res.success) setEditor(res.model)
+    else say(false, res.message)
+  }
+
+  const play = async (slot: number) => {
+    setNotice(null)
+    if (gameRunning) { say(false, 'WorldBox is already running.'); return }
+    setBusy(true)
+    try {
+      const prof = await window.electronAPI.slots.applyProfile(slot)
+      if (!prof.success) { say(false, prof.message); return }
+      const launched = await window.electronAPI.game.launch()
+      if (!launched.success) { say(false, launched.message || "WorldBox didn't start."); return }
+      const name = card(slot)?.name ?? `slot ${slot}`
+      const mods = prof.profile ? ` Mods were set to "${prof.profile}"${prof.changed || prof.installed ? ` (${prof.changed + prof.installed} changed)` : ''}.` : ''
+      const missing = prof.missing.length ? ` Not installed: ${prof.missing.join(', ')}.` : ''
+      say(true, `WorldBox is starting. Open "${name}" from slot ${slot} in the game's Load World menu.${mods}${missing}`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const bind = async (slot: number, name: string | null) => {
+    const res = await window.electronAPI.slots.bindProfile(slot, name)
+    if (res.success) { setBindings(res.bindings); void load() } else say(false, res.message)
+  }
+
+  const onAction = (c: SlotCard, a: SlotAction) => {
+    switch (a) {
+      case 'open': void openSlot(c.slot); break
+      case 'play': void play(c.slot); break
+      case 'copy': case 'move': setPicker({ mode: a, from: c.slot }); break
+      case 'autosave': setPicker({ mode: 'autosave-into', slot: c.slot }); break
+      case 'rollback': setRollback({ slot: c.slot, name: c.name }); break
+      case 'clear': setClearing(c); break
+      case 'map': openInMap(c.slot); navigate('map'); break
+      case 'export':
+        void window.electronAPI.slots.exportWorld(c.slot).then(r => { if (r.success) say(true, `Saved a copy of ${c.name} to ${r.path}.`); else if (r.code !== 'canceled') say(false, r.message) })
+        break
+      case 'import':
+        void doWrite('Importing', confirm => window.electronAPI.slots.importWorld(c.slot, confirm).then(r => (r.success ? { success: true as const } : r)), `Imported into slot ${c.slot}.${c.occupied ? ' What was there before is kept as a snapshot.' : ''}`)
+        break
+    }
+  }
+
+  const pick = async (target: number) => {
+    const p = picker
+    setPicker(null)
+    if (!p) return
+    if (p.mode === 'copy' || p.mode === 'move') {
+      const from = card(p.from)
+      await doWrite(p.mode === 'copy' ? 'Copying' : 'Moving', confirm => window.electronAPI.slots.copy(p.from, target, p.mode === 'move', confirm),
+        `${p.mode === 'copy' ? 'Copied' : 'Moved'} ${from?.name ?? `slot ${p.from}`} to slot ${target}.`)
+    } else {
+      const a = p.mode === 'autosave' ? p.autosave : null
+      const id = a?.id
+      if (!id) return
+      await doWrite('Restoring the autosave', confirm => window.electronAPI.slots.restoreAutosave(id, target, confirm), `Put the autosave of ${a.name} into slot ${target}.`)
+    }
+  }
+
+  // "Replace with an autosave" on a slot: pick which autosave, then go
+  const [autosaveFor, setAutosaveFor] = useState<number | null>(null)
+  useEffect(() => {
+    if (picker?.mode === 'autosave-into') { setAutosaveFor(picker.slot); setPicker(null); setTab('autosaves') }
+  }, [picker])
+
+  if (editor) {
+    const prof = bindings[`slot:save${editor.slot}`] ?? null
+    return (
+      <>
+        <WorldEditor
+          key={`${editor.slot}-${editor.modifiedMs}`}
+          base={editor}
+          colors={colors}
+          profiles={profiles}
+          profile={prof}
+          onSaved={m => { setEditor(m); void load() }}
+          onBack={() => { setEditor(null); void load() }}
+          onPlay={() => void play(editor.slot)}
+          onOpenMap={() => { openInMap(editor.slot); navigate('map') }}
+          onRollback={() => setRollback({ slot: editor.slot, name: editor.name })}
+          onBind={n => void bind(editor.slot, n)}
+        />
+        {notice && <Toast notice={notice} onClose={() => setNotice(null)} />}
+        {rollback && <RollbackDialog slot={rollback.slot} worldName={rollback.name} onClose={() => setRollback(null)} onChanged={() => { setEditor(null); void openSlot(rollback.slot) }} />}
+      </>
+    )
+  }
+
   return (
     <div className="page">
-      <PageHeader title="Save Slots" subtitle="Everything in WorldBox's 30 save slots." />
-      <ComingSoon
-        icon={<Save size={20} />}
-        title="Save-slot editor"
-        points={[
-          'Previews of every slot, with world name, age and population',
-          'Copy, move, rename and back up slots',
-          'Edit kingdoms, cities, wars and world laws',
-          'A snapshot before every change, so anything can be rolled back',
-        ]}
+      <PageHeader
+        title="Save Slots"
+        subtitle="WorldBox's 30 save slots. Every change here takes a snapshot first, so anything can be rolled back."
+        actions={<>
+          <button className="btn-ghost" onClick={() => void load()} aria-label="Refresh"><RefreshCw size={15} /></button>
+          {listing?.savesDir && <button className="btn-outline" onClick={() => void window.electronAPI.shell.openPath(listing.savesDir).then(e => e && say(false, e))}><FolderOpen size={14} /> Open saves folder</button>}
+        </>}
       />
+
+      {listing?.gameRunning && (
+        <div className="card border-wb-yellow/50 bg-wb-yellow/5 p-3 mb-4 flex items-start gap-2 text-sm" role="status">
+          <AlertTriangle size={16} className="text-wb-yellow mt-0.5 flex-shrink-0" />
+          <span className="text-wb-text">
+            WorldBox is running. The game saves over whichever world it has open, so changes to that slot would be lost.
+            {listing.likelyOpen ? <> Slot {listing.likelyOpen} looks like the one open right now, so it can't be changed until you close the game.</> : ' Close the game first to be safe.'}
+          </span>
+        </div>
+      )}
+
+      {notice && <Toast notice={notice} onClose={() => setNotice(null)} />}
+      {loadError && <p className="text-sm text-wb-red mb-4" role="alert">{loadError}</p>}
+
+      <div className="flex gap-1 border-b border-wb-surface0 mb-5" role="tablist">
+        {(['slots', 'autosaves'] as const).map(t => (
+          <button key={t} role="tab" aria-selected={tab === t} onClick={() => { setTab(t); if (t === 'slots') setAutosaveFor(null) }}
+            className={`px-3 py-2 text-sm border-b-2 -mb-px ${tab === t ? 'border-wb-mauve text-wb-mauve' : 'border-transparent text-wb-subtext0 hover:text-wb-text'}`}>
+            {t === 'slots' ? `Slots (${slots.filter(s => s.occupied).length} of 30 used)` : `Autosaves (${listing?.autosaves.length ?? 0})`}
+          </button>
+        ))}
+      </div>
+
+      {!listing && !loadError && <div className="flex justify-center py-16"><Loader2 className="animate-spin text-wb-overlay1" /></div>}
+
+      {listing && !listing.exists && (
+        <div className="card p-4 mb-4 text-sm text-wb-subtext0">
+          No WorldBox saves folder at <span className="font-mono text-wb-text selectable">{listing.savesDir}</span>. Play WorldBox and save a world once, or pick where WorldBox keeps its saves below.
+        </div>
+      )}
+
+      {listing && tab === 'slots' && (
+        <div className="grid gap-4" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(190px, 1fr))' }}>
+          {slots.map(c => (
+            <div key={c.slot} className="relative">
+              <SlotTile card={c} inGame={listing.likelyOpen === c.slot} onAction={a => onAction(c, a)} />
+              {opening === c.slot && <div className="absolute inset-0 rounded-xl bg-wb-crust/60 flex items-center justify-center"><Loader2 className="animate-spin text-wb-mauve" /></div>}
+            </div>
+          ))}
+        </div>
+      )}
+
+      {listing && tab === 'autosaves' && (
+        <>
+          {autosaveFor !== null && <p className="text-sm text-wb-mauve mb-3">Pick the autosave to put into slot {autosaveFor}.</p>}
+          <AutosaveList
+            autosaves={listing.autosaves}
+            onRestore={a => {
+              if (autosaveFor !== null) {
+                const target = autosaveFor
+                setAutosaveFor(null)
+                setTab('slots')
+                void doWrite('Restoring the autosave', confirm => window.electronAPI.slots.restoreAutosave(a.id, target, confirm), `Put the autosave of ${a.name} into slot ${target}.`)
+              } else setPicker({ mode: 'autosave', autosave: a })
+            }}
+          />
+        </>
+      )}
+
+      {listing && <SlotsFooter listing={listing} onChanged={() => void load()} say={say} />}
+
+      {busy && <div className="fixed bottom-6 right-6 card px-4 py-2 flex items-center gap-2 text-sm z-40" role="status"><Loader2 size={14} className="animate-spin text-wb-mauve" /> Working...</div>}
+
+      {picker && picker.mode !== 'autosave-into' && (
+        <SlotPickerDialog
+          title={picker.mode === 'copy' ? `Copy ${card(picker.from)?.name ?? ''} to...` : picker.mode === 'move' ? `Move ${card(picker.from)?.name ?? ''} to...` : `Put the autosave of ${picker.autosave.name} into...`}
+          action={picker.mode === 'copy' ? 'Copy to' : picker.mode === 'move' ? 'Move to' : 'Restore into'}
+          slots={slots}
+          exclude={picker.mode === 'autosave' ? undefined : picker.from}
+          likelyOpen={listing?.likelyOpen}
+          onPick={n => void pick(n)}
+          onCancel={() => setPicker(null)}
+        />
+      )}
+      {rollback && <RollbackDialog slot={rollback.slot} worldName={rollback.name} onClose={() => setRollback(null)} onChanged={() => void load()} />}
+      <ConfirmDialog
+        isOpen={!!clearing}
+        title={`Clear slot ${clearing?.slot ?? ''}?`}
+        message={`${clearing?.name ?? 'This world'} is taken out of the slot. It's kept as a snapshot, so you can put it back from "Snapshots and rollback".`}
+        confirmLabel="Clear slot"
+        danger
+        onConfirm={() => { const c = clearing; setClearing(null); if (c) void doWrite('Clearing', confirm => window.electronAPI.slots.clear(c.slot, confirm), `Slot ${c.slot} is empty now. ${c.name} is kept as a snapshot.`) }}
+        onCancel={() => setClearing(null)}
+      />
+      {write.dialog}
+    </div>
+  )
+}
+
+function Toast({ notice, onClose }: { notice: NonNullable<Notice>; onClose: () => void }) {
+  return (
+    <div className={`card p-3 mb-4 flex items-start gap-2 text-sm ${notice.ok ? 'border-wb-green/40' : 'border-wb-red/50'}`} role={notice.ok ? 'status' : 'alert'}>
+      {notice.ok ? <CheckCircle size={16} className="text-wb-green mt-0.5 flex-shrink-0" /> : <XCircle size={16} className="text-wb-red mt-0.5 flex-shrink-0" />}
+      <span className="flex-1 text-wb-text selectable">{notice.text}</span>
+      <button onClick={onClose} className="text-wb-overlay1 hover:text-wb-text" aria-label="Dismiss"><X size={14} /></button>
+    </div>
+  )
+}
+
+function SlotsFooter({ listing, onChanged, say }: { listing: SlotsListing; onChanged: () => void; say: (ok: boolean, t: string) => void }) {
+  const [keep, setKeep] = useState(listing.settings.snapshotKeep)
+  useEffect(() => setKeep(listing.settings.snapshotKeep), [listing.settings.snapshotKeep])
+  const saveKeep = async () => {
+    if (keep === listing.settings.snapshotKeep) return
+    await window.electronAPI.slots.setSettings({ snapshotKeep: keep })
+    onChanged()
+  }
+  const pickDir = async () => {
+    const r = await window.electronAPI.slots.pickDataDir()
+    if (r.success) onChanged()
+    else if (r.code !== 'canceled') say(false, r.message)
+  }
+  const resetDir = async () => {
+    await window.electronAPI.slots.setSettings({ worldboxDataDir: undefined })
+    onChanged()
+  }
+  return (
+    <div className="mt-8 pt-5 border-t border-wb-surface0 grid grid-cols-2 gap-6 text-sm">
+      <div>
+        <div className="label">Snapshots</div>
+        <p className="text-wb-subtext0">{listing.usage.count} snapshot{listing.usage.count === 1 ? '' : 's'}, {formatBytes(listing.usage.bytes)} in the app's data folder.</p>
+        <label className="flex items-center gap-2 mt-2 text-wb-subtext0">
+          Keep the last
+          <input type="number" min={3} max={200} value={keep} onChange={e => setKeep(Number(e.target.value))} onBlur={() => void saveKeep()} onKeyDown={e => e.key === 'Enter' && (e.target as HTMLInputElement).blur()} className="input w-20 py-1" aria-label="Snapshots kept per slot" />
+          per slot
+        </label>
+      </div>
+      <div>
+        <div className="label">WorldBox data folder</div>
+        <p className="font-mono text-xs text-wb-text break-all selectable">{listing.dataDir}</p>
+        <div className="flex gap-2 mt-2">
+          <button className="btn-outline py-1" onClick={() => void pickDir()}>Change...</button>
+          {!listing.detected && <button className="btn-ghost py-1" onClick={() => void resetDir()}>Use the usual place</button>}
+        </div>
+      </div>
     </div>
   )
 }
