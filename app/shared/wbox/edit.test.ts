@@ -278,3 +278,17 @@ describe('parseWbox size cap', () => {
     expect(() => parseWbox(bomb)).toThrow(/Could not decode/)
   }, 60000)
 })
+
+describe('stitched worlds and EraChronicle ids', () => {
+  it("doesn't inherit the first world's chronicle id", () => {
+    const a = structuredClone(inputs.worlds.alpha ?? Object.values(inputs.worlds)[0])
+    const b = structuredClone(inputs.worlds.beta ?? Object.values(inputs.worlds)[1])
+    a.mapStats = { ...(a.mapStats ?? {}), custom_data: { custom_data_string: { erachronicle_world_id: 'a'.repeat(32), other: 'kept' } } }
+    const out = stitchWorlds([a, b], { name: 'Joined' })
+    const cd = out.mapStats?.custom_data as { custom_data_string?: Record<string, string> } | undefined
+    expect(cd?.custom_data_string?.erachronicle_world_id).toBeUndefined()
+    expect(cd?.custom_data_string?.other).toBe('kept')
+    // the source save is untouched
+    expect((a.mapStats!.custom_data as { custom_data_string: Record<string, string> }).custom_data_string.erachronicle_world_id).toBe('a'.repeat(32))
+  })
+})
