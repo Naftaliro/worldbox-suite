@@ -49,7 +49,8 @@ describe('layout', () => {
 })
 
 describe('findGameInstalls', () => {
-  it('follows the registry Steam path and libraryfolders.vdf to another library', async () => {
+  // Windows layouts on the real file system only line up on Windows
+  it.skipIf(process.platform !== 'win32')('follows the registry Steam path and libraryfolders.vdf to another library', async () => {
     const t = tempDir()
     const steam = path.join(t, 'Steam')
     const lib2 = path.join(t, 'Lib2')
@@ -68,7 +69,8 @@ describe('findGameInstalls', () => {
     expect(found[0].steamRoot).toBe(path.normalize(steam))
   })
 
-  it('honours a custom installdir from the manifest', async () => {
+  // Windows layouts on the real file system only line up on Windows
+  it.skipIf(process.platform !== 'win32')('honours a custom installdir from the manifest', async () => {
     const t = tempDir()
     const steam = path.join(t, 'Steam')
     mkdirSync(path.join(steam, 'steamapps'), { recursive: true })
@@ -91,7 +93,8 @@ describe('findGameInstalls', () => {
     expect(found[0].steamRoot).toContain('com.valvesoftware.Steam')
   })
 
-  it('accepts a folder the user picked and reads its manifest', async () => {
+  // Windows layouts on the real file system only line up on Windows
+  it.skipIf(process.platform !== 'win32')('accepts a folder the user picked and reads its manifest', async () => {
     const t = tempDir()
     const root = makeWbAt(t, 'worldbox', '42')
     const g = await gameInstallFromPath('win32', path.join(root, 'worldbox_Data'))
@@ -102,7 +105,8 @@ describe('findGameInstalls', () => {
 })
 
 describe('user data', () => {
-  it('uses LocalLow on Windows', async () => {
+  // Windows layouts on the real file system only line up on Windows
+  it.skipIf(process.platform !== 'win32')('uses LocalLow on Windows', async () => {
     const t = tempDir()
     const dir = path.join(t, 'AppData', 'LocalLow', 'mkarpenko', 'WorldBox')
     mkdirSync(dir, { recursive: true })

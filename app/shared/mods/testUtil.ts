@@ -36,7 +36,12 @@ export function fakeHost(over: Partial<Host> & { platform: Platform; home: strin
 }
 
 /** A fake Steam library with WorldBox in it. Returns the game layout. */
-export function makeGame(library: string, platform: Platform = 'win32'): GameInstall {
+/** The Platform this test run is on, so fake installs on the real file system use real paths. */
+export function hostPlatform(): Platform {
+  return process.platform === 'win32' || process.platform === 'darwin' ? process.platform : 'linux'
+}
+
+export function makeGame(library: string, platform: Platform = hostPlatform()): GameInstall {
   const root = path.join(library, 'steamapps', 'common', 'worldbox')
   const g = layoutFromRoot(platform, root)
   // layoutFromRoot uses posix joins for non-Windows; normalize for the real fs on this machine
