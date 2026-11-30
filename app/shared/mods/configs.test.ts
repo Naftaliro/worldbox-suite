@@ -99,6 +99,19 @@ describe('config schemas from the suite source', () => {
     expect(era.fields.find(x => x.name === 'MaxLegends')).toMatchObject({ min: 50, max: 5000, default: 500 })
   })
 
+  it('shows the WorldBox TV camera settings with their ranges', async () => {
+    const [vp] = await readConfigSchemas(modDir('VisualPolish'))
+    const f = (n: string) => vp.fields.find(x => x.name === n)!
+    expect(f('WorldTvKey')).toMatchObject({ type: 'keycode' })
+    expect(keyCodeName(f('WorldTvKey').default as number)).toBe('T')
+    expect(f('WorldTvCaptions')).toMatchObject({ type: 'bool', default: true })
+    expect(f('WorldTvHideHud')).toMatchObject({ type: 'bool', default: false })
+    expect(f('WorldTvShotSeconds')).toMatchObject({ type: 'float', default: 16, min: 5, max: 90 })
+    expect(f('WorldTvInputPauseSeconds')).toMatchObject({ type: 'float', default: 6, min: 1, max: 60 })
+    expect(f('WorldTvScenicZoom')).toMatchObject({ type: 'float', default: 70, min: 20, max: 250 })
+    expect(f('WorldTvShotSeconds').section).toMatch(/WorldBox TV/)
+  })
+
   it('handles enums declared in another file and implicit enum values', () => {
     const src = ['class C {', '  public Mode M = Mode.B;', '  public string Name = "a \\"q\\"";', '}'].join('\n')
     const s = parseConfigClass(src, 'C', 'c_config.json', ['enum Mode { A, B = 5, C }'])!

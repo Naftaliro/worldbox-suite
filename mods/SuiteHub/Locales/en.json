@@ -124,6 +124,10 @@
   "suite_tog_hd_zoom_description": "Keep buildings, walls, citadels, highways, and units rendered in crisp detail when zooming out instead of flipping to pixelated map blocks. Adjust multiplier or Always HD in F9.",
   "suite_tog_hd_zoom_tip": "Click to toggle · VisualPolish: F9",
 
+  "suite_tog_world_tv": "WorldBox TV",
+  "suite_tog_world_tv_description": "Let the camera direct itself: it glides to the biggest battles, sieges, new and falling kingdoms, disasters and dragons, names them in a small caption, and drifts over the land in between. Any click, scroll or key hands control back to you for a few seconds.",
+  "suite_tog_world_tv_tip": "Click to toggle · Alt+T on/off · Alt+N next shot",
+
   "suite_tog_war_ticker": "Live War Ticker",
   "suite_tog_war_ticker_description": "Show a compact, collapsible top-right war feed with causes, casualties, and 1-click Go jump buttons whenever wars are active.",
   "suite_tog_war_ticker_tip": "Click to toggle · Hotkey: F3",

@@ -18,10 +18,12 @@ namespace VisualPolish
         private bool _showPanel = false;
         private GuiOverlayRunner _fxRunner;
         private GuiOverlayRunner _panelRunner;
+        private GuiOverlayRunner _tvCaptionRunner;
+        private WorldTvRunner _tvRunner;
         private float _cycleTime = 0f;
         private float _ageCheckTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
-        private Rect _windowRect = new Rect(305, 86, 320, 540);
+        private Rect _windowRect = new Rect(305, 86, 320, 660);
 
         private Texture2D _vignetteTex;
         private Texture2D _pixelTex;
@@ -39,6 +41,10 @@ namespace VisualPolish
             _fxRunner.Configure(false, DrawAtmosphereFx);
             _panelRunner = pGameObject.AddComponent<GuiOverlayRunner>();
             _panelRunner.Configure(true, DrawPanelGui);
+            _tvCaptionRunner = pGameObject.AddComponent<GuiOverlayRunner>();
+            _tvCaptionRunner.Configure(false, WorldTv.DrawCaption);
+            _tvRunner = pGameObject.AddComponent<WorldTvRunner>();
+            _tvRunner.enabled = false;
             Settings = VisualPolishConfig.LoadOrCreate(_declare.FolderPath);
 
             try
@@ -67,6 +73,24 @@ namespace VisualPolish
             bool needFx = Settings.DynamicDayNightCycle || Settings.Preset != VisualPreset.Vanilla || Settings.VignetteStrength > 0.01f;
             if (_fxRunner != null) _fxRunner.enabled = needFx;
             if (_panelRunner != null) _panelRunner.enabled = _showPanel;
+            SyncTvRunners();
+        }
+
+        internal void SyncTvRunners()
+        {
+            if (_tvRunner != null) _tvRunner.enabled = WorldTv.Active;
+            if (_tvCaptionRunner != null) _tvCaptionRunner.enabled = WorldTv.Active;
+        }
+
+        public string ToggleWorldTv() => WorldTv.Toggle();
+
+        public string NextWorldTvShot() => WorldTv.Skip();
+
+        /// <summary>For other mods (via SuiteHub's companion calls or reflection): put a story in front of WorldBox TV.</summary>
+        public string ReportSpectatorEvent(string title, string subtitle, float x, float y, int priority)
+        {
+            WorldTv.ReportEvent(title, subtitle, x, y, priority);
+            return "";
         }
 
         public void ToggleHud()
@@ -90,6 +114,7 @@ namespace VisualPolish
                 case "distinct_colors": return Settings.AutoDistinctKingdomColors;
                 case "enhanced_borders": return Settings.EnhancedBorders;
                 case "hd_zoom": return Settings.ExtendedHdZoom;
+                case "world_tv": return WorldTv.Active;
                 default: return false;
             }
         }
@@ -121,6 +146,13 @@ namespace VisualPolish
             Settings.Save(_declare.FolderPath);
             SyncRunners();
             return $"Screen Vignette: {(Settings.VignetteStrength > 0.01f ? "ON" : "OFF")}";
+        }
+
+        private static void ShowTip(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            try { WorldTip.showNowTop(text, false); }
+            catch { Debug.Log($"[VisualPolish] {text}"); }
         }
 
         public string TogglePhotoMode()
@@ -225,6 +257,16 @@ namespace VisualPolish
             if (Input.GetKeyDown(Settings.PhotoModeKey))
             {
                 Config.ui_main_hidden = !Config.ui_main_hidden;
+            }
+
+            bool alt = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            if (alt && Settings.WorldTvKey != KeyCode.None && Input.GetKeyDown(Settings.WorldTvKey))
+            {
+                ShowTip(WorldTv.Toggle());
+            }
+            else if (alt && Settings.WorldTvSkipKey != KeyCode.None && Input.GetKeyDown(Settings.WorldTvSkipKey))
+            {
+                ShowTip(WorldTv.Skip());
             }
 
             try
@@ -435,6 +477,50 @@ namespace VisualPolish
             if (Mathf.Abs(newTint - Settings.TintStrength) > 0.005f)
             {
                 Settings.TintStrength = newTint;
+            }
+
+            GUILayout.Space(6);
+            GameUiStyle.Label("WorldBox TV", "WorldBox TV|A hands-off cinematic camera: it finds battles, sieges, new and falling kingdoms, disasters and dragons, glides there and names what you're watching.|Alt+T on/off · Alt+N next shot", isHeader: true);
+            GUILayout.BeginHorizontal();
+            if (GameUiStyle.ToggleButton(
+                WorldTv.Active ? "TV: ON" : "TV: OFF",
+                WorldTv.Active,
+                "WorldBox TV|Let the camera direct itself. Clicking, scrolling or any key hands control back to you for a few seconds.|Hotkey: Alt+T"))
+            {
+                ShowTip(WorldTv.Toggle());
+            }
+            if (GameUiStyle.Button("Next Shot", "Next Shot|Skip to the next most interesting thing happening.|Hotkey: Alt+N"))
+            {
+                ShowTip(WorldTv.Skip());
+            }
+            GUILayout.EndHorizontal();
+            GUILayout.BeginHorizontal();
+            if (GameUiStyle.ToggleButton(
+                $"Captions: {(Settings.WorldTvCaptions ? "ON" : "OFF")}",
+                Settings.WorldTvCaptions,
+                "TV Captions|Show a small lower-third naming the battle, siege or event on screen."))
+            {
+                Settings.WorldTvCaptions = !Settings.WorldTvCaptions;
+                Settings.Save(_declare.FolderPath);
+            }
+            if (GameUiStyle.ToggleButton(
+                $"Hide HUD: {(Settings.WorldTvHideHud ? "ON" : "OFF")}",
+                Settings.WorldTvHideHud,
+                "Hide the Interface on TV|Hide WorldBox's interface while WorldBox TV runs, like F6 photo mode.|Applies the next time TV turns on"))
+            {
+                Settings.WorldTvHideHud = !Settings.WorldTvHideHud;
+                Settings.Save(_declare.FolderPath);
+            }
+            GUILayout.EndHorizontal();
+            float newShot = GameUiStyle.SliderRow(
+                $"Shot Length: {Settings.WorldTvShotSeconds:0}s",
+                Mathf.Clamp(Settings.WorldTvShotSeconds, 5f, 90f),
+                5f,
+                90f,
+                "Shot Length|How long WorldBox TV stays on one story before looking for the next.");
+            if (Mathf.Abs(newShot - Settings.WorldTvShotSeconds) > 0.5f)
+            {
+                Settings.WorldTvShotSeconds = Mathf.Round(newShot);
             }
 
             GUILayout.Space(6);

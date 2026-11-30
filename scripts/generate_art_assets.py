@@ -3534,6 +3534,58 @@ WARDEN_ANIM_PAL: dict[str, Color] = {
 }
 
 
+def make_btn_world_tv() -> Canvas:
+    """WorldBox TV: a gilded wooden television showing a tiny live map with a battle flare."""
+    c = Canvas(32, 32)
+
+    # Antennae
+    c.line(12, 8, 8, 2, STL_2)
+    c.line(19, 8, 24, 2, STL_2)
+    c.px(8, 2, GOLD_3)
+    c.px(24, 2, GOLD_3)
+    c.fill_rect(14, 7, 17, 8, GOLD_1)
+
+    # Wooden cabinet with gold trim
+    c.fill_rect(3, 9, 28, 28, PAR_0)
+    c.fill_rect(4, 10, 27, 27, GOLD_0)
+    c.hline(4, 27, 10, GOLD_2)
+    c.vline(4, 10, 27, GOLD_1)
+    c.hline(4, 27, 27, GOLD_0)
+
+    # Screen bezel and live map
+    c.fill_rect(6, 12, 22, 25, STL_0)
+    c.fill_rect(7, 13, 21, 24, BLU_1)
+    c.fill_rect(8, 14, 20, 23, BLU_2)
+    c.poly([(9, 22), (9, 16), (12, 14), (16, 15), (19, 18), (18, 22), (14, 23)], GRN_2)
+    c.poly([(10, 21), (11, 17), (14, 16), (17, 18), (16, 21)], GRN_3)
+    c.px(13, 18, PAR_3)
+    c.px(14, 19, PAR_3)
+    # battle flare on the map
+    c.px(16, 19, RED_3)
+    c.px(15, 19, RED_2)
+    c.px(17, 19, RED_2)
+    c.px(16, 18, RED_2)
+    c.px(16, 20, RED_2)
+    # screen glare
+    c.px(8, 14, BLU_4)
+    c.px(9, 14, BLU_3)
+    c.px(8, 15, BLU_3)
+
+    # Knobs and speaker grille
+    c.circle(25.5, 15.5, 1.6, GOLD_3)
+    c.px(25, 15, GOLD_4)
+    c.circle(25.5, 20.5, 1.6, GOLD_2)
+    c.hline(24, 27, 23, PAR_0)
+    c.hline(24, 27, 25, PAR_0)
+
+    # Little legs
+    c.fill_rect(6, 29, 8, 30, GOLD_0)
+    c.fill_rect(23, 29, 25, 30, GOLD_0)
+
+    c.add_outline(OUTLINE_WARM)
+    return c
+
+
 def _warden_cloak_colors(role: str) -> tuple[Color, Color, Color, Color]:
     if role == "leader":
         return (RED_0, RED_1, RED_2, GOLD_3)
@@ -4652,6 +4704,7 @@ def main() -> None:
         ("btn_hd_zoom", make_btn_hd_zoom()),
         ("btn_bless_king", make_btn_bless_king()),
         ("btn_living_world", make_btn_living_world()),
+        ("btn_world_tv", make_btn_world_tv()),
     ]
 
     for name, img in wardens + warden_anims:
