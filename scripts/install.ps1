@@ -1,5 +1,9 @@
 # Standalone WorldBox Suite installer for Windows PowerShell
 # Usage: irm https://raw.githubusercontent.com/Naftaliro/worldbox-suite/main/scripts/install.ps1 | iex
+#
+# Installs the WorldBox Studio desktop app from the latest GitHub release (checked against the
+# release's sha512). If there's no release, or $env:WORLDBOX_CLASSIC_INSTALL=1, it does the
+# classic install instead: the mods straight into WorldBox, the Python Studio and its updater task.
 
 $ErrorActionPreference = "Stop"
 
@@ -151,6 +155,109 @@ function New-ShortcutFile {
     } catch {
         return $false
     }
+}
+
+function Get-YmlChecksum {
+    # electron-builder's latest.yml: "version: x.y.z" and, per file, "- url: <name>" followed by
+    # "sha512: <base64>" and "size: <bytes>". Only that small shape is read.
+    param([string]$Yml, [string]$FileName)
+    $lines = $Yml -split "`r?`n"
+    $version = $null
+    foreach ($l in $lines) { if ($l -match "^version:\s*['""]?(\d+\.\d+\.\d+)['""]?\s*$") { $version = $Matches[1]; break } }
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match "^\s*-\s*url:\s*['""]?([^'""]+?)['""]?\s*$" -and $Matches[1] -eq $FileName) {
+            $sha = $null; $size = $null
+            for ($j = $i + 1; $j -lt $lines.Count -and $lines[$j] -match '^\s+\S' -and $lines[$j] -notmatch '^\s*-\s'; $j++) {
+                if ($lines[$j] -match "^\s*sha512:\s*['""]?([A-Za-z0-9+/=]+)['""]?\s*$") { $sha = $Matches[1] }
+                if ($lines[$j] -match '^\s*size:\s*(\d+)\s*$') { $size = [int64]$Matches[1] }
+            }
+            if ($sha) { return [pscustomobject]@{ Version = $version; Sha512 = $sha; Size = $size } }
+        }
+    }
+    return $null
+}
+
+function Install-DesktopApp {
+    # The WorldBox Studio desktop app from the latest GitHub release: it installs NeoModLoader and
+    # the suite mods itself (one click) and keeps everything up to date. Returns $true when the
+    # installer ran; $false sends the caller to the classic script install.
+    $repoDownloads = "https://github.com/Naftaliro/worldbox-suite/releases/download/"
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+        $release = Invoke-RestMethod -UseBasicParsing -Uri "https://api.github.com/repos/Naftaliro/worldbox-suite/releases/latest" -Headers @{ "User-Agent" = "WorldBoxSuite-Installer" } -TimeoutSec 15
+    } catch {
+        Write-Host "No WorldBox Studio release found on GitHub yet, using the classic install." -ForegroundColor DarkGray
+        return $false
+    }
+
+    $setup = $release.assets | Where-Object { $_.name -match '^WorldBox-Studio-Setup-\d+\.\d+\.\d+\.exe$' -and $_.browser_download_url.StartsWith($repoDownloads) } | Select-Object -First 1
+    $yml = $release.assets | Where-Object { $_.name -eq 'latest.yml' -and $_.browser_download_url.StartsWith($repoDownloads) } | Select-Object -First 1
+    if (-not $setup -or -not $yml) {
+        Write-Host "The latest release has no Windows installer, using the classic install." -ForegroundColor DarkGray
+        return $false
+    }
+
+    $tmp = Join-Path ([System.IO.Path]::GetTempPath()) ("worldbox-studio-setup-" + [System.Guid]::NewGuid().ToString("N"))
+    New-Item -ItemType Directory -Force -Path $tmp | Out-Null
+    try {
+        $tag = ([string]$release.tag_name) -replace '^v', ''
+        $ymlText = (Invoke-WebRequest -UseBasicParsing -Uri $yml.browser_download_url -TimeoutSec 30).Content
+        if ($ymlText -is [byte[]]) { $ymlText = [System.Text.Encoding]::UTF8.GetString($ymlText) }
+        $expected = Get-YmlChecksum -Yml $ymlText -FileName $setup.name
+        if (-not $expected -or $expected.Version -ne $tag) {
+            Write-Host "The release's checksum file doesn't match its installer, using the classic install." -ForegroundColor Yellow
+            return $false
+        }
+
+        $exe = Join-Path $tmp $setup.name
+        Write-Host "Downloading WorldBox Studio $tag ..." -ForegroundColor Cyan
+        Invoke-WebRequest -UseBasicParsing -Uri $setup.browser_download_url -OutFile $exe -TimeoutSec 600
+
+        $fs = [System.IO.File]::OpenRead($exe)
+        try {
+            $actualSize = $fs.Length
+            $sha = [System.Security.Cryptography.SHA512]::Create()
+            $actual = [Convert]::ToBase64String($sha.ComputeHash($fs))
+        } finally { $fs.Dispose() }
+        if (($expected.Size -and $actualSize -ne $expected.Size) -or $actual -ne $expected.Sha512) {
+            Write-Host "The downloaded installer doesn't match the release's checksum, so it won't be run." -ForegroundColor Red
+            Write-Host "Download it yourself from https://github.com/Naftaliro/worldbox-suite/releases/latest" -ForegroundColor Yellow
+            return $true  # don't fall back to anything: something is wrong with the download
+        }
+        Write-Host "Checksum OK. Starting the installer (no admin needed)..." -ForegroundColor Green
+        Write-Host "This build isn't code-signed yet. If Windows says 'Windows protected your PC', click More info, then Run anyway." -ForegroundColor DarkGray
+        try {
+            # WaitForExit on the setup process only: Start-Process -Wait would also wait for the
+            # app the installer starts when it's done
+            $proc = Start-Process -FilePath $exe -PassThru
+            $proc.WaitForExit()
+        } catch {
+            Write-Host "Windows didn't let the installer start: $($_.Exception.Message)" -ForegroundColor Red
+            Write-Host "Download it yourself from https://github.com/Naftaliro/worldbox-suite/releases/latest" -ForegroundColor Yellow
+            return $true
+        }
+        Write-Host ""
+        Write-Host "WorldBox Studio is installed and keeps itself up to date." -ForegroundColor Cyan
+        Write-Host "Next steps:" -ForegroundColor White
+        Write-Host "  1. In WorldBox Studio, click 'Set up everything' (it installs NeoModLoader and the suite mods)" -ForegroundColor Gray
+        Write-Host "  2. Open WorldBox -> Settings -> turn ON 'Experimental Mode' (first time only), then restart WorldBox" -ForegroundColor Gray
+        Write-Host "  3. Want ModernAge (firearms, tanks, jets)? Turn it on in the app's Mods page" -ForegroundColor Gray
+        Write-Host ""
+        return $true
+    } catch {
+        Write-Host "Couldn't get the desktop app ($($_.Exception.Message)), using the classic install." -ForegroundColor Yellow
+        return $false
+    } finally {
+        Remove-Item -Recurse -Force $tmp -ErrorAction SilentlyContinue
+    }
+}
+
+# The desktop app is the default. $env:WORLDBOX_CLASSIC_INSTALL=1 keeps the old script install
+# (mods + the Python Studio + the background updater task), for anyone who wants it.
+if ($env:WORLDBOX_CLASSIC_INSTALL -ne "1" -and $env:WORLDBOX_CLASSIC_INSTALL -ne "true") {
+    Write-Host ""
+    Write-Host "=== WorldBox Studio Installer ===" -ForegroundColor Magenta
+    if (Install-DesktopApp) { return }
 }
 
 Write-Host ""
