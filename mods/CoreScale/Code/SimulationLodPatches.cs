@@ -22,6 +22,8 @@ namespace CoreScale
         {
             try { SimulationLodPatches.ApplyParallelSettings(); } catch { }
             try { PopulationGuard.OnWorldLoaded(); } catch { }
+            try { CarryingCapacity.OnWorldLoaded(); } catch { }
+            try { PerformanceSafety.OnWorldLoaded(); } catch { }
         }
     }
 

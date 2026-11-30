@@ -36,6 +36,17 @@ namespace CoreScale
             return true;
         }
 
+        private static int CountCivUnits(IList<Actor> alive)
+        {
+            int n = 0;
+            for (int i = 0; i < alive.Count; i++)
+            {
+                Actor a = alive[i];
+                if (a != null && a.kingdom != null && a.kingdom.isCiv()) n++;
+            }
+            return n;
+        }
+
         /// <summary>
         /// Consolidates oversized armies into reinforced Regiment Champions to cut per-tick
         /// AI/pathfinding overhead during mega-wars while preserving army combat weight.
@@ -48,6 +59,9 @@ namespace CoreScale
 
             var aliveRaw = world.units.units_only_alive;
             if (!force && aliveRaw.Count < settings.BattalionPopThreshold) return 0;
+            // Only kingdom populations count toward the threshold: a horde of wild monsters made
+            // this merge real armies even when the kingdoms themselves were small
+            if (!force && CountCivUnits(aliveRaw) < settings.BattalionPopThreshold) return 0;
 
             var alive = new List<Actor>(aliveRaw);
             var byArmy = new Dictionary<Army, List<Actor>>();

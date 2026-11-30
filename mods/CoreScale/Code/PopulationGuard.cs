@@ -28,6 +28,21 @@ namespace CoreScale
         public static int TotalRemoved { get; private set; }
         public static int SubspeciesCapped { get; private set; }
         public static int LastBudget { get; private set; }
+        public static float LastRunEndedAt { get; private set; } = -999f;
+
+        /// <summary>True while a thinning run is in progress (frames are slow on purpose).</summary>
+        public static bool IsThinning => _removalQueue.Count > 0;
+
+        private static int CountAlive(List<Actor> alive)
+        {
+            int n = 0;
+            for (int i = 0; i < alive.Count; i++)
+            {
+                Actor a = alive[i];
+                if (a != null && a.isAlive()) n++;
+            }
+            return n;
+        }
 
         private static readonly Queue<Actor> _removalQueue = new Queue<Actor>(1024);
         private static readonly List<KeyValuePair<float, double>> _timeSamples = new List<KeyValuePair<float, double>>(64);
@@ -44,22 +59,61 @@ namespace CoreScale
             _scanTimer = 0f;
             _running = false;
             _removedThisRun = 0;
+            LastRunEndedAt = -999f;
         }
 
         /// <summary>Per-frame tick from Main.Update.</summary>
         public static void Tick(CoreScaleConfig settings)
         {
-            if (settings == null || !settings.EnablePopulationGuard) { _removalQueue.Clear(); return; }
+            if (settings == null) return;
             var world = MapBox.instance;
             if (world?.units?.units_only_alive == null || Config.paused) return;
+            bool guard = settings.EnablePopulationGuard;
+            if (!guard) _removalQueue.Clear();
 
             RecordTime(world);
-            DrainQueue(settings);
+            if (guard) DrainQueue(settings);
 
             _scanTimer += Time.unscaledDeltaTime;
-            if (_scanTimer < Mathf.Max(0.5f, settings.PopulationGuardIntervalSeconds)) return;
+            float interval = Mathf.Max(0.5f, settings.PopulationGuardIntervalSeconds);
+            if (_scanTimer < interval) return;
             _scanTimer = 0f;
-            if (_removalQueue.Count == 0) Scan(world, settings);
+            // the carrying capacity works on its own, with or without the guard
+            if (guard && _removalQueue.Count == 0) Scan(world, settings, interval);
+            else UpdateCapacity(world, settings, interval);
+        }
+
+        // Wild units per species for the carrying capacity: everything outside a civilization whose
+        // subspecies isn't sapient (favorites and leaders included: they still take up room)
+        private static Dictionary<string, int> WildCensus(List<Actor> alive, out int wildTotal)
+        {
+            var bySpecies = new Dictionary<string, int>();
+            var sapient = new Dictionary<Subspecies, bool>();
+            wildTotal = 0;
+            for (int i = 0; i < alive.Count; i++)
+            {
+                Actor a = alive[i];
+                if (a == null || !a.isAlive() || a.asset == null || a.asset.is_boat || a.subspecies == null) continue;
+                if (a.kingdom != null && a.kingdom.isCiv()) continue;
+                if (!sapient.TryGetValue(a.subspecies, out bool isSapient))
+                {
+                    isSapient = a.subspecies.isSapient();
+                    sapient[a.subspecies] = isSapient;
+                }
+                if (isSapient) continue;
+                string id = a.subspecies.species_id ?? a.asset.id ?? "";
+                bySpecies.TryGetValue(id, out int n);
+                bySpecies[id] = n + 1;
+                wildTotal++;
+            }
+            return bySpecies;
+        }
+
+        private static void UpdateCapacity(MapBox world, CoreScaleConfig settings, float interval)
+        {
+            if (!settings.EnableCarryingCapacity) { CarryingCapacity.UpdateCensus(settings, null, 0, 0, interval); return; }
+            var census = WildCensus(world.units.units_only_alive, out int wildTotal);
+            CarryingCapacity.UpdateCensus(settings, census, wildTotal, BudgetFor(settings), interval);
         }
 
         // (real time, world time) pairs, so "created in the last N real seconds" works at any speed
@@ -90,7 +144,9 @@ namespace CoreScale
         {
             long tiles = (long)Math.Max(0, MapBox.width) * Math.Max(0, MapBox.height);
             long scaled = tiles * Math.Max(1, settings.PopulationGuardUnitsPer1000Tiles) / 1000;
-            return (int)Math.Min(int.MaxValue, Math.Max(settings.PopulationGuardMinTotalUnits, scaled));
+            long budget = Math.Max(settings.PopulationGuardMinTotalUnits, scaled);
+            // Performance Safety shrinks the budget while the world can't keep up
+            return (int)Math.Min(int.MaxValue, Math.Max(1000L, (long)(budget * PerformanceSafety.BudgetFactor)));
         }
 
         private static bool IsWild(Actor a)
@@ -104,10 +160,14 @@ namespace CoreScale
             return true;
         }
 
-        private static void Scan(MapBox world, CoreScaleConfig settings)
+        private static void Scan(MapBox world, CoreScaleConfig settings, float interval)
         {
             var alive = world.units.units_only_alive;
-            int total = alive.Count;
+            UpdateCapacity(world, settings, interval);
+            // units_only_alive still lists units destroyed this frame or the last; counting them made a
+            // second pass right after a big cull think the world was still over budget and cut every
+            // wild species down to its minimum
+            int total = CountAlive(alive);
             int budget = BudgetFor(settings);
             LastBudget = budget;
             int hardCap = Math.Max(50, settings.WildSpeciesHardCap);
@@ -139,7 +199,9 @@ namespace CoreScale
 
             // 1. Prevent: let the game's own population limit stop runaway wild births
             int cappedNow = 0;
-            if (settings.CapRunawayWildSpecies)
+            // The carrying capacity already holds births back (softly, and without changing the save), so the
+            // permanent trait is only the fallback for players who turned the capacity off
+            if (settings.CapRunawayWildSpecies && !settings.EnableCarryingCapacity)
             {
                 foreach (var kv in bySubspecies)
                 {
@@ -157,9 +219,18 @@ namespace CoreScale
 
             // 2. Cure: how many wild units each species has to lose
             var excess = new Dictionary<string, int>();
+            var capacity = CarryingCapacity.Capacity;
+            float multiple = settings.EnableCarryingCapacity ? settings.ThinAboveCapacityMultiple : 0f;
+            int keepMin = Math.Max(25, settings.WildSpeciesKeepAtLeast);
             foreach (var kv in bySpecies)
             {
-                int over = kv.Value.Count - hardCap;
+                // A species far over what its habitat feeds (a world loaded with a horde, or births that
+                // were already under way) is brought back to a multiple of its capacity instead of
+                // waiting decades for natural deaths
+                int cap = hardCap;
+                if (multiple >= 1f && capacity.TryGetValue(kv.Key, out int k) && k > 0)
+                    cap = Math.Min(hardCap, Math.Max(keepMin, (int)(k * multiple)));
+                int over = kv.Value.Count - cap;
                 if (over > 0) excess[kv.Key] = over;
             }
             int alreadyGoing = 0;
@@ -244,7 +315,11 @@ namespace CoreScale
             if (_removalQueue.Count == 0 && _running)
             {
                 _running = false;
-                int left = MapBox.instance?.units?.units_only_alive?.Count ?? 0;
+                // give the game a full interval to clear out the dead before the next check
+                _scanTimer = 0f;
+                LastRunEndedAt = Time.unscaledTime;
+                var list = MapBox.instance?.units?.units_only_alive;
+                int left = list != null ? CountAlive(list) : 0;
                 Debug.Log($"[CoreScale] Population Guard: removed {_removedThisRun:N0} wild units ({_runSummary}); {left:N0} units now.");
             }
         }

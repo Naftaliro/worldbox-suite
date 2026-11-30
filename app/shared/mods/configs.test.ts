@@ -38,6 +38,19 @@ describe('config schemas from the suite source', () => {
     expect(s.fields.some(x => x.name === 'LoadOrCreate')).toBe(false)
   })
 
+  it('shows the long-run stability settings with their ranges', async () => {
+    const [s] = await readConfigSchemas(modDir('CoreScale'))
+    const f = (n: string) => s.fields.find(x => x.name === n)!
+    expect(f('EnableCarryingCapacity')).toMatchObject({ type: 'bool', default: true })
+    expect(f('WildDensityPer100Tiles')).toMatchObject({ type: 'float', default: 2, min: 0, max: 50 })
+    expect(f('CapacityTaperStart')).toMatchObject({ type: 'float', default: 0.6, min: 0.1, max: 0.95 })
+    expect(f('WildCapacityMax')).toMatchObject({ type: 'int', default: 1600, min: 50, max: 100000 })
+    expect(f('EnablePerformanceSafety')).toMatchObject({ type: 'bool', default: true })
+    expect(f('SafetySlowFrameMs')).toMatchObject({ type: 'float', default: 250, min: 50, max: 2000 })
+    expect(f('WildDensityPer100Tiles').section).toMatch(/carrying capacity/i)
+    expect(f('WildDensityPer100Tiles').description).toMatch(/home biome/)
+  })
+
   it('reads enums, ranges and choices from comments', async () => {
     const [vp] = await readConfigSchemas(modDir('VisualPolish'))
     const preset = vp.fields.find(x => x.name === 'Preset')!
