@@ -7,7 +7,7 @@
 
 import { createHash } from 'crypto'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'fs'
-import { join } from 'path'
+import { basename, join } from 'path'
 import { readWboxFile, serializeWbox, writeFileAtomic } from './io'
 import { renderSlotPreviews } from './render'
 import type { TileGrid } from './tiles'
@@ -221,8 +221,9 @@ export function snapshotSlot(savesDir: string, slot: number, snapshotsRoot: stri
   if (!existsSync(src)) return null
   const names = readdirSync(src, { withFileTypes: true }).filter(e => e.isFile()).map(e => e.name)
   if (!names.length) return null
-  let dir = join(snapshotsRoot, slotFolderName(slot), stamp())
-  for (let n = 2; existsSync(dir); n++) dir = join(snapshotsRoot, slotFolderName(slot), `${stamp()}-${n}`)
+  const when = nextSnapshotTime()
+  let dir = join(snapshotsRoot, slotFolderName(slot), stamp(when))
+  for (let n = 2; existsSync(dir); n++) dir = join(snapshotsRoot, slotFolderName(slot), `${stamp(when)}-${n}`)
   mkdirSync(dir, { recursive: true })
   const files: SnapshotFile[] = []
   for (const name of names) {
@@ -235,7 +236,7 @@ export function snapshotSlot(savesDir: string, slot: number, snapshotsRoot: stri
   } catch {
     // no readable meta
   }
-  const info: SnapshotInfo = { dir, slot, created: new Date().toISOString(), name: worldName, reason, files }
+  const info: SnapshotInfo = { dir, slot, created: when.toISOString(), name: worldName, reason, files }
   writeFileSync(join(dir, MANIFEST), JSON.stringify({ ...info, dir: undefined }, null, 2))
   return info
 }
@@ -258,7 +259,21 @@ export function listSnapshots(snapshotsRoot: string, slot?: number): SnapshotInf
       }
     }
   }
-  return out.sort((a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : 0))
+  return out.sort((a, b) => (a.created < b.created ? 1 : a.created > b.created ? -1 : snapshotSuffix(b.dir) - snapshotSuffix(a.dir)))
+}
+
+/** "…-2", "…-3" when several snapshots of a slot land in the same millisecond; 1 for the first */
+function snapshotSuffix(dir: string): number {
+  const m = /-(\d+)$/.exec(basename(dir).replace(/^\d{4}-\d{2}-\d{2}T\d{2}-\d{2}-\d{2}-\d{3}Z/, ''))
+  return m ? Number(m[1]) : 1
+}
+
+// Snapshot times only ever go forward within this process, so "newest first" is exact even when
+// several are taken in the same millisecond (pruning must never drop the newer one)
+let lastSnapshotMs = 0
+function nextSnapshotTime(): Date {
+  lastSnapshotMs = Math.max(Date.now(), lastSnapshotMs + 1)
+  return new Date(lastSnapshotMs)
 }
 
 /** Check a snapshot's copies against its manifest */
