@@ -23,8 +23,10 @@ export type AssetKind = 'actor' | 'item' | 'building'
 export interface AssetCatalog {
   /** True when the game itself, or a mod that is switched on, provides this asset */
   isKnown(kind: AssetKind, id: string): boolean
-  /** The installed mod whose code mentions this id (on or off), when there is one */
+  /** The installed mod (switched off) that provides this id, when there is one */
   providerOf?(kind: AssetKind, id: string): string | null
+  /** NeoModLoader's uid for a mod named by providerOf, so the app can switch it back on */
+  uidOf?(mod: string): string | null
 }
 
 export interface MissingAsset {
@@ -41,7 +43,7 @@ export interface MissingAsset {
 export interface WorldCheck {
   missing: MissingAsset[]
   /** Mods this world needs that are switched off, with what depends on them */
-  modsOff: { mod: string; ids: string[]; units: number; subspecies: number; items: number; buildings: number }[]
+  modsOff: { mod: string; uid: string | null; ids: string[]; units: number; subspecies: number; items: number; buildings: number }[]
   /** Totals that a repair would remove */
   totals: { units: number; subspecies: number; items: number; buildings: number; families: number }
   /** True when the world should load as it is */
@@ -130,7 +132,7 @@ export function checkWorld(data: SaveData, catalog: AssetCatalog): WorldCheck {
   for (const m of missing) {
     if (!m.mod) continue
     let e = byMod.get(m.mod)
-    if (!e) byMod.set(m.mod, (e = { mod: m.mod, ids: [], units: 0, subspecies: 0, items: 0, buildings: 0 }))
+    if (!e) byMod.set(m.mod, (e = { mod: m.mod, uid: catalog.uidOf?.(m.mod) ?? null, ids: [], units: 0, subspecies: 0, items: 0, buildings: 0 }))
     e.ids.push(m.id)
     e.units += m.units
     e.subspecies += m.subspecies
@@ -213,12 +215,49 @@ export function repairWorld(data: SaveData, catalog: AssetCatalog): RepairResult
 }
 
 /**
- * Build a catalog from plain id sets: what the game knows (its own asset ids) plus, per installed
- * mod, the ids its code mentions and whether it's switched on.
+ * Build a catalog from the game's own ids plus, per installed mod, the ids its code mentions (with
+ * counts) and whether it's switched on.
+ *
+ * Mods mention each other's ids (a co-op spawner lists ModernAge's tanks; a power hands out its
+ * muskets), so an id belongs to the mod that mentions it most: that's the one registering it. It
+ * counts as present when the game has it or its owner is on. Buildings are stricter the other way:
+ * the game builds some building ids at runtime ("house_civ_<species>_0" for every civ species), so a
+ * building id is only reported when an installed mod that's off owns it.
  */
-export function catalogFrom(gameIds: ReadonlySet<string>, mods: { name: string; enabled: boolean; ids: ReadonlySet<string> }[]): AssetCatalog {
-  return {
-    isKnown: (_kind, id) => gameIds.has(id) || mods.some(m => m.enabled && m.ids.has(id)),
-    providerOf: (_kind, id) => mods.find(m => !m.enabled && m.ids.has(id))?.name ?? null,
+export function catalogFrom(gameIds: { has(id: string): boolean }, mods: { name: string; uid?: string; enabled: boolean; ids: ReadonlyMap<string, number> | ReadonlySet<string> }[]): AssetCatalog {
+  const count = (m: (typeof mods)[number], id: string): number => (m.ids instanceof Map ? m.ids.get(id) ?? 0 : (m.ids as ReadonlySet<string>).has(id) ? 1 : 0)
+  const owner = (id: string): { mod: (typeof mods)[number] | null; ambiguousOn: boolean } => {
+    let best: (typeof mods)[number] | null = null
+    let bestN = 0
+    for (const m of mods) {
+      const n = count(m, id)
+      if (n > bestN) { best = m; bestN = n }
+    }
+    // an enabled mod mentioning it as often as the owner may well register it too: give it the benefit
+    const ambiguousOn = !!best && !best.enabled && mods.some(m => m !== best && m.enabled && count(m, id) >= bestN)
+    return { mod: best, ambiguousOn }
   }
+  return {
+    isKnown: (kind, id) => {
+      if (gameIds.has(id)) return true
+      const o = owner(id)
+      if (kind === 'building') return !o.mod || o.mod.enabled || o.ambiguousOn
+      return !!o.mod && (o.mod.enabled || o.ambiguousOn)
+    },
+    providerOf: (_kind, id) => {
+      const o = owner(id)
+      return o.mod && !o.mod.enabled && !o.ambiguousOn ? o.mod.name : null
+    },
+    uidOf: name => mods.find(m => m.name === name)?.uid ?? null,
+  }
+}
+
+/** The catalog as plain data, so the main process can hand it to the slots worker */
+export interface CatalogInput {
+  gameIds: string[]
+  mods: { name: string; uid: string; enabled: boolean; ids: [string, number][] }[]
+}
+
+export function catalogFromInput(input: CatalogInput): AssetCatalog {
+  return catalogFrom(new Set(input.gameIds), input.mods.map(m => ({ name: m.name, uid: m.uid, enabled: m.enabled, ids: new Map(m.ids) })))
 }

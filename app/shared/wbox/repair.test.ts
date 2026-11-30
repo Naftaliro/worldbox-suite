@@ -62,7 +62,8 @@ describe('checkWorld', () => {
     const c = checkWorld(world(), catalogFrom(GAME, []))
     expect(c.modsOff).toEqual([])
     expect(c.missing.every(m => m.mod === null)).toBe(true)
-    expect(c.missing.map(m => m.id).sort()).toEqual(['modern_flak_gun', 'modern_light_tank', 'modern_musket', 'modern_radar_dome'])
+    // a building no installed mod owns may be one the game builds at runtime, so it isn't reported
+    expect(c.missing.map(m => m.id).sort()).toEqual(['modern_flak_gun', 'modern_light_tank', 'modern_musket'])
   })
 })
 
@@ -96,6 +97,33 @@ describe('repairWorld', () => {
     const res = repairWorld(d, catalogFrom(GAME, [{ ...MODERN, enabled: true }]))
     expect(res).toEqual({ units: 0, subspecies: 0, items: 0, buildings: 0, families: 0 })
     expect(d).toEqual(copy)
+  })
+})
+
+describe('catalogFrom', () => {
+  const game = new Set(['human', 'house_human'])
+  it('gives an id to the mod that declares it, not one that only mentions it', () => {
+    const cat = catalogFrom(game, [
+      { name: 'ModernAge', uid: 'MA', enabled: false, ids: new Map([['modern_light_tank', 1000]]) },
+      { name: 'GrandWarfare', uid: 'GW', enabled: true, ids: new Map([['modern_light_tank', 1]]) },
+    ])
+    expect(cat.isKnown('actor', 'modern_light_tank')).toBe(false)
+    expect(cat.providerOf!('actor', 'modern_light_tank')).toBe('ModernAge')
+    expect(cat.uidOf!('ModernAge')).toBe('MA')
+  })
+  it('gives the benefit of the doubt when a mod that is on mentions it as often', () => {
+    const cat = catalogFrom(game, [
+      { name: 'Off', enabled: false, ids: new Map([['thing', 2]]) },
+      { name: 'On', enabled: true, ids: new Map([['thing', 2]]) },
+    ])
+    expect(cat.isKnown('actor', 'thing')).toBe(true)
+    expect(cat.providerOf!('actor', 'thing')).toBeNull()
+  })
+  it("only reports buildings an installed mod that's off owns (the game builds some building ids at runtime)", () => {
+    const cat = catalogFrom(game, [{ name: 'Relics', enabled: false, ids: new Map([['relic_tower', 1000]]) }])
+    expect(cat.isKnown('building', 'house_civ_rabbit_0')).toBe(true)
+    expect(cat.isKnown('building', 'relic_tower')).toBe(false)
+    expect(cat.isKnown('actor', 'never_heard_of_it')).toBe(false)
   })
 })
 
