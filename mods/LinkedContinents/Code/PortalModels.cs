@@ -39,13 +39,17 @@ namespace LinkedContinents
     [Serializable]
     public class LinkedContinentsConfig
     {
-        public bool AutoEdgeTransfers = true;
+        // Off until the player picks a target world: when on, every passenger boat of a kingdom that
+        // reaches the outbound edge is removed from this world (with its passengers) and queued.
+        public bool AutoEdgeTransfers = false;
         public bool AutoReceiveOnLoad = true;
         public int EdgeBandTiles = 6;
         public float ScanIntervalSeconds = 4.0f;
         public OceanEdge OutboundEdge = OceanEdge.East;
-        public string LinkedTargetWorld = "Never Box";
+        public string LinkedTargetWorld = "";
         public KeyCode PortalHudKey = KeyCode.F11;
+        // 2: auto edge transfers became opt-in and the old built-in target world name was dropped
+        public int ConfigVersion = 2;
 
         public static LinkedContinentsConfig LoadOrCreate(string modFolder)
         {
@@ -55,7 +59,22 @@ namespace LinkedContinents
                 if (File.Exists(path))
                 {
                     var loaded = JsonConvert.DeserializeObject<LinkedContinentsConfig>(File.ReadAllText(path));
-                    if (loaded != null) return loaded;
+                    if (loaded != null)
+                    {
+                        if (loaded.ConfigVersion < 2)
+                        {
+                            // Version 1 shipped with auto transfers ON toward a world called "Never Box",
+                            // which quietly removed boats (and their passengers) at the east edge of
+                            // every world. Turn it off once; players who want it turn it back on.
+                            loaded.AutoEdgeTransfers = false;
+                            if (loaded.LinkedTargetWorld == "Never Box") loaded.LinkedTargetWorld = "";
+                            loaded.ConfigVersion = 2;
+                            loaded.Save(modFolder);
+                        }
+                        loaded.EdgeBandTiles = Math.Max(2, Math.Min(64, loaded.EdgeBandTiles));
+                        if (loaded.ScanIntervalSeconds < 1f) loaded.ScanIntervalSeconds = 1f;
+                        return loaded;
+                    }
                 }
             }
             catch (Exception e)
