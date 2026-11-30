@@ -18,9 +18,9 @@ beforeAll(async () => { bundled = await listBundledMods(REPO_ROOT) })
 const bundle = (folder: string) => bundled.find(b => b.folder === folder)!
 
 describe('listBundledMods', () => {
-  it('reads the repo suite: 9 core mods + ModernAge', () => {
+  it('reads the repo suite: 10 core mods + ModernAge', () => {
     expect(bundled.filter(b => b.tier === 'core').map(b => b.folder).sort()).toEqual(
-      ['ApexFactions', 'CoopHost', 'CoreScale', 'EraChronicle', 'GrandWarfare', 'LinkedContinents', 'SuiteHub', 'VisualPolish', 'WorldRelics'])
+      ['ApexFactions', 'CoopHost', 'CoreScale', 'EraChronicle', 'GrandWarfare', 'LinkedContinents', 'LivingWorld', 'SuiteHub', 'VisualPolish', 'WorldRelics'])
     expect(bundled.filter(b => b.tier === 'expansion').map(b => b.folder)).toEqual(['ModernAge'])
     expect(bundle('SuiteHub').decl.uid).toBe('DEV_3HZ_WORLDBOX_SUITEHUB')
   })

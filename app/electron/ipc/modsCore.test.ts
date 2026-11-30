@@ -29,7 +29,7 @@ function releaseJsonFor(dll: Buffer) {
   }
 }
 
-const CORE = ['ApexFactions', 'CoopHost', 'CoreScale', 'EraChronicle', 'GrandWarfare', 'LinkedContinents', 'SuiteHub', 'VisualPolish', 'WorldRelics']
+const CORE = ['ApexFactions', 'CoopHost', 'CoreScale', 'EraChronicle', 'GrandWarfare', 'LinkedContinents', 'LivingWorld', 'SuiteHub', 'VisualPolish', 'WorldRelics']
 
 describe('runSetup', () => {
   it.skipIf(!realDll)('installs NeoModLoader, the core pack, moves Mods_Disabled back and turns off the in-game updater', async () => {
@@ -51,7 +51,7 @@ describe('runSetup', () => {
 
     const status = await modsStatus(deps(g), { release: null, diag: null })
     expect(status.needsSetup).toBe(false)
-    expect(status.coreInstalled).toBe(9)
+    expect(status.coreInstalled).toBe(CORE.length)
     expect(status.outdated).toBe(0)
 
     // second run: nothing new to do
@@ -89,7 +89,7 @@ describe('status and rows', () => {
     const s = await modsStatus(deps(g), { release: null, diag: null })
     expect(s.needsSetup).toBe(true)
     expect(s.nml.installed).toBe(false)
-    expect(s.missingCore).toBe(9)
+    expect(s.missingCore).toBe(CORE.length)
     expect(s.suite.find(r => r.folder === 'ModernAge')!.tier).toBe('expansion')
   })
 

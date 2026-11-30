@@ -13,7 +13,7 @@ describe('toNmlUid', () => {
         repoUids.add(parseModJson(readFileSync(path.join(REPO_ROOT, dir, folder, 'mod.json'), 'utf8')).uid)
       }
     }
-    expect(repoUids.size).toBe(10)
+    expect(repoUids.size).toBe(11)
     // every record NML wrote on a real install is one of ours, under the UID we compute
     for (const uid of Object.keys(records)) expect(repoUids.has(uid)).toBe(true)
     expect(toNmlUid('dev.3hz.worldbox.suitehub')).toBe('DEV_3HZ_WORLDBOX_SUITEHUB')
