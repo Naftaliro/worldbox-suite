@@ -48,8 +48,10 @@ namespace LinkedContinents
         public OceanEdge OutboundEdge = OceanEdge.East;
         public string LinkedTargetWorld = "";
         public KeyCode PortalHudKey = KeyCode.F11;
-        // 2: auto edge transfers became opt-in and the old built-in target world name was dropped
-        public int ConfigVersion = 2;
+        // 2: auto edge transfers became opt-in and the old built-in target world name was dropped.
+        // Defaults to 0 so a file written before this field existed reads as old (a 2 here would be
+        // filled in for missing fields and the migration would never run); new files are saved with 2.
+        public int ConfigVersion = 0;
 
         public static LinkedContinentsConfig LoadOrCreate(string modFolder)
         {
@@ -82,7 +84,7 @@ namespace LinkedContinents
                 Debug.LogWarning($"[LinkedContinents] Config load failed, using defaults: {e.Message}");
             }
 
-            var cfg = new LinkedContinentsConfig();
+            var cfg = new LinkedContinentsConfig { ConfigVersion = 2 };
             cfg.Save(modFolder);
             return cfg;
         }
