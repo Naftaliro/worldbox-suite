@@ -247,7 +247,7 @@ export default function SaveSlots() {
 
       {picker && picker.mode !== 'autosave-into' && (
         <SlotPickerDialog
-          title={picker.mode === 'copy' ? `Copy ${card(picker.from)?.name ?? ''} to...` : picker.mode === 'move' ? `Move ${card(picker.from)?.name ?? ''} to...` : `Put the autosave of ${picker.autosave.name} into...`}
+          title={picker.mode === 'autosave' ? `Put the autosave of ${picker.autosave.name} into...` : `${picker.mode === 'copy' ? 'Copy' : 'Move'} ${card(picker.from)?.name ?? ''} to...`}
           action={picker.mode === 'copy' ? 'Copy to' : picker.mode === 'move' ? 'Move to' : 'Restore into'}
           slots={slots}
           exclude={picker.mode === 'autosave' ? undefined : picker.from}
