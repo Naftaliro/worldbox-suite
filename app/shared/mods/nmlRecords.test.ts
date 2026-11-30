@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'fs'
+import { existsSync, readdirSync, readFileSync } from 'fs'
 import path from 'path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { clearCompileTimestamp, isDisabled, parseRecords, readRecordsFile, serializeRecords, setDisabled, writeRecordsFile } from './nmlRecords'
@@ -58,5 +58,21 @@ describe('compile records', () => {
   it('keeps fields it does not know', () => {
     const recs = parseRecords('{"A":{"mod_id":"A","disabled":false,"future_field":{"x":1},"timestamp":5,"compile_timestamp":6}}')
     expect(parseRecords(serializeRecords(recs)).A.future_field).toEqual({ x: 1 })
+  })
+})
+
+describe('an unreadable records file', () => {
+  it('is kept as a .corrupt copy before it is replaced', async () => {
+    const dir = tempDir()
+    const p = path.join(dir, 'mod_compile_records.json')
+    write(p, '{"HALF_WRITTEN": {"disabled": tr')
+    const file = await readRecordsFile(dir)
+    expect(file.unreadable).toBe(true)
+    setDisabled(file.records, 'X', true)
+    await writeRecordsFile(dir, file)
+    const copies = readdirSync(dir).filter(n => n.startsWith('mod_compile_records.json.corrupt-'))
+    expect(copies).toHaveLength(1)
+    expect(readFileSync(path.join(dir, copies[0]), 'utf8')).toBe('{"HALF_WRITTEN": {"disabled": tr')
+    expect(isDisabled(await readRecordsFile(dir), 'X')).toBe(true)
   })
 })

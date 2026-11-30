@@ -78,17 +78,21 @@ export interface RecordsFile {
   records: CompileRecords
   /** UIDs from the legacy NML/disabled_mods.txt (NML folds these in and deletes the file) */
   legacyDisabled: string[]
+  /** The file was there but couldn't be read; it's kept as a .corrupt copy before it's replaced */
+  unreadable?: boolean
 }
 
 export async function readRecordsFile(nmlDir: string): Promise<RecordsFile> {
   const p = path.join(nmlDir, 'mod_compile_records.json')
   let records: CompileRecords = {}
+  let unreadable = false
   try {
     records = parseRecords(await fs.readFile(p, 'utf8'))
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'ENOENT') {
       // NML itself falls back to an empty table when the file is unreadable; do the same
       records = {}
+      unreadable = true
     }
   }
   let legacyDisabled: string[] = []
@@ -96,7 +100,7 @@ export async function readRecordsFile(nmlDir: string): Promise<RecordsFile> {
     legacyDisabled = (await fs.readFile(path.join(nmlDir, 'disabled_mods.txt'), 'utf8'))
       .split(/\r?\n/).map(s => s.trim()).filter(Boolean)
   } catch { /* none */ }
-  return { path: p, records, legacyDisabled }
+  return { path: p, records, legacyDisabled, ...(unreadable ? { unreadable } : {}) }
 }
 
 export function isDisabled(file: RecordsFile, uid: string): boolean {
@@ -119,6 +123,11 @@ export function clearCompileTimestamp(records: CompileRecords, uid: string): voi
 export async function writeRecordsFile(nmlDir: string, file: RecordsFile): Promise<void> {
   for (const uid of file.legacyDisabled) setDisabled(file.records, uid, true)
   await fs.mkdir(nmlDir, { recursive: true })
+  // every other mod's on/off state was in there: keep what was there before replacing it
+  if (file.unreadable) {
+    await fs.copyFile(file.path, `${file.path}.corrupt-${Date.now()}`).catch(() => {})
+    file.unreadable = false
+  }
   const tmp = `${file.path}.tmp-${process.pid}-${Date.now()}`
   await fs.writeFile(tmp, serializeRecords(file.records), 'utf8')
   await fs.rename(tmp, file.path)
