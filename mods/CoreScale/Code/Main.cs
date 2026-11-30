@@ -29,7 +29,7 @@ namespace CoreScale
         private float _statsTimer = 0f;
         private float _battalionTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
-        private Rect _windowRect = new Rect(18, 86, 315, 390);
+        private Rect _windowRect = new Rect(18, 86, 315, 420);
 
         public ModDeclare GetDeclaration() => _declare;
         public GameObject GetGameObject() => _gameObject;
@@ -107,8 +107,17 @@ namespace CoreScale
                 case "no_shadows": return Settings.ForceDisableShadows;
                 case "battalions": return Settings.EnableBattalionCompression;
                 case "hyper_speed": return Settings.UnlockHyperSpeed;
+                case "pop_guard": return Settings.EnablePopulationGuard;
                 default: return false;
             }
+        }
+
+        public string TogglePopulationGuard()
+        {
+            if (Settings == null) return "";
+            Settings.EnablePopulationGuard = !Settings.EnablePopulationGuard;
+            Settings.Save(_declare.FolderPath);
+            return $"Population Guard: {(Settings.EnablePopulationGuard ? "ON" : "OFF")}";
         }
 
         public string ToggleTurboMode()
@@ -203,6 +212,8 @@ namespace CoreScale
                     _statsTimer = 0f;
                     RefreshLodState();
                 }
+
+                PopulationGuard.Tick(Settings);
 
                 if (Settings.EnableBattalionCompression && !Config.paused)
                 {
@@ -341,6 +352,14 @@ namespace CoreScale
             {
                 Settings.EnableBattalionCompression = !Settings.EnableBattalionCompression;
                 Settings.Save(_declare.FolderPath);
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Population Guard: {(Settings.EnablePopulationGuard ? "ON" : "OFF")} ({PopulationGuard.TotalRemoved:N0} thinned)",
+                Settings.EnablePopulationGuard,
+                $"Wild Population Guard|Stops runaway wild monsters (soulborne demons, fire elementals) from freezing the world: caps their births with the game's own population trait and thins the excess once the world passes {PopulationGuard.BudgetFor(Settings):N0} units. Kingdoms, cities, armies, leaders, favorites and freshly spawned units are never touched.|Saved automatically"))
+            {
+                TogglePopulationGuard();
             }
 
             if (GameUiStyle.Button(

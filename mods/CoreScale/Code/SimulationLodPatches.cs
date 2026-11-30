@@ -21,6 +21,7 @@ namespace CoreScale
         private static void FinishLoadingPostfix()
         {
             try { SimulationLodPatches.ApplyParallelSettings(); } catch { }
+            try { PopulationGuard.OnWorldLoaded(); } catch { }
         }
     }
 

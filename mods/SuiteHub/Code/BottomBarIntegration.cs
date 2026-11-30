@@ -222,7 +222,7 @@ namespace SuiteHub
                 }
 
                 // =========================================================================
-                // TAB 2: SUITE RULES & TOGGLES (8 crisp master buttons, zero clutter!)
+                // TAB 2: SUITE RULES & TOGGLES (9 crisp master buttons, zero clutter!)
                 // =========================================================================
                 PowersTab rulesTab = TabManager.CreateTab(
                     "worldbox_suite_rules",
@@ -241,6 +241,10 @@ namespace SuiteHub
                     AddToggle(rulesTab, "r_core", "suite_tog_turbo", iconScale,
                         () => Main.GetCompanionState("CoreScale.Main", "turbo"),
                         () => Main.InvokeCompanionAction("CoreScale.Main", "ToggleTurboMode"));
+
+                    AddToggle(rulesTab, "r_core", "suite_tog_pop_guard", iconScale,
+                        () => Main.GetCompanionState("CoreScale.Main", "pop_guard"),
+                        () => Main.InvokeCompanionAction("CoreScale.Main", "TogglePopulationGuard"));
 
                     AddToggle(rulesTab, "r_core", "suite_tog_always_day", iconAlwaysDay,
                         () => Main.GetCompanionState("VisualPolish.Main", "always_day"),

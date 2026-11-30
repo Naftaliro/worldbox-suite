@@ -104,6 +104,10 @@
   "suite_tog_turbo_description": "Toggle aggressive FPS boost (shadow cull, animation culling, particle & flash reductions, staggered scans). Fine sliders available in F8.",
   "suite_tog_turbo_tip": "Click to toggle · Details: F8",
 
+  "suite_tog_pop_guard": "Wild Population Guard",
+  "suite_tog_pop_guard_description": "Stops runaway wild monsters (soulborne demons and fire elementals) from freezing big worlds: caps their births with the game's own population trait and thins the excess. Kingdoms, cities, armies, leaders and favorites are never touched. Limits in F8.",
+  "suite_tog_pop_guard_tip": "Click to toggle · Details: F8",
+
   "suite_tog_always_day": "Always Day (Visual)",
   "suite_tog_always_day_description": "Clear night, moon, ash, and storm darkness overlays client-side while keeping all World Age gameplay mechanics intact. Fine lighting & Age of Hope lock in F9.",
   "suite_tog_always_day_tip": "Click to toggle · Details: F9",
