@@ -648,8 +648,8 @@ namespace ModernAge
             {
                 Kingdom k = kingdomsSnapshot[i];
                 if (k == null || !k.isCiv() || !k.isAlive()) continue;
-                var st = GetOrCreateState(k);
-                if (st == null || st.TechTier < 3) continue;
+                // Read-only lookup: this runs every repaint, so no state creation or cross-mod reflection here
+                if (!States.TryGetValue(k.id, out KingdomModernState st) || st == null || st.TechTier < 3) continue;
                 WorldTile cap = k.capital?.getTile();
                 if (cap == null) continue;
 
