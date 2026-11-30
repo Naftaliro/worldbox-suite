@@ -30,10 +30,13 @@ def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: floa
     out.mkdir(parents=True, exist_ok=True)
     (out / "session.json").write_text(json.dumps(session, indent=2), encoding="utf-8")
 
-    if safety.game_running():
-        raise RuntimeError("WorldBox is running (the player may be playing); not starting a session")
+    # wait for the lock first (another session may be using the game right now), then make sure
+    # the game isn't running: with the lock free, a running game means the player is playing
     safety.acquire_lock(env, f"BALANCE-LAB {label}", wait_minutes=wait_lock_minutes)
     _log(f"lock taken: {env.lock_dir}")
+    if safety.game_running() and not safety.wait_for(lambda: not safety.game_running(), 120, poll=5):
+        safety.release_lock(env)
+        raise RuntimeError("WorldBox is running (the player may be playing); not starting a session")
     keep_lock = False
     task_before = None
     b = None
