@@ -20,8 +20,9 @@ namespace ApexFactions
     /// rare, and a celebrated event when it happens. The mark lives in the subspecies' own save data,
     /// so a legendary realm stays legendary across saves.
     ///
-    /// Uses the same birth check CoreScale's carrying capacity uses (Subspecies.hasReachedPopulationLimit);
-    /// both are postfixes that only ever turn "not at the limit" into "at the limit", so they stack.
+    /// Checked where the parent is asked whether it can have a baby (Actor.canProduceBabies, which city
+    /// births also go through) and at the subspecies limit CoreScale's carrying capacity uses; every
+    /// patch only ever turns "yes" into "no", so they stack with CoreScale's.
     /// </summary>
     public static class AscendedRealms
     {
@@ -191,6 +192,23 @@ namespace ApexFactions
         private static void Tv(string title, string subtitle, float x, float y, int priority)
         {
             try { Find("VisualPolish.WorldTv", "ReportEvent", ref _tvMethod, ref _tvTries, ref _tvNext)?.Invoke(null, new object[] { title, subtitle, x, y, priority }); }
+            catch { }
+        }
+    }
+
+    // Births in a sapient city don't go through the subspecies limit (Balance Lab: a realm capped at
+    // 120 still bred to 252), but every way of making a baby asks the parent canProduceBabies first
+    [HarmonyPatch(typeof(Actor), nameof(Actor.canProduceBabies))]
+    public static class AscendedRealmParentPatch
+    {
+        [HarmonyPostfix]
+        private static void Postfix(Actor __instance, ref bool __result)
+        {
+            if (!__result) return;
+            try
+            {
+                if (AscendedRealms.ShouldBlockBirth(__instance.subspecies)) __result = false;
+            }
             catch { }
         }
     }
