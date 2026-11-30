@@ -234,7 +234,7 @@ namespace VisualPolish
                 Kind = ShotKind.CityLost,
                 Key = $"citylost:{c.getID()}",
                 Title = $"{c.name} lies in ruins",
-                Subtitle = owner != null && owner.isAlive() ? $"a city of {owner.name} is lost" : "the city is lost",
+                Subtitle = owner != null && owner.isAlive() && owner.isCiv() ? $"a city of {owner.name} is lost" : "the city is lost",
                 Pos = new Vector2(t.x, t.y),
                 Zoom = Cfg.WorldTvEventZoom * 0.8f,
                 Score = 52f,
