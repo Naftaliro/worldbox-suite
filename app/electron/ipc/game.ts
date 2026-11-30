@@ -27,11 +27,18 @@ export function setDetectedGameProvider(fn: typeof detected) { detected = fn }
 const runningListeners: ((running: boolean) => void)[] = []
 export function onGameRunningChange(cb: (running: boolean) => void) { runningListeners.push(cb) }
 
-export function isGameRunning(): Promise<boolean> {
+// true / false, or null when the process list couldn't be read
+function probeGame(): Promise<boolean | null> {
   const { file, args } = processListCommand(process.platform)
   return new Promise((resolve) => {
-    execFile(file, args, { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(!err && gameRunningIn(String(stdout), process.platform)))
+    execFile(file, args, { windowsHide: true, timeout: 10000, maxBuffer: 8 * 1024 * 1024 }, (err, stdout) => resolve(err ? null : gameRunningIn(String(stdout), process.platform)))
   })
+}
+
+// When we can't tell, say it's running: every write to saves or mods is guarded by this,
+// and writing under a running game is the thing those guards exist to prevent
+export async function isGameRunning(): Promise<boolean> {
+  return (await probeGame()) !== false
 }
 
 export function currentGameDir(): string | null {
@@ -50,7 +57,8 @@ async function status(): Promise<GameStatus> {
 }
 
 async function launch(): Promise<{ success: boolean; message?: string }> {
-  if (await isGameRunning()) return { success: false, message: 'WorldBox is already running.' }
+  // only a confirmed running game stops Play; a failed check shouldn't lock the player out
+  if ((await probeGame()) === true) return { success: false, message: 'WorldBox is already running.' }
   const s = loadSettings()
   if (s.launchVia !== 'exe') {
     try {
