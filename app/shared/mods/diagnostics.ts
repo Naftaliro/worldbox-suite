@@ -205,7 +205,7 @@ function scanPlayerLog(lines: string[], mods: KnownMod[], state: ScanState, sour
 function reportException(state: ScanState, mods: KnownMod[], type: string, message: string, stack: string[], source: string, line: number): void {
   let mod: KnownMod | undefined
   for (const f of stack) { mod = blameFrame(f, mods); if (mod) break }
-  const where = stack[0]?.trim().replace(/\s*\(at .*\)$/, '').replace(/\s*\[0x[0-9a-f]+\].*$/i, '')
+  const where = stack[0]?.trim().replace(/^at\s+/, '').replace(/\s*\(at .*\)$/, '').replace(/\s*\[0x[0-9a-f]+\].*$/i, '')
   addIssue(state, {
     kind: 'exception',
     modUid: mod?.uid,
