@@ -205,6 +205,8 @@ namespace WorldRelics
 
                 if (tile.Type.liquid)
                 {
+                    // Boats or swimmers on the crossing: don't pave over them, retry on a later pass
+                    if (tile.hasUnits()) return false;
                     totalWater++;
                     currentWaterRun++;
                     if (currentWaterRun > maxWaterRun) maxWaterRun = currentWaterRun;
@@ -250,6 +252,7 @@ namespace WorldRelics
 
                     if (tile.Type.liquid)
                     {
+                        if (tile.hasUnits()) continue;
                         MapAction.terraformMain(tile, TileLibrary.soil_low, false);
                         MapAction.terraformTop(tile, TopTileLibrary.road, false);
                         tilesLaid++;

@@ -135,7 +135,8 @@ namespace WorldRelics
             var citiesSnapshot = new List<City>(world.cities);
             foreach (City c in citiesSnapshot)
             {
-                if (c != null && c.isAlive() && c.getTile() != null) cities.Add(c);
+                // Only major cities get causeways (same bar as imperial highways)
+                if (c != null && c.isAlive() && c.getTile() != null && c.getPopulationPeople() >= MinPopForBridges) cities.Add(c);
             }
 
             int maxWater = Math.Max(8, cfg.MaxBridgeWaterTiles);
@@ -150,7 +151,7 @@ namespace WorldRelics
                     Kingdom ka = GetCityKingdom(a);
                     Kingdom kb = GetCityKingdom(b);
                     if (ka == null || kb == null) continue;
-                    if (ka.isEnemy(kb)) continue;
+                    if (!IsSameOrAllied(ka, kb)) continue;
 
                     WorldTile ta = a.getTile();
                     WorldTile tb = b.getTile();
@@ -195,6 +196,14 @@ namespace WorldRelics
             // Require an actual water strait of at least 4 tiles
             if (waterSpan.Count < 4) return false;
 
+            // Never raise land under boats or swimmers; try again on a later pass
+            foreach (WorldTile wt in waterSpan)
+            {
+                if (wt.hasUnits()) return false;
+                WorldTile side = world.GetTile(wt.x + 1, wt.y);
+                if (side != null && side.Type != null && side.Type.liquid && side.hasUnits()) return false;
+            }
+
             foreach (WorldTile wt in waterSpan)
             {
                 MapAction.terraformMain(wt, TileLibrary.soil_low, false);
@@ -207,6 +216,24 @@ namespace WorldRelics
                 }
             }
             return true;
+        }
+
+        public const int MinPopForBridges = 45;
+
+        /// <summary>Same kingdom, or members of the same alliance.</summary>
+        public static bool IsSameOrAllied(Kingdom a, Kingdom b)
+        {
+            if (a == null || b == null) return false;
+            if (a == b) return true;
+            try
+            {
+                if (!a.hasAlliance() || !b.hasAlliance()) return false;
+                return a.getAlliance() == b.getAlliance();
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public static bool IsWallTile(TopTileType top)

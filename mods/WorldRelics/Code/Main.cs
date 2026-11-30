@@ -183,7 +183,7 @@ namespace WorldRelics
         public string BuildBridgesNow()
         {
             int n = InfrastructureBuilder.BuildNarrowSeaBridges(force: true);
-            return n > 0 ? $"Built {n} stone sea bridge(s)!" : "No narrow friendly straits found.";
+            return n > 0 ? $"Built {n} stone sea bridge(s)!" : "No narrow straits between major allied cities found.";
         }
 
         public string AgeRuinsNow()
@@ -369,7 +369,7 @@ namespace WorldRelics
                 "Construct Strait Bridges Immediately|Connects nearby friendly shorelines across narrow water channels with stone bridges right now."))
             {
                 int n = InfrastructureBuilder.BuildNarrowSeaBridges(force: true);
-                _status = n > 0 ? $"Built {n} new sea bridge(s)!" : "No narrow friendly straits found.";
+                _status = n > 0 ? $"Built {n} new sea bridge(s)!" : "No narrow straits between major allied cities found.";
             }
 
             if (GameUiStyle.Button(
