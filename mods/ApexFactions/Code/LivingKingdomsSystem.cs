@@ -8,7 +8,8 @@ namespace ApexFactions
     public enum CreatureKind
     {
         Pack,     // breeding creatures: a gathering of the same kind founds a kingdom
-        Solitary  // lone beings (mages, necromancers, druids): one founds a kingdom once old or battle-hardened
+        Solitary, // lone beings (mages, necromancers, druids): one founds a kingdom once old or battle-hardened
+        Servant   // the game won't let it think for itself (fire elementals): it serves another kind's kingdom
     }
 
     public class CreatureEntry
@@ -16,19 +17,24 @@ namespace ApexFactions
         public string Id;
         public CreatureKind Kind;
         public bool DefaultAllowed;
-        public bool ClonedKingdom; // the game had no civilization kingdom for it; we added one like the game's own minicivs
+        public string Serves;      // Servant: the creature whose kingdoms it joins
+        public bool Unsupported;   // the game refused to make it sapient this session; skipped from then on
     }
 
     /// <summary>
     /// Living Kingdoms: every living creature with a species of its own can found a kingdom, not just
-    /// the 30 animals and the civilized races. The game already has a "miniciv" kingdom for most
-    /// creatures (demons, mages, cold ones, fairies, angels, ghosts, skeletons, bandits, aliens,
-    /// insects ...) and their cities work once the founders' species is sapient; we add the same kind
-    /// of kingdom for the few that lack one (fire elementals, pumpkins, biomass, assimilators).
+    /// the 30 animals and the civilized races. The game already has a "miniciv" kingdom, architecture
+    /// and build order for most creatures (demons, mages, necromancers, druids, plague doctors, cold
+    /// ones, fairies, angels, snowmen, ghosts, skeletons, bandits, aliens, insects, Greg and the odd
+    /// little folk); their cities work once the founders' species is sapient.
     ///
-    /// Excluded on purpose: boats, zombies/mush/tumor units (their kingdom is forced by an infection
-    /// trait), and beings without a species (dragons, UFOs, crabzilla, the god finger, living plants
-    /// and houses, ants, worms) which the game cannot make sapient.
+    /// Fire elementals are servants: the game refuses to make their species sapient, so instead of
+    /// founding they join nearby demon kingdoms (Infernal Bond) and live under those cities' limits.
+    ///
+    /// Left out on purpose: boats; zombies/mush/tumor units (an infection trait forces their kingdom);
+    /// creatures with no build order (pumpkins, biomass, assimilators: the game's city code throws on
+    /// them); beings with no species (dragons, UFOs, crabzilla, the god finger, living plants and
+    /// houses, ants, worms), which the game cannot make sapient.
     ///
     /// Kingdom members breed under their city's housing limit, so creatures living in kingdoms can't
     /// explode the way wild ones do; Kin Muster draws wild kin near a creature city into it while it
@@ -45,13 +51,16 @@ namespace ApexFactions
             "evil_mage", "white_mage", "necromancer", "druid", "plague_doctor"
         };
 
-        // Parts of the tumor / biomass disasters: allowed only if the player turns them on
-        private static readonly HashSet<string> DefaultOffIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        // servant -> the creature whose kingdoms it serves
+        private static readonly Dictionary<string, string> ServantOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
-            "assimilator", "bioblob"
+            { "fire_elemental", "demon" },
+            { "fire_elemental_horse", "demon" },
+            { "fire_elemental_snake", "demon" },
+            { "fire_elemental_blob", "demon" },
+            { "fire_elemental_slug", "demon" },
         };
 
-        private static readonly System.Reflection.FieldInfo CachedEnemiesField = AccessTools.Field(typeof(KingdomAsset), "_cached_enemies");
         private static readonly AccessTools.FieldRef<Actor, ActorData> ActorDataRef = InitActorDataRef();
 
         private static AccessTools.FieldRef<Actor, ActorData> InitActorDataRef()
@@ -64,7 +73,9 @@ namespace ApexFactions
         public static int TotalFounded { get; private set; }
         public static int TotalMustered { get; private set; }
 
-        public static bool IsCreature(string assetId) => !string.IsNullOrEmpty(assetId) && CatalogById.ContainsKey(assetId);
+        /// <summary>A creature that can found its own kingdom (not a servant)</summary>
+        public static bool IsCreature(string assetId) =>
+            !string.IsNullOrEmpty(assetId) && CatalogById.TryGetValue(assetId, out var e) && e.Kind != CreatureKind.Servant;
 
         public static bool TryGetEntry(string assetId, out CreatureEntry entry)
         {
@@ -72,10 +83,7 @@ namespace ApexFactions
             return !string.IsNullOrEmpty(assetId) && CatalogById.TryGetValue(assetId, out entry);
         }
 
-        /// <summary>
-        /// Every creature that can found a kingdom, built once the game's assets are ready. Must run
-        /// before a world loads so saved creature kingdoms find their kingdom asset.
-        /// </summary>
+        /// <summary>Every creature that can found or serve a kingdom, built once the game's assets are ready</summary>
         public static bool EnsureCatalog()
         {
             if (_catalogBuilt) return true;
@@ -90,22 +98,28 @@ namespace ApexFactions
                 for (int i = 0; i < lib.list.Count; i++)
                 {
                     ActorAsset a = lib.list[i];
-                    if (!IsEligibleCreature(a)) continue;
-                    bool cloned;
-                    if (!EnsureCivKingdomAsset(a, out cloned)) continue;
+                    if (!IsLivingCreature(a)) continue;
 
-                    var entry = new CreatureEntry
+                    CreatureEntry entry = null;
+                    if (ServantOf.TryGetValue(a.id, out string master))
                     {
-                        Id = a.id,
-                        Kind = SolitaryIds.Contains(a.id) ? CreatureKind.Solitary : CreatureKind.Pack,
-                        DefaultAllowed = !DefaultOffIds.Contains(a.id),
-                        ClonedKingdom = cloned
-                    };
+                        if (lib.has(master)) entry = new CreatureEntry { Id = a.id, Kind = CreatureKind.Servant, Serves = master, DefaultAllowed = true };
+                    }
+                    else if (CanFoundCities(a))
+                    {
+                        entry = new CreatureEntry
+                        {
+                            Id = a.id,
+                            Kind = SolitaryIds.Contains(a.id) ? CreatureKind.Solitary : CreatureKind.Pack,
+                            DefaultAllowed = true
+                        };
+                    }
+                    if (entry == null) continue;
                     Catalog.Add(entry);
                     CatalogById[a.id] = entry;
                 }
                 _catalogBuilt = true;
-                Debug.Log($"[ApexFactions] Living Kingdoms: {Catalog.Count} creatures can found kingdoms.");
+                Debug.Log($"[ApexFactions] Living Kingdoms: {Catalog.Count} creatures can found or serve kingdoms.");
                 SyncConfig();
             }
             catch (Exception e)
@@ -126,7 +140,7 @@ namespace ApexFactions
                 Main.SaveSettings();
         }
 
-        private static bool IsEligibleCreature(ActorAsset a)
+        private static bool IsLivingCreature(ActorAsset a)
         {
             if (a == null || string.IsNullOrEmpty(a.id)) return false;
             if (a.civ || a.is_boat || a.skip_save || a.unit_zombie) return false;
@@ -144,42 +158,15 @@ namespace ApexFactions
         }
 
         /// <summary>
-        /// Makes sure the creature has a civilization kingdom to found. Most have one (miniciv_*); for
-        /// the rest we add one exactly the way the game builds its own minicivs, from the creature's
-        /// wild kingdom, so friendships and rivalries carry over.
+        /// The game's own civilization kingdom and a build order: without them its city code has
+        /// nothing to build and throws every tick (seen with pumpkins, biomass and assimilators).
         /// </summary>
-        private static bool EnsureCivKingdomAsset(ActorAsset a, out bool cloned)
+        private static bool CanFoundCities(ActorAsset a)
         {
-            cloned = false;
-            var kingdoms = AssetManager.kingdoms;
-            if (!string.IsNullOrEmpty(a.kingdom_id_civilization))
-            {
-                KingdomAsset existing = kingdoms.get(a.kingdom_id_civilization);
-                if (existing != null && existing.civ) return true;
-            }
-
-            if (string.IsNullOrEmpty(a.kingdom_id_wild)) return false;
-            KingdomAsset wild = kingdoms.get(a.kingdom_id_wild);
-            if (wild == null) return false;
-
-            string cloneId = "miniciv_apex_" + a.kingdom_id_wild;
-            if (!kingdoms.has(cloneId))
-            {
-                kingdoms.cloneAsMiniciv(cloneId, a.kingdom_id_wild, true);
-                KingdomAsset k = kingdoms.get(cloneId);
-                if (k == null) return false;
-                // Wild mob kingdoms can carry hunting flags that make no sense for a settled kingdom
-                k.always_attack_each_other = false;
-                k.units_always_looking_for_enemies = false;
-                k.nature = false;
-                k.concept = false;
-                // its enemy cache is private and may be shared with the wild kingdom it was copied from
-                try { CachedEnemiesField?.SetValue(k, new Dictionary<int, int>()); } catch { }
-            }
-
-            a.kingdom_id_civilization = cloneId;
-            cloned = true;
-            return true;
+            if (string.IsNullOrEmpty(a.build_order_template_id)) return false;
+            if (string.IsNullOrEmpty(a.kingdom_id_civilization)) return false;
+            KingdomAsset k = AssetManager.kingdoms.get(a.kingdom_id_civilization);
+            return k != null && k.civ;
         }
 
         // ---------------------------------------------------------------------------------------
@@ -205,6 +192,7 @@ namespace ApexFactions
             for (int i = 0; i < Catalog.Count && founded < maxPerScan && founded < room; i++)
             {
                 CreatureEntry entry = Catalog[i];
+                if (entry.Kind == CreatureKind.Servant || entry.Unsupported) continue;
                 if (!settings.IsCreatureAllowed(entry.Id)) continue;
                 ActorAsset asset = AssetManager.actor_library.get(entry.Id);
                 if (asset?.units == null || asset.units.Count == 0) continue;
@@ -306,7 +294,11 @@ namespace ApexFactions
                     break;
                 }
             }
-            if (leader == null) return false;
+            if (leader == null)
+            {
+                NoteFailure(entry.Id, "no founder with a species on free land");
+                return false;
+            }
 
             string profileId = entry.Id;
             try
@@ -314,11 +306,20 @@ namespace ApexFactions
                 if (!WildSovereigntySystem.EnsureValidArchitecture(leader.asset)) return false;
                 Subspecies sub = leader.subspecies;
                 if (!sub.isSapient()) sub.makeSapient();
-                if (!sub.isSapient()) return false;
+                if (!sub.isSapient())
+                {
+                    // the game keeps this species from thinking for itself: stop trying for this session
+                    entry.Unsupported = true;
+                    NoteFailure(entry.Id, "the game won't make this species sapient");
+                    return false;
+                }
                 SpeciesPersonalityRegistry.ApplyProfileToSubspecies(sub, profileId);
 
                 if (!leader.buildCityAndStartCivilization() || leader.city == null || leader.kingdom == null || !leader.kingdom.isCiv())
+                {
+                    NoteFailure(entry.Id, "the game would not start a city here");
                     return false;
+                }
 
                 City city = leader.city;
                 Kingdom kingdom = leader.kingdom;
@@ -360,6 +361,17 @@ namespace ApexFactions
                 Debug.LogWarning($"[ApexFactions] Founding a {entry.Id} kingdom failed: {e.Message}");
                 return false;
             }
+        }
+
+        // One line per creature per few minutes, so a creature that keeps failing is visible in Player.log
+        private static readonly Dictionary<string, float> _lastFailureLog = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+
+        private static void NoteFailure(string id, string why)
+        {
+            float now = Time.unscaledTime;
+            if (_lastFailureLog.TryGetValue(id, out float last) && now - last < 180f) return;
+            _lastFailureLog[id] = now;
+            Debug.Log($"[ApexFactions] Living Kingdoms: a {id} kingdom could not be founded yet ({why}).");
         }
 
         public static string PrettyName(string id)
@@ -415,9 +427,20 @@ namespace ApexFactions
                 bool animal = SpeciesPersonalityRegistry.IsAnimalSpecies(origin) && settings.AutoFoundAnimalKingdoms;
                 if (!creature && !animal) continue;
 
-                // the kingdom's own kind (an animal kingdom founded from wild wolves has origin "wolf")
-                ActorAsset asset = AssetManager.actor_library.get(origin);
-                if (asset?.units == null || asset.units.Count == 0) continue;
+                // the kingdom's own kind (an animal kingdom founded from wild wolves has origin "wolf"),
+                // plus servants bound to that kind (fire elementals serve demon kingdoms)
+                var kinds = new List<ActorAsset>(2);
+                ActorAsset own = AssetManager.actor_library.get(origin);
+                if (own?.units != null && own.units.Count > 0) kinds.Add(own);
+                for (int s = 0; s < Catalog.Count; s++)
+                {
+                    CreatureEntry ce = Catalog[s];
+                    if (ce.Kind != CreatureKind.Servant || !string.Equals(ce.Serves, origin, StringComparison.OrdinalIgnoreCase)) continue;
+                    if (!settings.IsCreatureAllowed(ce.Id)) continue;
+                    ActorAsset sa = AssetManager.actor_library.get(ce.Id);
+                    if (sa?.units != null && sa.units.Count > 0) kinds.Add(sa);
+                }
+                if (kinds.Count == 0) continue;
                 Subspecies main = null;
                 try { main = k.getMainSubspecies(); } catch { }
 
@@ -431,13 +454,16 @@ namespace ApexFactions
 
                     int joined = 0;
                     var candidates = new List<Actor>();
-                    int looked = 0;
-                    foreach (Actor u in asset.units)
+                    for (int kIdx = 0; kIdx < kinds.Count; kIdx++)
                     {
-                        if (candidates.Count >= perCity * 2 || ++looked > 6000) break;
-                        if (!IsWildAndPlaceable(u)) continue;
-                        float dx = u.current_tile.x - ct.x, dy = u.current_tile.y - ct.y;
-                        if (dx * dx + dy * dy <= radSq) candidates.Add(u);
+                        int looked = 0;
+                        foreach (Actor u in kinds[kIdx].units)
+                        {
+                            if (candidates.Count >= perCity * 2 || ++looked > 6000) break;
+                            if (!IsWildAndPlaceable(u)) continue;
+                            float dx = u.current_tile.x - ct.x, dy = u.current_tile.y - ct.y;
+                            if (dx * dx + dy * dy <= radSq) candidates.Add(u);
+                        }
                     }
                     for (int i = 0; i < candidates.Count && joined < perCity; i++)
                     {
@@ -445,7 +471,8 @@ namespace ApexFactions
                         Actor u = candidates[i];
                         try
                         {
-                            if (main != null && u.subspecies != main) u.setSubspecies(main);
+                            // only the kingdom's own kind takes on its subspecies; servants stay what they are
+                            if (main != null && u.subspecies != main && own != null && u.asset == own) u.setSubspecies(main);
                             u.joinCity(city);
                             u.setMetasFromCity(city);
                             joined++;

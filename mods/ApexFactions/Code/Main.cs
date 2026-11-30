@@ -730,10 +730,13 @@ namespace ApexFactions
             {
                 CreatureEntry e = catalog[i];
                 bool allowed = Settings.CreatureAllowed != null && Settings.CreatureAllowed.TryGetValue(e.Id, out bool a) && a;
-                string kind = e.Kind == CreatureKind.Solitary ? "lone founder" : "pack";
+                string kind = e.Kind == CreatureKind.Solitary ? "lone founder"
+                    : e.Kind == CreatureKind.Servant ? $"serves {LivingKingdomsSystem.PrettyName(e.Serves)} kingdoms"
+                    : "pack";
+                if (e.Unsupported) kind += ", can't settle in this game version";
                 SpeciesProfile prof;
                 string arch = SpeciesPersonalityRegistry.TryGetProfile(e.Id, out prof) ? SpeciesPersonalityRegistry.GetEffectiveArchetypeTitle(prof) : "";
-                string tip = $"{LivingKingdomsSystem.PrettyName(e.Id)}|{(prof != null ? prof.Description : "Can found its own kingdom.")}|{kind}{(e.ClonedKingdom ? " - kingdom added by ApexFactions" : "")}";
+                string tip = $"{LivingKingdomsSystem.PrettyName(e.Id)}|{(prof != null ? prof.Description : "Can found its own kingdom.")}|{kind}";
 
                 GUILayout.BeginHorizontal();
                 if (GameUiStyle.ToggleButton(allowed ? "ON" : "OFF", allowed, tip, GUILayout.Width(44)))
