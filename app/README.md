@@ -35,13 +35,13 @@ npm run build:win    # or build:mac / build:linux, into release/
 
 ## Updates and releases
 
-Releases are tagged `vX.Y.Z` and the tag has to match `package.json`'s version. `.github/workflows/app.yml` builds Windows, macOS and Linux and makes a draft release; the Windows files are signed with Microsoft Artifact Signing (Mitchell Berg).
+Releases are tagged `vX.Y.Z` and the tag has to match `package.json`'s version (and every suite mod's `mod.json`, which `scripts/validate_suite.py` checks). `.github/workflows/app.yml` builds Windows, macOS and Linux and makes a draft release. The Windows files are signed with Microsoft Artifact Signing (Mitchell Berg) when the repo has the Azure secrets; without them the release is built unsigned.
 
 How each copy updates:
 
 | Copy | How |
 | --- | --- |
-| Windows, installed | downloads the new `WorldBox-Studio-Setup-x.y.z.exe` in the background, checks it's an NSIS installer validly signed and timestamped by Mitchell Berg through Artifact Signing, and runs it silently when the app closes (or right away with "Restart to update") |
+| Windows, installed | downloads the new `WorldBox-Studio-Setup-x.y.z.exe` in the background (size-capped to what `latest.yml` says), checks it's an NSIS installer and that its sha512 matches the release's `latest.yml` (which has to be for that version), then runs it silently when the app closes (or right away with "Restart to update"). A **signed** app also requires the installer to be validly signed and timestamped by Mitchell Berg through Artifact Signing, and never goes back to unsigned updates. An **unsigned** app (Windows says its exe is NotSigned) takes an unsigned installer on the checksum alone; see `installerTrust` / `installerProblem` in `winScripts.ts` |
 | Linux AppImage | downloads the new AppImage next to the running one, checks it against `latest-linux.yml`'s sha512, swaps it in |
 | Windows portable zip, macOS, `.deb` | shows the update and links the release page. The portable zip isn't updated in place: only its exe is signed, and the app's code (`app.asar`) and the bundled mod packs can't carry a signature |
 
