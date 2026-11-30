@@ -1,0 +1,116 @@
+"""One lab session, start to finish: lock -> backup -> deploy -> play -> collect -> restore ->
+verify -> unlock. If anything goes wrong after the backup, the restore still runs; if the restore
+itself can't be verified the lock is kept so nobody else starts the game on top of a mess."""
+
+from __future__ import annotations
+
+import json
+import shutil
+import time
+from datetime import datetime
+from pathlib import Path
+
+from . import deploy, safety
+from .env import SUITE_FOLDERS, Env
+
+LOAD_ALLOWANCE_S = 240  # loading a big world copy + NML compiling the mods
+
+
+def _log(msg: str) -> None:
+    print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
+
+
+def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: float = 0, deploy_from_repo: bool = True) -> Path:
+    label = session["label"]
+    profile = session.get("profile", "classic")
+    if profile not in ("classic", "modern"):
+        raise ValueError("profile must be 'classic' or 'modern'")
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S")
+    out = out_root / f"{stamp}-{label}"
+    out.mkdir(parents=True, exist_ok=True)
+    (out / "session.json").write_text(json.dumps(session, indent=2), encoding="utf-8")
+
+    if safety.game_running():
+        raise RuntimeError("WorldBox is running (the player may be playing); not starting a session")
+    safety.acquire_lock(env, f"BALANCE-LAB {label}", wait_minutes=wait_lock_minutes)
+    _log(f"lock taken: {env.lock_dir}")
+    keep_lock = False
+    task_before = None
+    b = None
+    try:
+        if safety.game_running():
+            raise RuntimeError("WorldBox started while waiting for the lock; not starting a session")
+        b = safety.backup(env, out_root / f"backup-{stamp}")
+        _log(f"backed up {len(b.files)} files to {b.dir}")
+        task_before = safety.updater_task_state()
+        if task_before and task_before.lower() != "disabled":
+            safety.set_updater_task(False)
+            _log("old scheduled updater paused")
+
+        # stage worlds (copies, never the player's files)
+        staged = [(spec, deploy.stage_world(spec, out)) for spec in session["runs"]]
+        request = deploy.build_request(session, staged)
+
+        if deploy_from_repo:
+            folders = [f for f in SUITE_FOLDERS if f != "ModernAge" or profile == "modern" or (env.mods_dir / f).is_dir()]
+            deploy.deploy_suite(env, folders)
+            _log(f"deployed {len(folders)} suite mods from the repo")
+        uids = {f: deploy.mod_uid(env.mods_dir / f / "mod.json") for f in SUITE_FOLDERS if (env.mods_dir / f / "mod.json").is_file()}
+        disabled = {uid: False for f, uid in uids.items()}
+        if "ModernAge" in uids:
+            disabled[uids["ModernAge"]] = profile != "modern"
+        deploy.set_records(env, disabled, recompile=list(uids.values()) if deploy_from_repo else [])
+        touched = deploy.apply_preset(env, session.get("preset", "classic"), session.get("overrides"))
+        _log(f"preset {session.get('preset', 'classic')} -> {len(touched)} settings files")
+        deploy.deploy_harness(env, request)
+
+        budget = sum(r["seconds"] + LOAD_ALLOWANCE_S for r in request["runs"]) + 300
+        _log(f"launching WorldBox ({len(request['runs'])} run(s), up to {budget / 60:.0f} min)")
+        safety.launch_game()
+        if not safety.wait_for(safety.game_running, 180):
+            raise RuntimeError("WorldBox didn't start within 3 minutes")
+        started = time.monotonic()
+        exited = safety.wait_for(lambda: not safety.game_running(), budget, poll=10)
+        if not exited:
+            _log("time budget exceeded; closing WorldBox")
+            safety.kill_game()
+            safety.wait_for(lambda: not safety.game_running(), 60)
+        _log(f"WorldBox closed after {(time.monotonic() - started) / 60:.1f} min")
+        time.sleep(3)
+
+        # collect
+        for p in env.qa_dir.glob("lab_*"):
+            if p.is_file():
+                shutil.copy2(p, out / p.name)
+        if (env.user_dir / "Player.log").is_file():
+            shutil.copy2(env.user_dir / "Player.log", out / "Player.log")
+    except BaseException as e:
+        _log(f"session error: {e!r}")
+        (out / "session_error.txt").write_text(repr(e), encoding="utf-8")
+        if safety.game_running():
+            safety.kill_game()
+            safety.wait_for(lambda: not safety.game_running(), 60)
+        if b is None:
+            safety.release_lock(env)
+            raise
+    finally:
+        if b is not None:
+            if safety.game_running():
+                safety.kill_game()
+                safety.wait_for(lambda: not safety.game_running(), 60)
+            changed = safety.restore(env, b)
+            diffs = safety.differences(env, b)
+            (out / "restore.txt").write_text("\n".join(changed + ["", f"differences after restore: {len(diffs)}"] + diffs), encoding="utf-8")
+            _log(f"restored ({len(changed)} changes); differences after restore: {len(diffs)}")
+            if task_before and task_before.lower() != "disabled":
+                safety.set_updater_task(True)
+                _log("old scheduled updater re-enabled")
+            if diffs:
+                keep_lock = True
+                _log("RESTORE NOT CLEAN: keeping the game lock. Backup: " + str(b.dir))
+            if not keep_lock:
+                # identical to the backup, so the backup has done its job (autosaves are big)
+                shutil.rmtree(b.dir, ignore_errors=True)
+                safety.release_lock(env)
+                _log("lock released")
+    return out
