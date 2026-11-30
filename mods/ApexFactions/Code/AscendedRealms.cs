@@ -1,29 +1,45 @@
 using System;
 using System.Collections.Generic;
+using System.Reflection;
 using HarmonyLib;
+using UnityEngine;
 
 namespace ApexFactions
 {
     /// <summary>
-    /// Realms founded by lone ascension (mages, necromancers, druids, plague doctors) are orders and
-    /// covens, not empires. In vanilla these species are never sapient, so any sapient subspecies of
-    /// theirs is an ascended realm. Balance Lab watched a lone necromancer's realm breed from 5 to
-    /// 1,222 people (95% of everyone) on a fresh Pangaea; this keeps such a realm's own species under
-    /// AscendedRealmMaxPopulation. Births stop at the cap and start again when deaths make room, so
-    /// nothing is ever removed, and the realm can still conquer, ally and fight.
+    /// Realms founded by lone ascension (mages, necromancers, druids, plague doctors). In vanilla these
+    /// species are never sapient, so any sapient subspecies of theirs is an ascended realm.
+    ///
+    /// Most of them are orders and covens: births slow down from 80% of AscendedRealmMaxPopulation and
+    /// stop at it (counted for the realm's own species), and start again when deaths make room. Nothing
+    /// is ever removed, and the realm can still conquer, ally and fight.
+    ///
+    /// But every ascension also rolls AscendedLegendaryChance for a Legendary Ascension: no cap at all,
+    /// announced in-game, written into the Hall of Legends and put on WorldBox TV. That's the necromancer
+    /// who breeds an empire covering 95% of the world (Balance Lab saw exactly that on a fresh Pangaea):
+    /// rare, and a celebrated event when it happens. The mark lives in the subspecies' own save data,
+    /// so a legendary realm stays legendary across saves.
     ///
     /// Uses the same birth check CoreScale's carrying capacity uses (Subspecies.hasReachedPopulationLimit);
     /// both are postfixes that only ever turn "not at the limit" into "at the limit", so they stack.
     /// </summary>
     public static class AscendedRealms
     {
+        private const string LegendaryKey = "apex_legendary_ascension";
+        private const float TaperStart = 0.8f;
+
         // Replaced as a whole every census, so a reader on any thread sees one consistent count
         private static volatile Dictionary<long, int> _counts = new Dictionary<long, int>();
+        private static volatile HashSet<long> _legendary = new HashSet<long>();
+
+        [ThreadStatic] private static System.Random _rng;
 
         public static int BirthsBlocked;
+        public static int BirthsSlowed;
         public static int RealmCount => _counts.Count;
+        public static int LegendaryCount => _legendary.Count;
 
-        /// <summary>The biggest ascended species right now (for the panel), 0 when there is none</summary>
+        /// <summary>The biggest capped ascended species right now (for the panel), 0 when there is none</summary>
         public static int LargestRealm
         {
             get
@@ -37,21 +53,57 @@ namespace ApexFactions
         public static void ResetWorldState()
         {
             _counts = new Dictionary<long, int>();
+            _legendary = new HashSet<long>();
             BirthsBlocked = 0;
+            BirthsSlowed = 0;
         }
 
-        /// <summary>Count every sapient subspecies of a solitary species; a few hundred units at most</summary>
+        public static bool IsLegendary(Subspecies sub)
+        {
+            if (sub?.data == null) return false;
+            try
+            {
+                sub.data.get(LegendaryKey, out bool legendary, false);
+                return legendary;
+            }
+            catch { return false; }
+        }
+
+        /// <summary>Called right after a lone being founded its realm: roll for a Legendary Ascension.</summary>
+        public static void OnAscended(Actor founder, Subspecies sub, Kingdom kingdom, string speciesId)
+        {
+            var settings = Main.Settings;
+            if (settings == null || sub == null || kingdom == null) return;
+            float chance = Mathf.Clamp01(settings.AscendedLegendaryChance);
+            if (_rng == null) _rng = new System.Random(Environment.TickCount);
+            if (chance <= 0f || _rng.NextDouble() >= chance) return;
+            MarkLegendary(founder, sub, kingdom, speciesId);
+        }
+
+        public static void MarkLegendary(Actor founder, Subspecies sub, Kingdom kingdom, string speciesId)
+        {
+            try { sub.data.set(LegendaryKey, true); } catch { return; }
+            var set = new HashSet<long>(_legendary) { sub.id };
+            _legendary = set;
+
+            string who = SafeName(founder) ?? "A lone " + LivingKingdomsSystem.PrettyName(speciesId);
+            string what = LivingKingdomsSystem.PrettyName(speciesId);
+            string line = $"Legendary Ascension! {who} the {what} founds {kingdom.name}, and no law of the world will bind it.";
+            Debug.Log($"[ApexFactions] {line}");
+            try { WorldTip.showNowTop(line, false); } catch { }
+            Legend("legendary_ascension", who, what, kingdom.name, line);
+            WorldTile at = founder?.current_tile;
+            if (at != null) Tv($"Legendary Ascension: {kingdom.name}", $"{who} the {what} rises, and knows no bounds", at.x, at.y, 95);
+        }
+
+        /// <summary>Count every capped sapient subspecies of a solitary species; a few hundred units at most</summary>
         public static void Census()
         {
             var settings = Main.Settings;
-            if (settings == null || settings.AscendedRealmMaxPopulation <= 0)
-            {
-                if (_counts.Count > 0) _counts = new Dictionary<long, int>();
-                return;
-            }
-            var counts = new Dictionary<long, int>();
             var lib = AssetManager.actor_library;
-            if (lib == null) return;
+            if (settings == null || lib == null) return;
+            var counts = new Dictionary<long, int>();
+            var legendary = new HashSet<long>();
             foreach (string id in LivingKingdomsSystem.SolitarySpecies)
             {
                 ActorAsset asset = lib.get(id);
@@ -64,6 +116,8 @@ namespace ApexFactions
                         Subspecies sub = a.subspecies;
                         if (sub == null || !sub.isSapient()) continue;
                         long key = sub.id;
+                        if (legendary.Contains(key)) continue;
+                        if (!counts.ContainsKey(key) && IsLegendary(sub)) { legendary.Add(key); continue; }
                         counts.TryGetValue(key, out int n);
                         counts[key] = n + 1;
                     }
@@ -71,6 +125,7 @@ namespace ApexFactions
                 }
             }
             _counts = counts;
+            _legendary = legendary;
         }
 
         public static bool ShouldBlockBirth(Subspecies sub)
@@ -78,11 +133,65 @@ namespace ApexFactions
             var settings = Main.Settings;
             if (settings == null || sub == null) return false;
             int cap = settings.AscendedRealmMaxPopulation;
-            if (cap <= 0) return false;
+            if (cap <= 0) return false; // no cap at all (the Chaos preset)
             var counts = _counts;
-            if (counts.Count == 0 || !counts.TryGetValue(sub.id, out int n) || n < cap) return false;
-            BirthsBlocked++;
-            return true;
+            if (counts.Count == 0 || !counts.TryGetValue(sub.id, out int n)) return false;
+            if (n >= cap)
+            {
+                BirthsBlocked++;
+                return true;
+            }
+            float start = cap * TaperStart;
+            if (n <= start) return false;
+            // soft cap: from 80% of the cap, fewer and fewer births get through
+            double allow = (cap - n) / (double)(cap - start);
+            if (_rng == null) _rng = new System.Random(Environment.TickCount ^ System.Threading.Thread.CurrentThread.ManagedThreadId);
+            if (_rng.NextDouble() > allow)
+            {
+                BirthsSlowed++;
+                return true;
+            }
+            return false;
+        }
+
+        private static string SafeName(Actor a)
+        {
+            try { return a?.getName(); } catch { return null; }
+        }
+
+        // ── Optional links to EraChronicle and VisualPolish (found once by reflection, never required) ──
+
+        private static MethodInfo _legendMethod, _tvMethod;
+        private static int _legendTries, _tvTries;
+        private static float _legendNext, _tvNext;
+
+        private static MethodInfo Find(string type, string method, ref MethodInfo cache, ref int tries, ref float next)
+        {
+            if (cache != null) return cache;
+            // walking every loaded assembly is slow in this game: back off and stop after a few tries
+            if (tries >= 4 || Time.unscaledTime < next) return null;
+            tries++;
+            next = Time.unscaledTime + 60f;
+            foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+            {
+                Type t;
+                try { t = asm.GetType(type, false); } catch { continue; }
+                var m = t?.GetMethod(method, BindingFlags.Public | BindingFlags.Static);
+                if (m != null) { cache = m; break; }
+            }
+            return cache;
+        }
+
+        private static void Legend(string kind, string name, string species, string kingdom, string text)
+        {
+            try { Find("EraChronicle.Main", "RecordLegendEvent", ref _legendMethod, ref _legendTries, ref _legendNext)?.Invoke(null, new object[] { kind, name, species, kingdom, text }); }
+            catch { }
+        }
+
+        private static void Tv(string title, string subtitle, float x, float y, int priority)
+        {
+            try { Find("VisualPolish.WorldTv", "ReportEvent", ref _tvMethod, ref _tvTries, ref _tvNext)?.Invoke(null, new object[] { title, subtitle, x, y, priority }); }
+            catch { }
         }
     }
 

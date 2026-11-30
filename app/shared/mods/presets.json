@@ -46,7 +46,9 @@
             "SolitaryAscensionKills": 6,
             "SolitaryFollowers": 4,
             "KinMuster": true,
-            "MaxLivingKingdoms": 40
+            "MaxLivingKingdoms": 40,
+            "AscendedRealmMaxPopulation": 600,
+            "AscendedLegendaryChance": 0.1
           }
         },
         "WorldRelics": {
@@ -95,7 +97,8 @@
         "ApexFactions": {
           "apexfactions_config.json": {
             "MercyThresholdPercent": 40.0,
-            "MaxLivingKingdoms": 20
+            "MaxLivingKingdoms": 20,
+            "AscendedLegendaryChance": 0.02
           }
         },
         "WorldRelics": {
@@ -169,7 +172,8 @@
         "ApexFactions": {
           "apexfactions_config.json": {
             "MaxLivingKingdoms": 30,
-            "KinMuster": true
+            "KinMuster": true,
+            "AscendedLegendaryChance": 0.03
           }
         },
         "EraChronicle": {
@@ -197,7 +201,7 @@
       "id": "chaos",
       "name": "Chaos",
       "tagline": "Anything that lives, rules",
-      "description": "Tiny packs found kingdoms, lone mages ascend young, spies run wild, continents drift on their own and ModernAge races ahead. The population guard stays on so it doesn't melt your PC.",
+      "description": "Tiny packs found kingdoms, lone mages ascend young and half of them become legends with no limit at all, spies run wild, continents drift on their own and ModernAge races ahead. The population guard stays on so it doesn't melt your PC.",
       "settings": {
         "CoreScale": {
           "corescale_config.json": {
@@ -220,7 +224,9 @@
             "MaxLivingKingdoms": 120,
             "SolitaryAscensionAgeYears": 10,
             "SolitaryAscensionKills": 3,
-            "SolitaryFollowers": 6
+            "SolitaryFollowers": 6,
+            "AscendedRealmMaxPopulation": 0,
+            "AscendedLegendaryChance": 0.5
           }
         },
         "WorldRelics": {

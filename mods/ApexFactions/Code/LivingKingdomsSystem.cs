@@ -368,6 +368,10 @@ namespace ApexFactions
                     : $"{joined} {WildSovereigntySystem.PluralizeSpecies(entry.Id)} banded together to found {kingdom.name}!";
                 Debug.Log($"[ApexFactions] {what}");
                 try { WorldTip.showNowTop(what, false); } catch { }
+                if (entry.Kind == CreatureKind.Solitary)
+                {
+                    try { AscendedRealms.OnAscended(leader, sub, kingdom, entry.Id); } catch { }
+                }
                 return true;
             }
             catch (Exception e)

@@ -56,6 +56,22 @@ describe('presets data', () => {
   })
 })
 
+describe('legendary ascensions', () => {
+  const apex = (id: string) => findPreset(id)!.settings.ApexFactions?.['apexfactions_config.json'] ?? {}
+  const classicChance = apex('classic').AscendedLegendaryChance as number
+
+  it('Chaos lifts the cap and makes legends common', () => {
+    expect(apex('chaos').AscendedRealmMaxPopulation).toBe(0)
+    expect(apex('chaos').AscendedLegendaryChance as number).toBeGreaterThanOrEqual(0.5)
+  })
+
+  it('the calm presets make legends rarer than Classic', () => {
+    for (const id of ['peaceful-sandbox', 'long-chronicle']) {
+      expect(apex(id).AscendedLegendaryChance as number).toBeLessThan(classicChance)
+    }
+  })
+})
+
 describe('presetChanges', () => {
   const preset = {
     id: 't', name: 'T', tagline: '', description: '',
