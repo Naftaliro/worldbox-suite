@@ -91,7 +91,10 @@ function handle(req: WorkerRequest): unknown {
       const data = parseWbox(readFileSync(req.file))
       checkWorld(data)
       const problems = verifySave(data)
-      const res = writeSlot(req.savesDir, req.slot, data, { snapshotsRoot: req.snapshotsRoot, statsDb: 'remove', reason: 'before importing a world' })
+      // the game marks every world saved with NeoModLoader as modded; keep the load menu's
+      // modded icon (the slot's old list if it had one) instead of waiting for the game's next save
+      const prevMods = oldMods(req.savesDir, req.slot)
+      const res = writeSlot(req.savesDir, req.slot, data, { snapshotsRoot: req.snapshotsRoot, statsDb: 'remove', meta: { modsActive: prevMods.length ? prevMods : ['NeoModLoader'] }, reason: 'before importing a world' })
       pruneSnapshots(req.snapshotsRoot, req.slot, req.keep)
       return { name: String(data.mapStats?.name ?? ''), warnings: problems.length, snapshot: sid(req.snapshotsRoot, res.snapshot) }
     }
