@@ -1,0 +1,445 @@
+// Save Slots page: IPC handlers. File-heavy work runs in the slots worker (slotsWorker.ts, an
+// Electron utility process); this side finds the folders, checks every argument from the
+// window, shows dialogs, and refuses writes the game would overwrite.
+
+import { app, BrowserWindow, dialog, ipcMain, utilityProcess, type UtilityProcess } from 'electron'
+import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'fs'
+import { join } from 'path'
+import {
+  defaultHost,
+  detectUserData,
+  discoverMods,
+  findGameInstalls,
+  gameInstallFromPath,
+  installSuiteMod,
+  listBundledMods,
+  normalizeProfilesState,
+  planProfile,
+  setModsEnabled,
+  bindWorld,
+  type GameInstall,
+  type ProfilesState,
+} from '../../shared/mods'
+import { SLOT_FILES, readMeta, slotDir } from '../../shared/wbox'
+import {
+  DEFAULT_SLOTS_SETTINGS,
+  autosaveDir,
+  chronicleFor,
+  cleanEdits,
+  cleanSlot,
+  cleanSlotsSettings,
+  deleteSnapshot,
+  likelyOpenSlot,
+  listAutosaves,
+  readChronicles,
+  slotCards,
+  slotWorldKey,
+  snapshotEntries,
+  snapshotUsage,
+  type SlotsSettings,
+} from './slotsCore'
+import type { GameColor } from './gameColors'
+import type { WorkerReply, WorkerRequest } from './slotsWorker'
+import { currentGameDir, isGameRunning } from './game'
+
+// ── folders ──────────────────────────────────────────────────────────────────────────────────
+
+const userData = () => app.getPath('userData')
+const snapshotsRoot = () => join(userData(), 'slot-snapshots')
+const settingsFile = () => join(userData(), 'slots.json')
+// Same file and shape (shared/mods ProfilesState) the Mods page keeps its profiles in
+const profilesFile = () => join(userData(), 'profiles.json')
+
+function readJson<T>(path: string): T | null {
+  try {
+    if (!existsSync(path)) return null
+    return JSON.parse(readFileSync(path, 'utf8')) as T
+  } catch {
+    return null
+  }
+}
+
+function writeJson(path: string, value: unknown): void {
+  mkdirSync(userData(), { recursive: true })
+  const tmp = `${path}.tmp`
+  writeFileSync(tmp, JSON.stringify(value, null, 2), 'utf8')
+  renameSync(tmp, path)
+}
+
+export function loadSlotsSettings(): SlotsSettings {
+  return { ...DEFAULT_SLOTS_SETTINGS, ...cleanSlotsSettings(readJson(settingsFile())) }
+}
+
+interface Dirs { dataDir: string; savesDir: string; autosavesDir: string; detected: boolean }
+
+async function dirs(): Promise<Dirs> {
+  const override = loadSlotsSettings().worldboxDataDir
+  if (override) return { dataDir: override, savesDir: join(override, 'saves'), autosavesDir: join(override, 'autosaves'), detected: false }
+  const found = await detectUserData(defaultHost())
+  return { dataDir: found.dir, savesDir: found.saves, autosavesDir: found.autosaves, detected: true }
+}
+
+async function gameInstall(): Promise<GameInstall | null> {
+  const picked = currentGameDir()
+  const platform = defaultHost().platform
+  if (picked) {
+    const inst = await gameInstallFromPath(platform, picked)
+    if (inst) return inst
+  }
+  return (await findGameInstalls(defaultHost()))[0] ?? null
+}
+
+// The suite's mod packs: shipped in resources/mod-packs, or the repo itself when running from source
+const modPacksDir = () => (app.isPackaged ? join(process.resourcesPath, 'mod-packs') : join(app.getAppPath(), '..'))
+
+// ── the worker ───────────────────────────────────────────────────────────────────────────────
+
+let worker: UtilityProcess | null = null
+let nextId = 1
+const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error & { code?: string }) => void }>()
+
+function startWorker(): UtilityProcess {
+  if (worker) return worker
+  const w = utilityProcess.fork(join(__dirname, 'slotsWorker.js'), [], { serviceName: 'WorldBox Studio save slots' })
+  w.on('message', (msg: WorkerReply) => {
+    const p = pending.get(msg.id)
+    if (!p) return
+    pending.delete(msg.id)
+    if (msg.ok) p.resolve(msg.result)
+    else p.reject(Object.assign(new Error(msg.message), { code: msg.code }))
+  })
+  w.on('exit', () => {
+    worker = null
+    for (const [, p] of pending) p.reject(new Error('The save worker stopped unexpectedly. Try again.'))
+    pending.clear()
+  })
+  worker = w
+  return w
+}
+
+function run<T>(req: WorkerRequest): Promise<T> {
+  const w = startWorker()
+  const id = nextId++
+  return new Promise<T>((resolve, reject) => {
+    pending.set(id, { resolve: v => resolve(v as T), reject })
+    w.postMessage({ id, req })
+  })
+}
+
+export function stopSlotsWorker(): void {
+  worker?.kill()
+  worker = null
+}
+
+// ── is the game running, and which world might it have open ─────────────────────────────────
+
+let runningSince: number | null = null
+
+async function gameState(): Promise<{ running: boolean; since: number | null }> {
+  const running = await isGameRunning()
+  if (!running) runningSince = null
+  else if (runningSince === null) runningSince = Date.now()
+  return { running, since: runningSince }
+}
+
+export type SlotResult<T = Record<string, never>> = ({ success: true } & T) | { success: false; message: string; code?: string }
+
+const fail = (message: string, code?: string): { success: false; message: string; code?: string } => ({ success: false, message, code })
+
+const RUNNING_MESSAGE = 'WorldBox is running. If this world is open in the game, the game will overwrite the change the next time it saves. Close WorldBox first, or go ahead anyway.'
+
+/**
+ * Writes into a slot while the game runs need the user's go-ahead, and writes into the slot the
+ * game most likely has open are refused (the game would write over them).
+ */
+async function writeGuard(targets: number[], confirmRunning: unknown): Promise<{ success: false; message: string; code: string } | null> {
+  const g = await gameState()
+  if (!g.running) return null
+  const { savesDir } = await dirs()
+  const open = likelyOpenSlot(slotCards(savesDir, {}, g.since))
+  if (open !== null && targets.includes(open)) {
+    return { success: false, code: 'open-in-game', message: `Slot ${open} looks like the world open in WorldBox right now (it was saved while the game was running). Close WorldBox first; otherwise the game would save over this.` }
+  }
+  if (confirmRunning !== true) return { success: false, code: 'game-running', message: RUNNING_MESSAGE }
+  return null
+}
+
+async function guarded<T>(fn: () => Promise<T>): Promise<T | { success: false; message: string; code?: string }> {
+  try {
+    return await fn()
+  } catch (err) {
+    const e = err as Error & { code?: string }
+    return fail(e.message || String(e), e.code)
+  }
+}
+
+// ── previews ─────────────────────────────────────────────────────────────────────────────────
+
+const previewCache = new Map<string, string>()
+
+function previewDataUrl(file: string): string | null {
+  if (!existsSync(file)) return null
+  const st = statSync(file)
+  if (st.size > 16 * 1024 * 1024) return null
+  const key = `${file}|${st.mtimeMs}|${st.size}`
+  const hit = previewCache.get(key)
+  if (hit) return hit
+  const url = `data:image/png;base64,${readFileSync(file).toString('base64')}`
+  if (previewCache.size > 80) previewCache.delete(previewCache.keys().next().value as string)
+  previewCache.set(key, url)
+  return url
+}
+
+// ── profiles ─────────────────────────────────────────────────────────────────────────────────
+
+async function profilesState(): Promise<ProfilesState> {
+  const bundled = await listBundledMods(modPacksDir()).catch(() => [])
+  return normalizeProfilesState(readJson<ProfilesState>(profilesFile()), bundled)
+}
+
+async function applyBoundProfile(slot: number): Promise<SlotResult<{ profile: string | null; changed: number; installed: number; missing: string[] }>> {
+  const state = await profilesState()
+  const name = state.worldProfiles[slotWorldKey(slot)]
+  if (!name) return { success: true, profile: null, changed: 0, installed: 0, missing: [] }
+  const profile = state.profiles.find(p => p.name === name)
+  if (!profile) return fail(`This world uses the profile "${name}", which doesn't exist any more. Pick another one.`)
+  if (await isGameRunning()) return fail(`Close WorldBox first: mods can only be switched to "${name}" while the game is closed.`, 'game-running')
+  const install = await gameInstall()
+  if (!install) return fail("WorldBox wasn't found. Pick its folder in Settings.")
+  const bundled = await listBundledMods(modPacksDir())
+  let inv = await discoverMods(install)
+  const plan = planProfile(profile, inv.mods, bundled)
+  let installed = 0
+  for (const uid of plan.installFromBundle) {
+    const b = bundled.find(x => x.decl.uid === uid)
+    if (!b) continue
+    await installSuiteMod({ install, bundled: b, isGameRunning, enable: true })
+    installed++
+  }
+  if (installed) inv = await discoverMods(install)
+  const again = installed ? planProfile(profile, inv.mods, bundled) : plan
+  const changes = [...again.enable.map(uid => ({ uid, enabled: true })), ...again.disable.map(uid => ({ uid, enabled: false }))]
+  const res = changes.length ? await setModsEnabled(install, changes, isGameRunning) : { changed: [] as string[] }
+  return { success: true, profile: name, changed: res.changed.length, installed, missing: plan.missing }
+}
+
+// ── colors (read from the player's own game, cached by the file's size and date) ─────────────
+
+let colorsMemo: { key: string; colors: GameColor[] | null } | null = null
+
+async function gameColors(): Promise<GameColor[] | null> {
+  const install = await gameInstall()
+  if (!install) return null
+  const file = join(install.dataDir, 'resources.assets')
+  if (!existsSync(file)) return null
+  const st = statSync(file)
+  const key = `${file}|${st.size}|${st.mtimeMs}`
+  if (colorsMemo?.key === key) return colorsMemo.colors
+  const cachePath = join(userData(), 'game-colors.json')
+  const cached = readJson<{ key: string; colors: GameColor[] }>(cachePath)
+  if (cached?.key === key && Array.isArray(cached.colors)) {
+    colorsMemo = { key, colors: cached.colors }
+    return cached.colors
+  }
+  const colors = await run<GameColor[] | null>({ op: 'colors', resourcesAssets: file })
+  colorsMemo = { key, colors }
+  if (colors) writeJson(cachePath, { key, colors })
+  return colors
+}
+
+// ── handlers ─────────────────────────────────────────────────────────────────────────────────
+
+const keep = () => loadSlotsSettings().snapshotKeep
+
+export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
+  app.on('will-quit', stopSlotsWorker)
+
+  ipcMain.handle('slots:list', () => guarded(async () => {
+    const d = await dirs()
+    const g = await gameState()
+    const state = await profilesState()
+    const slots = slotCards(d.savesDir, state.worldProfiles, g.since)
+    return {
+      success: true as const,
+      ...d,
+      exists: existsSync(d.savesDir),
+      slots,
+      autosaves: listAutosaves(d.autosavesDir),
+      gameRunning: g.running,
+      likelyOpen: g.running ? likelyOpenSlot(slots) : null,
+      usage: snapshotUsage(snapshotsRoot()),
+      settings: loadSlotsSettings(),
+    }
+  }))
+
+  ipcMain.handle('slots:preview', (_e, kind: unknown, key: unknown) => guarded(async () => {
+    const d = await dirs()
+    if (kind === 'slot') return previewDataUrl(join(slotDir(d.savesDir, cleanSlot(key)), SLOT_FILES.preview))
+    if (kind === 'autosave' && typeof key === 'string') return previewDataUrl(join(autosaveDir(d.autosavesDir, key), SLOT_FILES.preview))
+    return null
+  }))
+
+  ipcMain.handle('slots:open', (_e, slot: unknown) => guarded(async () => {
+    const { savesDir } = await dirs()
+    const model = await run({ op: 'open', savesDir, slot: cleanSlot(slot) })
+    return { success: true as const, model }
+  }))
+
+  ipcMain.handle('slots:save', (_e, slot: unknown, edits: unknown, expectModifiedMs: unknown, confirmRunning: unknown) => guarded(async () => {
+    const s = cleanSlot(slot)
+    const clean = cleanEdits(edits)
+    if (typeof expectModifiedMs !== 'number') return fail('Reopen the world and try again.')
+    const block = await writeGuard([s], confirmRunning)
+    if (block) return block
+    const { savesDir } = await dirs()
+    const res = await run<Record<string, unknown>>({ op: 'save', savesDir, slot: s, edits: clean, expectModifiedMs, snapshotsRoot: snapshotsRoot(), keep: keep() })
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:copy', (_e, from: unknown, to: unknown, move: unknown, confirmRunning: unknown) => guarded(async () => {
+    const f = cleanSlot(from)
+    const t = cleanSlot(to)
+    if (f === t) return fail('Pick a different slot.')
+    const block = await writeGuard(move === true ? [f, t] : [t], confirmRunning)
+    if (block) return block
+    const { savesDir } = await dirs()
+    const res = await run<Record<string, unknown>>({ op: 'copy', savesDir, from: f, to: t, move: move === true, snapshotsRoot: snapshotsRoot(), keep: keep() })
+    // the binding goes with the world on a move
+    if (move === true) {
+      const state = await profilesState()
+      const prof = state.worldProfiles[slotWorldKey(f)]
+      let next = bindWorld(state, slotWorldKey(f), null)
+      if (prof) next = bindWorld(next, slotWorldKey(t), prof)
+      writeJson(profilesFile(), next)
+    }
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:clear', (_e, slot: unknown, confirmRunning: unknown) => guarded(async () => {
+    const s = cleanSlot(slot)
+    const block = await writeGuard([s], confirmRunning)
+    if (block) return block
+    const { savesDir } = await dirs()
+    const res = await run<Record<string, unknown>>({ op: 'clear', savesDir, slot: s, snapshotsRoot: snapshotsRoot(), keep: keep() })
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:import', (_e, slot: unknown, confirmRunning: unknown) => guarded(async () => {
+    const s = cleanSlot(slot)
+    const block = await writeGuard([s], confirmRunning)
+    if (block) return block
+    const win = getWindow()
+    const pick = win
+      ? await dialog.showOpenDialog(win, { title: `Import a world into slot ${s}`, properties: ['openFile'], filters: [{ name: 'WorldBox worlds', extensions: ['wbox', 'wbax', 'json'] }, { name: 'All files', extensions: ['*'] }] })
+      : null
+    if (!pick || pick.canceled || !pick.filePaths[0]) return fail('', 'canceled')
+    const file = pick.filePaths[0]
+    if (statSync(file).size > 512 * 1024 * 1024) return fail('That file is too big to be a WorldBox world.')
+    const { savesDir } = await dirs()
+    const res = await run<Record<string, unknown>>({ op: 'import', savesDir, slot: s, file, snapshotsRoot: snapshotsRoot(), keep: keep() })
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:export', (_e, slot: unknown) => guarded(async () => {
+    const s = cleanSlot(slot)
+    const { savesDir } = await dirs()
+    const src = join(slotDir(savesDir, s), SLOT_FILES.map)
+    if (!existsSync(src)) return fail(`Slot ${s} is empty.`)
+    const win = getWindow()
+    let name = ''
+    try { name = String(readMeta(join(slotDir(savesDir, s), SLOT_FILES.meta)).mapStats?.name ?? '') } catch { /* no meta */ }
+    const safe = (name || `save${s}`).replace(/[<>:"/\\|?*\u0000-\u001f]+/g, '_').trim() || `save${s}`
+    const pick = win ? await dialog.showSaveDialog(win, { title: `Export slot ${s}`, defaultPath: `${safe}.wbox`, filters: [{ name: 'WorldBox world', extensions: ['wbox'] }] }) : null
+    if (!pick || pick.canceled || !pick.filePath) return fail('', 'canceled')
+    copyFileSync(src, pick.filePath)
+    return { success: true as const, path: pick.filePath }
+  }))
+
+  ipcMain.handle('slots:restoreAutosave', (_e, id: unknown, slot: unknown, confirmRunning: unknown) => guarded(async () => {
+    const s = cleanSlot(slot)
+    if (typeof id !== 'string') return fail('Pick an autosave.')
+    const block = await writeGuard([s], confirmRunning)
+    if (block) return block
+    const d = await dirs()
+    autosaveDir(d.autosavesDir, id)
+    const res = await run<Record<string, unknown>>({ op: 'restoreAutosave', autosavesDir: d.autosavesDir, id, savesDir: d.savesDir, slot: s, snapshotsRoot: snapshotsRoot(), keep: keep() })
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:snapshots', (_e, slot: unknown) => guarded(async () => ({
+    success: true as const,
+    snapshots: snapshotEntries(snapshotsRoot(), slot === undefined || slot === null ? undefined : cleanSlot(slot)),
+    usage: snapshotUsage(snapshotsRoot()),
+  })))
+
+  ipcMain.handle('slots:snapshotNow', (_e, slot: unknown) => guarded(async () => {
+    const { savesDir } = await dirs()
+    const res = await run<Record<string, unknown>>({ op: 'snapshotNow', savesDir, slot: cleanSlot(slot), snapshotsRoot: snapshotsRoot(), keep: keep() })
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:restoreSnapshot', (_e, id: unknown, slot: unknown, confirmRunning: unknown) => guarded(async () => {
+    if (typeof id !== 'string') return fail('Pick a snapshot.')
+    const s = cleanSlot(slot)
+    const block = await writeGuard([s], confirmRunning)
+    if (block) return block
+    const { savesDir } = await dirs()
+    const res = await run<Record<string, unknown>>({ op: 'restoreSnapshot', savesDir, snapshotsRoot: snapshotsRoot(), id, slot: s, keep: keep() })
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:verifySnapshot', (_e, id: unknown) => guarded(async () => {
+    if (typeof id !== 'string') return fail('Pick a snapshot.')
+    const res = await run<{ problems: string[] }>({ op: 'verifySnapshot', snapshotsRoot: snapshotsRoot(), id })
+    return { success: true as const, ...res }
+  }))
+
+  ipcMain.handle('slots:deleteSnapshot', (_e, id: unknown) => guarded(async () => (deleteSnapshot(snapshotsRoot(), id) ? { success: true as const } : fail('That snapshot is gone.'))))
+
+  ipcMain.handle('slots:getSettings', () => loadSlotsSettings())
+  ipcMain.handle('slots:setSettings', (_e, patch: unknown) => {
+    const next = { ...loadSlotsSettings(), ...cleanSlotsSettings(patch) }
+    writeJson(settingsFile(), next)
+    return next
+  })
+  ipcMain.handle('slots:pickDataDir', async () => {
+    const win = getWindow()
+    const pick = win ? await dialog.showOpenDialog(win, { title: "Pick WorldBox's data folder (the one with saves in it)", properties: ['openDirectory'] }) : null
+    if (!pick || pick.canceled || !pick.filePaths[0]) return fail('', 'canceled')
+    let dir = pick.filePaths[0]
+    // picking the saves folder itself is fine too
+    if (/[\\/]saves$/i.test(dir)) dir = dir.replace(/[\\/]saves$/i, '')
+    if (!existsSync(join(dir, 'saves'))) return fail("There's no saves folder in there. Pick the folder that holds saves and autosaves.")
+    writeJson(settingsFile(), { ...loadSlotsSettings(), worldboxDataDir: dir })
+    return { success: true as const, dir }
+  })
+
+  ipcMain.handle('slots:profiles', () => guarded(async () => {
+    const state = await profilesState()
+    return {
+      success: true as const,
+      profiles: state.profiles.map(p => ({ name: p.name, description: p.description ?? '', builtIn: !!p.builtIn })),
+      bindings: state.worldProfiles,
+    }
+  }))
+
+  ipcMain.handle('slots:bindProfile', (_e, slot: unknown, name: unknown) => guarded(async () => {
+    const s = cleanSlot(slot)
+    if (name !== null && typeof name !== 'string') return fail('Pick a profile.')
+    const next = bindWorld(await profilesState(), slotWorldKey(s), name)
+    writeJson(profilesFile(), next)
+    return { success: true as const, bindings: next.worldProfiles }
+  }))
+
+  ipcMain.handle('slots:applyProfile', (_e, slot: unknown) => guarded(() => applyBoundProfile(cleanSlot(slot))))
+
+  ipcMain.handle('slots:chronicle', (_e, worldName: unknown) => guarded(async () => {
+    if (typeof worldName !== 'string') return fail('No world name.')
+    const install = await gameInstall()
+    const dirsToRead = install ? [join(install.modsDir, 'EraChronicle', 'chronicles'), join(install.legacyDisabledDir, 'EraChronicle', 'chronicles')] : []
+    return { success: true as const, chronicle: chronicleFor(readChronicles(dirsToRead), worldName) }
+  }))
+
+  ipcMain.handle('slots:colors', () => guarded(async () => ({ success: true as const, colors: await gameColors() })))
+}
+

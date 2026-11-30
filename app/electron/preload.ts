@@ -3,6 +3,8 @@ import type { AppSettings } from './ipc/appSettings'
 import type { UpdaterState } from './ipc/updateCore'
 import type { GameStatus } from './ipc/game'
 import type { LegacyFinding } from './ipc/legacy'
+import type { SlotCard, AutosaveInfo, WorldModel, WorldEdit, SnapshotEntry, SnapshotUsage, SlotsSettings, Chronicle } from './ipc/slotsCore'
+import type { GameColor } from './ipc/gameColors'
 
 type FileFilter = { name: string; extensions: string[] }
 
@@ -11,6 +13,48 @@ function on<T>(channel: string, cb: (payload: T) => void): () => void {
   const listener = (_e: IpcRendererEvent, payload: T) => cb(payload)
   ipcRenderer.on(channel, listener)
   return () => { ipcRenderer.removeListener(channel, listener) }
+}
+
+// Save Slots page (ipc/slots.ts). Every write snapshots the slot first. `confirmRunning` says the
+// user agreed to write while WorldBox is running (the answer to a { code: 'game-running' } result)
+type Fail = { success: false; message: string; code?: string }
+type Res<T = object> = ({ success: true } & T) | Fail
+export interface SlotsListing {
+  dataDir: string
+  savesDir: string
+  autosavesDir: string
+  detected: boolean
+  exists: boolean
+  slots: SlotCard[]
+  autosaves: AutosaveInfo[]
+  gameRunning: boolean
+  likelyOpen: number | null
+  usage: SnapshotUsage
+  settings: SlotsSettings
+}
+const slotsApi = {
+  list: (): Promise<Res<SlotsListing>> => ipcRenderer.invoke('slots:list'),
+  preview: (kind: 'slot' | 'autosave', key: number | string): Promise<string | null | Fail> => ipcRenderer.invoke('slots:preview', kind, key),
+  open: (slot: number): Promise<Res<{ model: WorldModel }>> => ipcRenderer.invoke('slots:open', slot),
+  save: (slot: number, edits: WorldEdit[], expectModifiedMs: number, confirmRunning?: boolean): Promise<Res<{ model: WorldModel; done: string[]; snapshot: string | null }>> => ipcRenderer.invoke('slots:save', slot, edits, expectModifiedMs, confirmRunning),
+  copy: (from: number, to: number, move: boolean, confirmRunning?: boolean): Promise<Res<{ snapshot: string | null }>> => ipcRenderer.invoke('slots:copy', from, to, move, confirmRunning),
+  clear: (slot: number, confirmRunning?: boolean): Promise<Res<{ snapshot: string | null }>> => ipcRenderer.invoke('slots:clear', slot, confirmRunning),
+  importWorld: (slot: number, confirmRunning?: boolean): Promise<Res<{ name: string; warnings: number; snapshot: string | null }>> => ipcRenderer.invoke('slots:import', slot, confirmRunning),
+  exportWorld: (slot: number): Promise<Res<{ path: string }>> => ipcRenderer.invoke('slots:export', slot),
+  restoreAutosave: (id: string, slot: number, confirmRunning?: boolean): Promise<Res<{ snapshot: string | null }>> => ipcRenderer.invoke('slots:restoreAutosave', id, slot, confirmRunning),
+  snapshots: (slot?: number): Promise<Res<{ snapshots: SnapshotEntry[]; usage: SnapshotUsage }>> => ipcRenderer.invoke('slots:snapshots', slot),
+  snapshotNow: (slot: number): Promise<Res<{ snapshot: string | null }>> => ipcRenderer.invoke('slots:snapshotNow', slot),
+  restoreSnapshot: (id: string, slot: number, confirmRunning?: boolean): Promise<Res<{ snapshot: string | null }>> => ipcRenderer.invoke('slots:restoreSnapshot', id, slot, confirmRunning),
+  verifySnapshot: (id: string): Promise<Res<{ problems: string[] }>> => ipcRenderer.invoke('slots:verifySnapshot', id),
+  deleteSnapshot: (id: string): Promise<Res> => ipcRenderer.invoke('slots:deleteSnapshot', id),
+  getSettings: (): Promise<SlotsSettings> => ipcRenderer.invoke('slots:getSettings'),
+  setSettings: (patch: Partial<SlotsSettings>): Promise<SlotsSettings> => ipcRenderer.invoke('slots:setSettings', patch),
+  pickDataDir: (): Promise<Res<{ dir: string }>> => ipcRenderer.invoke('slots:pickDataDir'),
+  profiles: (): Promise<Res<{ profiles: { name: string; description: string; builtIn: boolean }[]; bindings: Record<string, string> }>> => ipcRenderer.invoke('slots:profiles'),
+  bindProfile: (slot: number, name: string | null): Promise<Res<{ bindings: Record<string, string> }>> => ipcRenderer.invoke('slots:bindProfile', slot, name),
+  applyProfile: (slot: number): Promise<Res<{ profile: string | null; changed: number; installed: number; missing: string[] }>> => ipcRenderer.invoke('slots:applyProfile', slot),
+  chronicle: (worldName: string): Promise<Res<{ chronicle: Chronicle | null }>> => ipcRenderer.invoke('slots:chronicle', worldName),
+  colors: (): Promise<Res<{ colors: GameColor[] | null }>> => ipcRenderer.invoke('slots:colors'),
 }
 
 // Everything the window can ask the main process for. Each call is a fixed channel with
@@ -67,6 +111,8 @@ const api = {
     cleanup: (removeCode?: boolean): Promise<{ success: boolean; message?: string; done?: string[]; failed?: string[] }> => ipcRenderer.invoke('legacy:cleanup', removeCode),
     dismiss: (): Promise<boolean> => ipcRenderer.invoke('legacy:dismiss'),
   },
+
+  slots: slotsApi,
 
   diagnostics: {
     copy: (): Promise<boolean> => ipcRenderer.invoke('diagnostics:copy'),
