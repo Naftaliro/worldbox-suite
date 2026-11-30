@@ -666,6 +666,26 @@ def validate_installers(repo_root: Path) -> tuple[str, list[str]]:
     return f"4 installers, {len(expected_mods)} core mods", errors
 
 
+def validate_versions(root: Path) -> tuple[str, list[str]]:
+    """Every suite mod ships with the app and carries the app's version (app/package.json)."""
+    errors: list[str] = []
+    pkg = root / "app" / "package.json"
+    try:
+        app_version = str(json.loads(pkg.read_text(encoding="utf-8"))["version"])
+    except Exception as exc:  # noqa: BLE001 - report any read/parse problem
+        return "app version unreadable", [f"{_rel(pkg)}: {exc}"]
+    manifests = sorted((root / "mods").glob("*/mod.json")) + sorted((root / "expansions").glob("*/mod.json"))
+    for manifest in manifests:
+        try:
+            version = str(json.loads(manifest.read_text(encoding="utf-8")).get("version", ""))
+        except Exception as exc:  # noqa: BLE001
+            errors.append(f"{_rel(manifest)}: {exc}")
+            continue
+        if version != app_version:
+            errors.append(f"{_rel(manifest)}: version {version or '(none)'} != app {app_version}")
+    return f"{len(manifests)} mods at app version {app_version}", errors
+
+
 def main() -> int:
     checks = [
         ("mod.json manifests", validate_mod_manifests),
@@ -673,6 +693,7 @@ def main() -> int:
         ("GameResources PNGs", validate_game_resources),
         ("C# safety invariants", validate_cs_invariants),
         ("Installer parity", validate_installers),
+        ("Versions", validate_versions),
     ]
 
     all_errors: list[str] = []

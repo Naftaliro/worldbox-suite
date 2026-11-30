@@ -1,7 +1,7 @@
 {
   "name": "CoreScale",
   "author": "naftaliro",
-  "version": "0.2.0",
+  "version": "1.0.0",
   "GUID": "dev.3hz.worldbox.corescale",
   "description": "Custom giant map sizes (up to 24x24 chunks), adaptive simulation LOD throttling, multi-core parallelism tuning, army battalion compression, extended zoom, and an F8 performance HUD.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
