@@ -10,11 +10,14 @@ export default function Minimap({ view, onMove }: { view: { v: Viewport; w: numb
   const doc = useMapStore(s => s.doc)
   const rev = useMapStore(s => s.rev)
   const dragging = useRef(false)
+  // the latest view and size, for the delayed redraw below (its closure would see old ones)
+  const latest = useRef({ view, scale: 1, mw: 0, mh: 0 })
 
   const W = 208
   const scale = doc ? Math.min(W / doc.width, W / doc.height) : 1
   const mw = doc ? Math.max(1, Math.round(doc.width * scale)) : W
   const mh = doc ? Math.max(1, Math.round(doc.height * scale)) : W
+  latest.current = { view, scale, mw, mh }
 
   // the world picture, rebuilt a moment after edits stop (a full redraw of a giant map is ~20 ms)
   useEffect(() => {
@@ -41,6 +44,8 @@ export default function Minimap({ view, onMove }: { view: { v: Viewport; w: numb
     const c = ref.current
     const ctx = c?.getContext('2d')
     if (!c || !ctx) return
+    const { view, scale, mw, mh } = latest.current
+    const doc = useMapStore.getState().doc
     ctx.fillStyle = '#11111b'
     ctx.fillRect(0, 0, c.width, c.height)
     if (img.current) {

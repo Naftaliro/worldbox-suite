@@ -149,6 +149,8 @@ export interface TemplateChoice {
   id: string
   name: string
   description: string
+  /** small preview as a data: URL */
+  thumb: string
 }
 
 export interface OpenChoices {

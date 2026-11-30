@@ -57,7 +57,11 @@ class MapBackend {
   private start(): Worker | null {
     if (this.worker || this.failed) return this.worker
     const file = this.workerFile()
-    if (!file) { this.failed = true; return null }
+    if (!file) {
+      this.failed = true
+      console.warn('[map editor] worker file missing; opening and saving worlds in the main process')
+      return null
+    }
     try {
       const w = new Worker(file, { workerData: this.paths })
       // a restarted worker starts empty; it gets the folders again with the next call
@@ -78,8 +82,9 @@ class MapBackend {
       w.on('exit', code => lost(`The map worker stopped (code ${code}). The open world was closed; open it again.`))
       this.worker = w
       return w
-    } catch {
+    } catch (err) {
       this.failed = true
+      console.warn(`[map editor] worker didn't start (${(err as Error).message}); opening and saving worlds in the main process`)
       return null
     }
   }

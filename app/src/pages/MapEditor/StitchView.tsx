@@ -48,7 +48,7 @@ export default function StitchView({ active, onOpened }: { active: boolean; onOp
   }, [active])
 
   const options: Pick[] = [
-    ...(choices?.templates ?? []).map(t => ({ key: t.id, label: t.name, detail: 'Template · 4x4', thumb: '', source: { kind: 'template' as const, id: t.id } })),
+    ...(choices?.templates ?? []).map(t => ({ key: t.id, label: t.name, detail: 'Template · 4x4', thumb: t.thumb, source: { kind: 'template' as const, id: t.id } })),
     ...(choices?.slots ?? []).filter(s => s.occupied).map(s => ({ key: `slot:${s.slot}`, label: s.name, detail: `Slot ${s.slot}${s.size ? ` · ${s.size}` : ''}`, thumb: s.thumb, source: { kind: 'slot' as const, slot: s.slot } })),
     ...files,
   ]

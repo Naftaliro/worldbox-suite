@@ -19,8 +19,11 @@ npm run build:win    # or build:mac / build:linux, into release/
   - `game.ts`, `gameCore.ts` – Play (through Steam, or the game's program) and "is WorldBox running"
   - `legacy.ts`, `legacyIpc.ts` – finds and cleans up the old PowerShell/Python install
   - `allowedPaths.ts` – which folders the page may open
+  - `mapEditor.ts`, `mapEditorCore.ts`, `mapEditorWorker.ts`, `mapEditorProtocol.ts` – the Map Editor's file side: opening worlds (slots, autosaves, files, templates, blank), saving to slots (snapshot first) or files, stitching. Runs in a worker thread so a giant world never stalls the main process; `mapEditorTypes.ts` and `mapMaterial.ts` are shared with the page
+  - `slotLock.ts` – one slot writer at a time (Save Slots and the Map Editor both go through it)
 - `shared/` – pure TypeScript used by both sides (save files, mods)
 - `src/` – the page: `App.tsx`, `pages/`, `components/`, `store/useAppStore.ts`
+  - Map Editor: `pages/MapEditor.tsx` + `pages/MapEditor/` (paint view, stitcher, open/save dialogs, store), `components/map/` (canvas, minimap, tile palette), `lib/map/` (painting, undo history, viewport maths, rasterising; all unit-tested)
 - `scripts/make-icon.mjs` – `build/icon.png` from SuiteHub's 64×64 icon, scaled 8× nearest-neighbour
 
 ## Security model

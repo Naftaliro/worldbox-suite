@@ -105,10 +105,13 @@ export default function OpenDialog({ onOpen, onClose }: { onOpen: (src: MapSourc
       {choices && tab === 'templates' && (
         <div className="grid grid-cols-2 gap-2">
           {choices.templates.map(t => (
-            <button key={t.id} disabled={busy} onClick={() => go({ kind: 'template', id: t.id }, t.name)} className="text-left p-3 rounded-lg bg-wb-mantle border border-wb-surface0 hover:border-wb-surface2">
+            <button key={t.id} disabled={busy} onClick={() => go({ kind: 'template', id: t.id }, t.name)} className="text-left p-3 rounded-lg bg-wb-mantle border border-wb-surface0 hover:border-wb-surface2 flex gap-3">
+              {t.thumb && <img src={t.thumb} alt="" className="w-16 h-16 rounded pixelated flex-shrink-0" />}
+              <div className="min-w-0">
               <div className="text-sm font-medium">{t.name}</div>
               <div className="text-xs text-wb-subtext0 mt-0.5">{t.description}</div>
               <div className="text-[11px] text-wb-overlay1 mt-1">4x4 chunks</div>
+              </div>
             </button>
           ))}
         </div>

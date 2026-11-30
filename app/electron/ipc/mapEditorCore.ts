@@ -12,6 +12,9 @@ import {
   assembleBlankSave,
   commitTiles,
   decodeTiles,
+  downscaleRgba,
+  encodePng,
+  renderGamePreview,
   gameTileColor,
   generateTemplateWorld,
   isTemplateId,
@@ -276,8 +279,25 @@ export function listAutosaves(autosavesDir: string, max = 30): AutosaveChoice[] 
   return top
 }
 
+const templateThumbs = new Map<string, string>()
+
+/** A 64x64 preview of a built-in template (generated once, then remembered) */
+function templateThumb(id: string): string {
+  let t = templateThumbs.get(id)
+  if (t === undefined) {
+    try {
+      const small = downscaleRgba(renderGamePreview(generateTemplateWorld(id)), 64)
+      t = `data:image/png;base64,${encodePng(small.rgba, small.width, small.height, 4).toString('base64')}`
+    } catch {
+      t = ''
+    }
+    templateThumbs.set(id, t)
+  }
+  return t
+}
+
 export function listOpenChoices(paths: CorePaths): OpenChoices {
-  const templates = listTemplates().map(t => ({ id: t.id, name: t.name, description: t.description }))
+  const templates = listTemplates().map(t => ({ id: t.id, name: t.name, description: t.description, thumb: templateThumb(t.id) }))
   try {
     const listing = listSaveSlots(paths.savesDir)
     const slots = listing.slots.map(s => ({
