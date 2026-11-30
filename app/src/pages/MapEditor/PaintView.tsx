@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Brush, Square, PaintBucket, Replace, Pipette, Hand, Undo2, Redo2, Save, FolderOpen, Maximize, Circle, Loader2, FilePlus, Combine, ChevronDown, ChevronUp } from 'lucide-react'
+import { Brush, Square, PaintBucket, Replace, Pipette, Hand, Undo2, Redo2, Save, FolderOpen, Maximize, Circle, Loader2, FilePlus, Combine, ChevronDown, ChevronUp, Sprout } from 'lucide-react'
+import LifePanel from './LifePanel'
 import MapCanvas, { isTyping, type DrownWarning, type HoverInfo } from '../../components/map/MapCanvas'
 import Minimap from '../../components/map/Minimap'
 import TilePalette, { PickedSwatch } from '../../components/map/TilePalette'
@@ -21,6 +22,7 @@ const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode }[] =
   { id: 'replace', label: 'Replace all of a tile', key: 'X', icon: <Replace size={17} /> },
   { id: 'pick', label: 'Pick a tile (or Alt+click)', key: 'I', icon: <Pipette size={17} /> },
   { id: 'pan', label: 'Move the view (or Space+drag, right-drag)', key: 'H', icon: <Hand size={17} /> },
+  { id: 'life', label: 'Paint with life: kingdoms, cities, units, lairs', key: 'L', icon: <Sprout size={17} /> },
 ]
 
 const FILL_CAPS = [
@@ -139,11 +141,19 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
     try {
       // the save dialog shows the "WorldBox is running" warning, so saving from it means go ahead
       const confirmRunning = useAppStore.getState().game?.running ?? false
-      const res = await window.electronAPI.map.save({ docId: s.doc.docId, target, name: s.worldName, palette: s.grid.palette, cells: s.grid.cells, confirmRunning })
+      const res = await window.electronAPI.map.save({ docId: s.doc.docId, target, name: s.worldName, palette: s.grid.palette, cells: s.grid.cells, confirmRunning, life: s.life.length ? s.life : undefined })
       if (res.success) {
-        useMapStore.getState().markSaved(res.source)
+        if (res.doc) {
+          // life edits changed who lives where: show the world as it was saved
+          const keepView = useMapStore.getState().tool
+          useMapStore.getState().load({ ...res.doc, source: res.source ?? res.doc.source })
+          useMapStore.getState().setTool(keepView)
+        } else useMapStore.getState().markSaved(res.source)
         setShowSave(false)
-        flash(res.slot ? `Saved to slot ${res.slot}.${res.snapshot ? ' The old files were kept as a snapshot.' : ''}` : `Saved ${res.where}.`)
+        const where = res.slot ? `Saved to slot ${res.slot}.${res.snapshot ? ' The old files were kept as a snapshot.' : ''}` : `Saved ${res.where}.`
+        const l = res.life
+        const lifeNote = l ? ` ${[l.kingdoms && `${l.kingdoms} kingdom${l.kingdoms === 1 ? '' : 's'} founded`, l.added && `${l.added.toLocaleString()} units added`, l.removed && `${l.removed.toLocaleString()} removed`].filter(Boolean).join(', ')}.${l.skipped.length ? ` ${l.skipped.length} placement${l.skipped.length === 1 ? '' : 's'} didn't fit: ${l.skipped[0]}` : ''}` : ''
+        flash(where + lifeNote)
       }
       return res
     } finally {
@@ -167,7 +177,7 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
       const s = useMapStore.getState()
       const ctrl = e.ctrlKey || e.metaKey
       const k = e.key.toLowerCase()
-      if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); s.undo(); return }
+      if (ctrl && k === 'z' && !e.shiftKey) { e.preventDefault(); if (s.tool === 'life' && s.life.length) s.undoLife(); else s.undo(); return }
       if (ctrl && (k === 'y' || (k === 'z' && e.shiftKey))) { e.preventDefault(); s.redo(); return }
       if (ctrl && k === 's') { e.preventDefault(); if (s.doc) quickSave(); return }
       if (ctrl && k === 'o') { e.preventDefault(); unlessDirty(() => setShowOpen(true)); return }
@@ -270,6 +280,7 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
 
         {/* right panel */}
         <aside className="w-64 flex flex-col gap-3 p-3 border-l border-wb-surface0 bg-wb-mantle min-h-0">
+          {tool === 'life' ? <LifePanel /> : (<>
           <div>
             <span className="label">Painting with</span>
             <PickedSwatch picked={picked} />
@@ -308,6 +319,7 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
             <span className="label">Tiles</span>
             <TilePalette />
           </div>
+          </>)}
 
           <span className="sr-only">{rev}</span>
         </aside>

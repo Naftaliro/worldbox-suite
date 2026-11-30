@@ -1,14 +1,31 @@
 import { create } from 'zustand'
 import { TileGrid } from '../../../shared/wbox/tiles'
 import type { TileChange } from '../../../shared/wbox/edit'
-import type { CatalogEntry, MapDocument, Material, SourceLabel } from '../../../electron/ipc/mapEditorTypes'
+import type { CatalogEntry, LifeEdit, MapDocument, Material, SourceLabel } from '../../../electron/ipc/mapEditorTypes'
 import type { Catalog } from '../../../electron/ipc/mapEditorCore'
 import { History } from '../../lib/map/history'
 import { undo as undoChange, redo as redoChange } from '../../lib/map/paint'
 import type { BrushShape } from '../../lib/map/paint'
 import type { OverlayToggles } from '../../lib/map/raster'
 
-export type Tool = 'brush' | 'rect' | 'fill' | 'replace' | 'pick' | 'pan'
+export type Tool = 'brush' | 'rect' | 'fill' | 'replace' | 'pick' | 'pan' | 'life'
+
+/** What the life tool places */
+export type LifeMode = 'kingdom' | 'city' | 'units' | 'lair' | 'erase'
+
+export interface LifeSettings {
+  mode: LifeMode
+  species: string
+  /** units / lair size / kingdom & city settlers */
+  count: number
+  /** scatter or erase radius in tiles */
+  radius: number
+  /** kingdom & city reach, in 8x8-tile zones */
+  zones: number
+  /** the kingdom a new city joins */
+  kingdomId: number
+  name: string
+}
 
 /** What the canvas has to redraw: some cells, or everything */
 export type Redraw = { cells: ArrayLike<number> } | 'all'
@@ -55,6 +72,15 @@ interface MapState {
   overlays: OverlayToggles
   setOverlay: (k: keyof OverlayToggles, on: boolean) => void
 
+  /** Kingdoms, cities, units and lairs placed (and areas cleared), applied when the world is saved */
+  life: LifeEdit[]
+  lifeSettings: LifeSettings
+  setLife: (p: Partial<LifeSettings>) => void
+  placeLife: (x: number, y: number) => LifeEdit | null
+  undoLife: () => void
+  removeLife: (i: number) => void
+  clearLife: () => void
+
   commit: (c: TileChange) => void
   undo: () => void
   redo: () => void
@@ -82,10 +108,45 @@ export const useMapStore = create<MapState>((set, get) => ({
   load: (doc) => {
     const grid = new TileGrid(doc.width, doc.height, [...doc.palette], doc.cells.slice())
     const history = new History()
-    set({ doc, grid, history, rev: get().rev + 1, dirty: false, worldName: doc.name, source: doc.source })
+    const ls = get().lifeSettings
+    // keep the picked species if this world can have it, otherwise its most common one
+    const species = doc.species.some(s => s.id === ls.species) ? ls.species : (doc.species[0]?.id ?? 'human')
+    set({ doc, grid, history, rev: get().rev + 1, dirty: false, worldName: doc.name, source: doc.source, life: [], lifeSettings: { ...ls, species, kingdomId: doc.overlays.kingdoms[0]?.id ?? 0 } })
     get().redraw('all')
   },
-  close: () => set({ doc: null, grid: null, history: new History(), dirty: false, worldName: '', source: null, rev: get().rev + 1 }),
+  close: () => set({ doc: null, grid: null, history: new History(), dirty: false, worldName: '', source: null, life: [], rev: get().rev + 1 }),
+
+  life: [],
+  lifeSettings: { mode: 'kingdom', species: 'human', count: 12, radius: 6, zones: 1, kingdomId: 0, name: '' },
+  setLife: (p) => set(s => ({ lifeSettings: { ...s.lifeSettings, ...p } })),
+  placeLife: (x, y) => {
+    const { lifeSettings: l, doc } = get()
+    if (!doc) return null
+    const seed = 1 + Math.floor(Math.random() * 2 ** 30)
+    const name = l.name.trim().slice(0, 40)
+    let e: LifeEdit
+    switch (l.mode) {
+      case 'kingdom': e = { kind: 'kingdom', x, y, species: l.species, name, radiusZones: l.zones, settlers: Math.max(2, l.count), seed }; break
+      case 'city':
+        if (!l.kingdomId) return null
+        e = { kind: 'city', x, y, kingdomId: l.kingdomId, name, radiusZones: l.zones, settlers: l.count, seed }
+        break
+      case 'units': e = { kind: 'units', x, y, species: l.species, radius: l.radius, count: Math.max(1, l.count), seed }; break
+      case 'lair': e = { kind: 'lair', x, y, species: l.species, count: Math.max(2, Math.min(60, l.count)), name, seed }; break
+      case 'erase': e = { kind: 'erase', x, y, radius: l.radius }; break
+    }
+    set(s => ({ life: [...s.life, e], dirty: true, rev: s.rev + 1 }))
+    return e
+  },
+  undoLife: () => set(s => {
+    const life = s.life.slice(0, -1)
+    return { life, rev: s.rev + 1, dirty: life.length > 0 || !s.history.clean || s.worldName !== s.doc?.name }
+  }),
+  removeLife: (i) => set(s => {
+    const life = s.life.filter((_, j) => j !== i)
+    return { life, rev: s.rev + 1, dirty: life.length > 0 || !s.history.clean || s.worldName !== s.doc?.name }
+  }),
+  clearLife: () => set(s => ({ life: [], rev: s.rev + 1, dirty: !s.history.clean || s.worldName !== s.doc?.name })),
 
   tool: 'brush',
   setTool: (tool) => set({ tool }),
@@ -114,7 +175,7 @@ export const useMapStore = create<MapState>((set, get) => ({
     const c = history.undo()
     if (!c) return
     undoChange(grid, c)
-    set(s => ({ rev: s.rev + 1, dirty: !history.clean || s.worldName !== s.doc?.name }))
+    set(s => ({ rev: s.rev + 1, dirty: !history.clean || s.worldName !== s.doc?.name || s.life.length > 0 }))
     get().redraw({ cells: c.indices })
   },
   redo: () => {
@@ -123,7 +184,7 @@ export const useMapStore = create<MapState>((set, get) => ({
     const c = history.redo()
     if (!c) return
     redoChange(grid, c)
-    set(s => ({ rev: s.rev + 1, dirty: !history.clean || s.worldName !== s.doc?.name }))
+    set(s => ({ rev: s.rev + 1, dirty: !history.clean || s.worldName !== s.doc?.name || s.life.length > 0 }))
     get().redraw({ cells: c.indices })
   },
   markSaved: (source) => {
@@ -131,6 +192,7 @@ export const useMapStore = create<MapState>((set, get) => ({
     history.markSaved()
     set(s => ({
       dirty: false,
+      life: [],
       rev: s.rev + 1,
       source: source ?? s.source,
       doc: doc ? { ...doc, name: worldName.trim() || doc.name } : doc,
