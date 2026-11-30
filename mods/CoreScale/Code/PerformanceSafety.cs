@@ -38,6 +38,13 @@ namespace CoreScale
 
             SmoothedFrameMs = Mathf.Lerp(SmoothedFrameMs, dt * 1000f, 0.1f);
             if (_cooldown > 0f) _cooldown -= dt;
+            // a thinning run makes frames slow on purpose and is already the cure; judge the world
+            // once it's done and the game has caught up
+            if (PopulationGuard.IsThinning || Time.unscaledTime - PopulationGuard.LastRunEndedAt < 15f)
+            {
+                _slowFor = 0f;
+                return;
+            }
 
             float slowMs = Mathf.Clamp(s.SafetySlowFrameMs, 50f, 2000f);
             if (SmoothedFrameMs > slowMs)

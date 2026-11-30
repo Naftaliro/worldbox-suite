@@ -28,6 +28,21 @@ namespace CoreScale
         public static int TotalRemoved { get; private set; }
         public static int SubspeciesCapped { get; private set; }
         public static int LastBudget { get; private set; }
+        public static float LastRunEndedAt { get; private set; } = -999f;
+
+        /// <summary>True while a thinning run is in progress (frames are slow on purpose).</summary>
+        public static bool IsThinning => _removalQueue.Count > 0;
+
+        private static int CountAlive(List<Actor> alive)
+        {
+            int n = 0;
+            for (int i = 0; i < alive.Count; i++)
+            {
+                Actor a = alive[i];
+                if (a != null && a.isAlive()) n++;
+            }
+            return n;
+        }
 
         private static readonly Queue<Actor> _removalQueue = new Queue<Actor>(1024);
         private static readonly List<KeyValuePair<float, double>> _timeSamples = new List<KeyValuePair<float, double>>(64);
@@ -44,6 +59,7 @@ namespace CoreScale
             _scanTimer = 0f;
             _running = false;
             _removedThisRun = 0;
+            LastRunEndedAt = -999f;
         }
 
         /// <summary>Per-frame tick from Main.Update.</summary>
@@ -77,7 +93,7 @@ namespace CoreScale
             for (int i = 0; i < alive.Count; i++)
             {
                 Actor a = alive[i];
-                if (a == null || a.asset == null || a.asset.is_boat || a.subspecies == null) continue;
+                if (a == null || !a.isAlive() || a.asset == null || a.asset.is_boat || a.subspecies == null) continue;
                 if (a.kingdom != null && a.kingdom.isCiv()) continue;
                 if (!sapient.TryGetValue(a.subspecies, out bool isSapient))
                 {
@@ -148,7 +164,10 @@ namespace CoreScale
         {
             var alive = world.units.units_only_alive;
             UpdateCapacity(world, settings, interval);
-            int total = alive.Count;
+            // units_only_alive still lists units destroyed this frame or the last; counting them made a
+            // second pass right after a big cull think the world was still over budget and cut every
+            // wild species down to its minimum
+            int total = CountAlive(alive);
             int budget = BudgetFor(settings);
             LastBudget = budget;
             int hardCap = Math.Max(50, settings.WildSpeciesHardCap);
@@ -287,7 +306,11 @@ namespace CoreScale
             if (_removalQueue.Count == 0 && _running)
             {
                 _running = false;
-                int left = MapBox.instance?.units?.units_only_alive?.Count ?? 0;
+                // give the game a full interval to clear out the dead before the next check
+                _scanTimer = 0f;
+                LastRunEndedAt = Time.unscaledTime;
+                var list = MapBox.instance?.units?.units_only_alive;
+                int left = list != null ? CountAlive(list) : 0;
                 Debug.Log($"[CoreScale] Population Guard: removed {_removedThisRun:N0} wild units ({_runSummary}); {left:N0} units now.");
             }
         }
