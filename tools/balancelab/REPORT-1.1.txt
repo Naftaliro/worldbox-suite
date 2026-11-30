@@ -1,0 +1,165 @@
+BALANCE LAB REPORT: v1.1 FIRST PASS (2026-11-30)
+=================================================
+
+11 lab sessions, about 3 hours of game time. Each session restored the game to its backup with
+0 differences. Every run used the repo's mods (app @ 9b7a63e plus feat/balance).
+
+Worlds (copies only):
+  - "Place and Death": 27k units, 35 kingdoms, year 1240
+  - "Twin Continents": 17 kingdoms, year 3413
+  - the QA stitched world: 22 kingdoms, year 1081
+  - fresh 4x4 template worlds (continents, pangaea, archipelago), seeded with:
+      2 groups each of humans, elves, orcs and dwarves
+      packs of demons, ice spirits, skeletons, bandits, wolves, bears and fire elementals
+      three lone mages and a Warden colony
+
+Profiles: vanilla (every suite mod off, the baseline), classic (core pack), modern (core pack +
+ModernAge). Preset: Classic unless noted. Speed x40 on fresh worlds (~220-240 game years per
+5-6 min) and x60 on the old worlds.
+
+Raw data (CSV/JSON per run): C:\Users\root\dev\wb-testdata\balance\results\ (local, not in the repo).
+
+
+HEADLINE: the suite keeps worlds alive; it doesn't make them quieter
+---------------------------------------------------------------------
+                                            vanilla (4 fresh runs)   classic (5 fresh runs)
+  new wars per run                          0, 2, 4, 9               2, 2, 5, 5, 6
+  realms alive after ~230 years             0, 1, 1, 1               3, 3, 5, 5, 5
+  largest kingdom's peak share of people    100% in every run        44%, 73%, 84%, 86%, 97%
+  creature realms founded                   0                        1-7 per run
+
+Vanilla fresh worlds end with one kingdom owning everyone, or with nobody left. With the suite,
+3-5 realms are still standing after two centuries, wars happen as often or more, and creature
+realms rise and fall along the way (skeletons, demons, bandits, ice spirits, monkeys, mages),
+most lasting 30-100 years.
+
+
+1. A WILD HORDE BECAME A SWARM OF KINGDOMS OVERNIGHT (fixed)
+-----------------------------------------------------------
+Measured on Place and Death (classic and modern alike):
+  - Living Kingdoms awakened the world's ~22,000 wild ghosts.
+  - Making a subspecies sapient wakes every member at once, so within one game year there
+    were 13 ghost kingdoms.
+  - The biggest held 69% of all people in the world; creature realms held 95%.
+  - The Population Guard can't thin kingdom members, so the horde became permanent.
+  - It ran at 6.7 fps, and Performance Safety cut 60x down to 20x.
+
+Change: new ApexFactions setting MaxAwakenHorde = 600 (range 50-20000; shown in the app's
+settings editor). A wild subspecies bigger than that isn't awakened. CoreScale's carrying
+capacity and guard thin it first; once it's back to a natural size it can found kingdoms like
+anything else.
+
+Confirmed on the same world:
+                          before            classic-2              modern-4
+  units                   27,015            ~2,500                 ~2,400
+  ghost realms            13 / 22,520 ppl   4 / 423 people         4 / 344 people
+  largest realm, peak     69%               22% (a Warden realm)   16%
+  fps                     6.7               13.7                   12.9
+  game years run          16                82                     77
+  realms founded / fallen                   17 / 19                11 / 10
+
+
+2. NECROMANCER REALMS SNOWBALL (not changed; proposal for ApexFactions' owner)
+-----------------------------------------------------------------------------
+Fresh Pangaea, classic:
+  - A lone necromancer ascended in year 79 with 4 followers.
+  - Its subspecies became sapient and bred as a civilization:
+      year 95: 32    127: 112    190: 616    217: 1,006    peak: 1,222 (95% of everyone)
+  - It wiped out every other realm except a 2-person dwarf town.
+
+Fresh Pangaea, modern (independent run):
+  - Necromancer realm 298 and evil mage realm 156; creature realms held 96% of people.
+
+Evil mage realms elsewhere peaked at 10-104 people in every other run where they appeared:
+  - Place and Death: 6 realms over two runs
+  - Twin, QA stitched, and the fresh continents and archipelago maps: 1 each
+No white mage, druid or plague doctor realm formed.
+
+Why no number fixes it: follower count and ascension age only change how often such a realm
+starts, not how a realm of breeding casters snowballs once it exists. Turning necromancers off
+by default would go against "everything that lives can found a kingdom".
+
+Proposal:
+  - Cap realms founded by lone ascension, e.g. AscendedRealmMaxPopulation = 250 (an order or
+    coven, not an empire): at the cap, births stop for that kingdom, using the same birth hook
+    CoreScale's carrying capacity already uses.
+  - Or give necromancer and evil mage subspecies a slower birth rate when they ascend.
+  - Re-run fresh Pangaea with the lab afterwards. Target: mage realms that matter but stay
+    under ~300.
+
+
+3. MODERNAGE: no change needed
+------------------------------
+  - QA stitched world, 109 years: tiers ended 9-6-3-0 (none at tier 3), 18 vehicles deployed
+    in total, at most 14 alive.
+  - Place and Death, 77 years: tiers 24-10-2-0, at most 5 vehicles alive.
+  - No tier-3 sweep. The per-kingdom (4) and world (96) vehicle caps held.
+
+
+4. WARDENS: no change needed
+----------------------------
+Warden realms survived every run they were in:
+  - Place and Death: 11 at the start, 9-10 at the end; their people stayed at 400-800 while
+    alien wars went on.
+  - Twin: 5 -> 4.
+  - QA stitched: 6 -> 5.
+The realms that fell were 0-12-person outposts. New Warden realms were founded in 4 runs.
+Wardens are never the biggest realm for long (14-20% of people), and they don't expand because
+they never start wars: the 1v30 calibration holds without snowballing.
+
+
+5. ESPIONAGE AND PRESETS
+------------------------
+  - Classic (auto-espionage off): 0 AI coups and 0 peaceful takeovers in every run; spies only
+    act when the player sends them.
+  - Endless Wars preset on two fresh worlds:
+      continents: 7 wars vs 2-6 under Classic; 6 AI spies sent, 1 coup
+      archipelago: 13 AI spies sent, 1 coup
+    No runaway merging.
+  - All five presets apply cleanly through the lab and the app (unit tests check every value
+    against the mods' config schemas, and that Classic equals the defaults).
+
+
+6. ALIEN COALITION: watch, no change
+------------------------------------
+The harness now records whether the anti-alien coalition (no wars between non-alien realms
+while 2+ invading aliens roam) is active. It flickered on and off in Place and Death, which has
+alien realms and invaders, and never came on in fresh worlds. If a long world goes quiet,
+check the alien_threat column first.
+
+
+7. PERFORMANCE
+--------------
+  world                 units                        fps (suite on)
+  Place and Death       27,000 -> ~2,500 after fix   6.7 -> 13-14 (x60)
+  Twin Continents       1,700-1,900                  24 (x60)
+  QA stitched           2,300-2,700                  18 (x60)
+  fresh 4x4             up to ~1,200                 48-60 (x40)
+
+
+8. MEASUREMENT NOTES
+--------------------
+  - Sessions before 14:30 read wars from the war manager, which also keeps finished wars,
+    so their "active wars" sat at a flat 15-20. From the harness change on (vanilla-3 and
+    later), wars come from the game's active-war list: mature worlds run 3-5 wars at a time.
+  - Vanilla can't load worlds that contain suite species (Twin loaded empty), so fresh worlds
+    are the fair vanilla baseline.
+  - One run per world and setting is noisy. The results above are the patterns that repeated
+    across worlds.
+
+
+PRESETS (app/shared/mods/presets.json, used by the app and by this lab)
+----------------------------------------------------------------------
+  Classic           every listed setting at its default
+  Peaceful Sandbox  no spies, naval combat or supply attrition; Wardens forgive at 40%;
+                    at most 20 creature realms; ModernAge advances only by hand
+  Endless Wars      AI spies on; navies hit harder (24); supply lines bleed slower (3);
+                    Wardens show almost no mercy (5%); creature packs found at 6;
+                    up to 60 creature realms
+  Long Chronicle    wild species max 1,000, wild life <= 35% of the unit budget;
+                    performance safety after 15 s; at most 30 creature realms;
+                    chronicle snapshots every 10 years; slower ModernAge tiers (200/480/900)
+  Chaos             creature packs found at 4, animals at 6; lone mages ascend at 10 years
+                    or 3 kills with 6 followers; up to 120 creature realms; chaotic AI spies;
+                    natural tectonic events; fast ModernAge tiers (80/180/320);
+                    population guard stays on
