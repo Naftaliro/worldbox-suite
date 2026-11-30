@@ -71,6 +71,18 @@ describe('config schemas from the suite source', () => {
     expect(apex.fields.find(x => x.name === 'CreatureAllowed')?.type).toBe('map')
   })
 
+  it('reads the dragon protector and Hall of Legends settings', async () => {
+    const apex = await readConfigSchemas(modDir('ApexFactions'))
+    const dragons = apex.find(s => s.fileName === 'apexfactions_dragons_config.json')!
+    expect(dragons.fields.find(x => x.name === 'EnableDragonProtectors')).toMatchObject({ type: 'bool', default: true })
+    expect(dragons.fields.find(x => x.name === 'BondAfterYears')).toMatchObject({ min: 1, max: 300, default: 5 })
+    expect(dragons.fields.find(x => x.name === 'RaidEnemyCities')).toMatchObject({ type: 'bool', default: false })
+    const [era] = await readConfigSchemas(modDir('EraChronicle'))
+    expect(era.fields.find(x => x.name === 'EnableLegends')).toMatchObject({ type: 'bool', default: true })
+    expect(era.fields.find(x => x.name === 'LegendHeroKills')).toMatchObject({ min: 5, max: 500, default: 25 })
+    expect(era.fields.find(x => x.name === 'MaxLegends')).toMatchObject({ min: 50, max: 5000, default: 500 })
+  })
+
   it('handles enums declared in another file and implicit enum values', () => {
     const src = ['class C {', '  public Mode M = Mode.B;', '  public string Name = "a \\"q\\"";', '}'].join('\n')
     const s = parseConfigClass(src, 'C', 'c_config.json', ['enum Mode { A, B = 5, C }'])!

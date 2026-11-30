@@ -489,6 +489,23 @@ function applyDiplomacyPreset(merged: Record<EntitySection, Rec[]>, groups: numb
   stats.warsStarted = pyInt(stats.warsStarted ?? 0) + 1
 }
 
+/**
+ * A stitched world is a new world: drop the EraChronicle id it would otherwise inherit from its first
+ * source, so its chronicle doesn't continue (or branch from) that world's history
+ */
+function forgetWorldId(stats: Rec): void {
+  const cd = stats.custom_data
+  if (!cd || typeof cd !== 'object') return
+  const c = cd as Rec
+  delete c.erachronicle_world_id
+  const strs = c.custom_data_string
+  if (strs && typeof strs === 'object') {
+    delete (strs as Rec).erachronicle_world_id
+    const dict = (strs as Rec).dict
+    if (dict && typeof dict === 'object') delete (dict as Rec).erachronicle_world_id
+  }
+}
+
 /** Combine 2 or more saves into one playable save */
 export function stitchWorlds(worlds: SaveData[], options: StitchOptions = {}): SaveData {
   if (worlds.length < 2) throw new Error('stitchWorlds requires at least 2 worlds')
@@ -545,6 +562,7 @@ export function stitchWorlds(worlds: SaveData[], options: StitchOptions = {}): S
 
   const base = worlds[0]
   const stats = structuredClone(base.mapStats ?? {}) as Rec
+  forgetWorldId(stats)
   stats.name = opts.name
   stats.world_time = Math.max(...worlds.map(w => Number(w.mapStats?.world_time ?? 0.0)))
   stats.history_current_year = Math.max(...worlds.map(w => pyInt(w.mapStats?.history_current_year ?? 0)))

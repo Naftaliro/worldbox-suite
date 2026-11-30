@@ -483,6 +483,8 @@ export interface WorldModel {
   topSpecies: [string, number][]
   creatures: CreatureRow[]
   units: number
+  /** EraChronicle's id for this world ('' until the mod has seen it) */
+  worldId: string
 }
 
 export function prettyId(id: string): string {
@@ -558,14 +560,46 @@ export function worldModel(data: SaveData, slot: number, modifiedMs: number): Wo
     topSpecies: summary.top_species,
     creatures: creatureCensus(data),
     units: (data.actors_data ?? []).length,
+    worldId: worldIdOf(data.mapStats),
   }
 }
 
 // ── EraChronicle (<Mods>/EraChronicle/chronicles/<World_Name>_chronicle.json) ────────────────
 
 export interface ChronicleKingdom { id: number; name: string; era: string; population: number; cities: number; king: string }
-export interface ChronicleEntry { year: number; age: string; population: number; kingdoms: ChronicleKingdom[]; wars: { id: number; name: string; deaths: number }[]; events: string[] }
-export interface Chronicle { file: string; worldName: string; entries: ChronicleEntry[] }
+export interface ChronicleEntry { year: number; worldTime: number; age: string; population: number; kingdoms: ChronicleKingdom[]; wars: { id: number; name: string; deaths: number }[]; events: string[] }
+/** A Hall of Legends line EraChronicle writes: hero_rose, hero_died, kingdom_founded, kingdom_fell, great_war, dragon_bond, dragon_fell, ... */
+export interface ChronicleLegend { year: number; worldTime: number; kind: string; name: string; species: string; kingdom: string; kills: number; renown: number; level: number; age: number; deaths: number; text: string }
+export interface Chronicle {
+  file: string
+  worldName: string
+  /** the world's own id (EraChronicle keeps it in the save); '' for the old one-file-per-name chronicles */
+  worldId: string
+  /** the world this one branched from (an older save of it was played on), '' if none */
+  parentId: string
+  branchedAtYear: number
+  entries: ChronicleEntry[]
+  legends: ChronicleLegend[]
+}
+
+/** Where EraChronicle keeps a world's id: mapStats.custom_data, key erachronicle_world_id */
+export const WORLD_ID_KEY = 'erachronicle_world_id'
+const WORLD_ID = /^[0-9a-f]{32}$/
+
+/** The world's chronicle id from its mapStats (save or map.meta), '' when it has none yet */
+export function worldIdOf(mapStats: unknown): string {
+  const cd = mapStats && typeof mapStats === 'object' ? (mapStats as Record<string, unknown>).custom_data : null
+  if (!cd || typeof cd !== 'object') return ''
+  // the game writes a container per value type; accept the flat shape too
+  const c = cd as Record<string, unknown>
+  const pools: unknown[] = [c, c.custom_data_string, (c.custom_data_string as Record<string, unknown> | undefined)?.dict]
+  for (const pool of pools) {
+    if (!pool || typeof pool !== 'object') continue
+    const v = (pool as Record<string, unknown>)[WORLD_ID_KEY]
+    if (typeof v === 'string' && WORLD_ID.test(v)) return v
+  }
+  return ''
+}
 
 /** EraChronicle's SanitizeFileName: Windows-invalid file name characters and spaces become _ */
 export function chronicleFileName(worldName: string): string {
@@ -596,11 +630,41 @@ export function parseChronicle(file: string, raw: string): Chronicle | null {
       wars: (Array.isArray(e.ActiveWars) ? e.ActiveWars : []).filter((w): w is Record<string, unknown> => !!w && typeof w === 'object')
         .map(w => ({ id: num(w.Id), name: str(w.Name), deaths: num(w.TotalDeaths) })),
       events: (Array.isArray(e.Events) ? e.Events : []).filter((x): x is string => typeof x === 'string').slice(0, 50),
+      worldTime: num(e.WorldTime),
     }))
     // EraChronicle records year -1 before a world finishes loading; those carry nothing
     .filter(e => e.year >= 0)
     .sort((a, b) => a.year - b.year)
-  return { file, worldName: str(d.WorldName), entries }
+  const legends = (Array.isArray(d.Legends) ? d.Legends : [])
+    .filter((l): l is Record<string, unknown> => !!l && typeof l === 'object' && typeof l.Kind === 'string')
+    .slice(-5000)
+    .map(l => ({
+      year: num(l.Year),
+      worldTime: num(l.WorldTime),
+      kind: str(l.Kind).slice(0, 40),
+      name: str(l.Name).slice(0, 120),
+      species: str(l.Species).slice(0, 60),
+      kingdom: str(l.Kingdom).slice(0, 120),
+      kills: num(l.Kills),
+      renown: num(l.Renown),
+      level: num(l.Level),
+      age: num(l.Age),
+      deaths: num(l.Deaths),
+      text: str(l.Text).slice(0, 300),
+    }))
+    .filter(l => l.year >= 0)
+    .sort((a, b) => a.year - b.year)
+  const id = str(d.WorldId)
+  const parent = str(d.ParentId)
+  return {
+    file,
+    worldName: str(d.WorldName),
+    worldId: WORLD_ID.test(id) ? id : '',
+    parentId: WORLD_ID.test(parent) ? parent : '',
+    branchedAtYear: typeof d.BranchedAtYear === 'number' ? d.BranchedAtYear : -1,
+    entries,
+    legends,
+  }
 }
 
 export function readChronicles(dirs: string[]): Chronicle[] {
@@ -625,10 +689,33 @@ export function readChronicles(dirs: string[]): Chronicle[] {
   return out
 }
 
-/** The chronicle for a world name (file name match first, then the WorldName inside) */
-export function chronicleFor(chronicles: Chronicle[], worldName: string): Chronicle | null {
+/**
+ * The chronicle for a world: by its id when the save has one (worlds that share a name keep their own
+ * history), otherwise the old one-file-per-name chronicle, or the only id-keyed one with that name.
+ */
+export function chronicleFor(chronicles: Chronicle[], worldName: string, worldId = ''): Chronicle | null {
+  if (worldId) {
+    const own = chronicles.find(c => c.worldId === worldId)
+    if (own) return own
+  }
   const file = chronicleFileName(worldName).toLowerCase()
-  return chronicles.find(c => c.file.toLowerCase() === file) ?? chronicles.find(c => c.worldName === worldName) ?? null
+  const legacy = chronicles.find(c => !c.worldId && c.file.toLowerCase() === file) ?? chronicles.find(c => !c.worldId && c.worldName === worldName)
+  if (legacy) return legacy
+  if (worldId) return null
+  const named = chronicles.filter(c => c.worldId && c.worldName === worldName)
+  return named.length === 1 ? named[0] : null
+}
+
+/** The world's id and the ids it branched from (oldest last), for telling which saves are its past */
+export function chronicleLineage(chronicles: Chronicle[], worldId: string): Set<string> {
+  const out = new Set<string>()
+  const byId = new Map(chronicles.filter(c => c.worldId).map(c => [c.worldId, c]))
+  let id = worldId
+  while (id && !out.has(id) && out.size < 64) {
+    out.add(id)
+    id = byId.get(id)?.parentId ?? ''
+  }
+  return out
 }
 
 /** Slot numbers from the window: whole numbers 1..30 */
