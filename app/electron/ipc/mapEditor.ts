@@ -8,7 +8,8 @@ import { Worker } from 'worker_threads'
 import { existsSync, statSync } from 'fs'
 import { join, basename } from 'path'
 import { randomUUID } from 'crypto'
-import { dirs as slotDirs, snapshotsRoot as slotSnapshotsRoot, writeGuard } from './slots'
+import { dirs as slotDirs, loadSlotsSettings, snapshotsRoot as slotSnapshotsRoot, writeGuard } from './slots'
+import { pruneSnapshots } from './slotsCore'
 import { withSlotWrite } from './slotLock'
 import { MapEditorSession, buildCatalog, AUTOSAVE_ID, type CorePaths, type CoreSource, type CoreTarget } from './mapEditorCore'
 import { workerCall, type WorkerMethod, type WorkerReply } from './mapEditorProtocol'
@@ -220,7 +221,15 @@ export function setupMapEditorHandlers(getWindow: () => BrowserWindow | null) {
     if (t.kind !== 'slot') return fn()
     const block = await writeGuard([t.slot], confirmRunning)
     if (block) return { success: false, message: block.message, code: block.code }
-    return withSlotWrite(fn)
+    return withSlotWrite(async () => {
+      const res = await fn()
+      // the same snapshot limit Save Slots keeps, or every Map Editor save would add a full
+      // copy of the world that's never cleaned up
+      if (res.success) {
+        try { pruneSnapshots(slotSnapshotsRoot(), t.slot, loadSlotsSettings().snapshotKeep) } catch { /* next write tries again */ }
+      }
+      return res
+    })
   }
 
   ipcMain.handle('map:catalog', async () => (await be()).call('catalog'))
