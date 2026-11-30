@@ -27,6 +27,7 @@ namespace ApexFactions
         private float _snakeBetrayalTimer = 0f;
         private float _livingTimer = 0f;
         private float _musterTimer = 0f;
+        private float _dragonTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
         private object _lastWorldStats;
         private double _lastWorldTime = -1;
@@ -52,6 +53,7 @@ namespace ApexFactions
             _panelRunner.Configure(true, DrawPanelGui);
 
             Settings = ApexFactionsConfig.LoadOrCreate(_declare.FolderPath);
+            DragonProtectors.Load(_declare.FolderPath);
             WardenSprites.Load(_declare.FolderPath);
             WardenSpeciesRegistry.EnsureRegistered();
             SpeciesPersonalityRegistry.EnsureOpinionsRegistered();
@@ -92,6 +94,7 @@ namespace ApexFactions
                 SpeciesPersonalityRegistry.SpeciesWarReasons.Clear();
                 WildSovereigntySystem.ActiveDomains.Clear();
                 LivingKingdomsSystem.ResetWorldState();
+                DragonProtectors.ResetWorldState();
             }
             catch (Exception e)
             {
@@ -141,6 +144,8 @@ namespace ApexFactions
                 case "living_kingdoms":
                 case "creature_kingdoms":
                     return Settings.EnableLivingKingdoms;
+                case "dragon_protectors":
+                    return DragonProtectors.Config.EnableDragonProtectors;
                 default:
                     return false;
             }
@@ -178,6 +183,9 @@ namespace ApexFactions
             WardenSystem.AnointKingdomAsWardens(top);
             return $"Anointed {top.name} as Sleeping Giant Wardens!";
         }
+
+        /// <summary>For a god power: the wild dragon nearest the tile adopts the nearest kingdom as its own</summary>
+        public string BlessDragonAtTile(WorldTile tile) => DragonProtectors.BlessDragonAtTile(tile);
 
         public string AwakenWolves()
         {
@@ -321,6 +329,13 @@ namespace ApexFactions
                 {
                     _musterTimer = 0f;
                     LivingKingdomsSystem.MusterKin();
+                }
+
+                _dragonTimer += dt;
+                if (_dragonTimer >= 3.0f)
+                {
+                    _dragonTimer = 0f;
+                    DragonProtectors.Tick();
                 }
 
                 _thiefRaidTimer += dt;
@@ -723,8 +738,10 @@ namespace ApexFactions
                 _status = AwakenAllCreatures();
             }
 
+            DragonProtectors.DrawPanelSection(s => _status = s);
+
             GUILayout.Space(4);
-            _creatureScroll = GUILayout.BeginScrollView(_creatureScroll, GUILayout.Height(240));
+            _creatureScroll = GUILayout.BeginScrollView(_creatureScroll, GUILayout.Height(170));
             var catalog = LivingKingdomsSystem.Catalog;
             for (int i = 0; i < catalog.Count; i++)
             {
