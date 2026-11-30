@@ -1,0 +1,8 @@
+{
+  "name": "BalanceLabQA",
+  "author": "naftaliro",
+  "version": "1.0.0",
+  "GUID": "dev.3hz.worldbox.balancelabqa",
+  "description": "Temporary Balance Lab harness: loads world copies by path, runs them at speed, records kingdoms, wars, espionage, eras, tiers and frame time, blocks autosaves and quits. Installed only for the length of a lab session.",
+  "iconPath": "icon.png"
+}

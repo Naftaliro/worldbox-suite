@@ -28,6 +28,7 @@ import { autosaveCensus, newestAutosave } from './slots'
 import { psJson } from './winScripts'
 import { CROWDED_UNITS } from '../../shared/wbox/constants'
 import type { CreatureRow } from './slotsCore'
+import { applyPreset, listPresetBackups, listPresets, previewPreset, undoLastPreset } from './presetsCore'
 
 const host = defaultHost()
 
@@ -40,6 +41,7 @@ export function modPacksDir(): string {
 
 const archiveDir = () => join(app.getPath('userData'), 'mod-archives')
 const profilesFile = () => join(app.getPath('userData'), 'mod-profiles.json')
+const presetBackupsDir = () => join(app.getPath('userData'), 'preset-backups')
 
 export interface InstallInfo {
   root: string
@@ -473,6 +475,34 @@ export function setupModsHandlers(getWindow: () => BrowserWindow | null) {
     if (!d) return NO_GAME
     if (!u || !f || !/^[\w.-]+\.json$/.test(f) || !values || typeof values !== 'object' || Array.isArray(values)) return { success: false, message: 'Bad request' }
     return exclusive('Saving settings...', () => saveModSettings(d, u, f, values as Record<string, unknown>, { reset: bool(reset) }))
+  })
+
+  // ----- difficulty & pace presets -----
+
+  ipcMain.handle('mods:presets:list', async () => {
+    const last = (await listPresetBackups(presetBackupsDir()))[0] ?? null
+    return { presets: listPresets(), lastApplied: last }
+  })
+
+  ipcMain.handle('mods:presets:preview', async (_e, id: unknown) => {
+    const d = await deps()
+    const i = str(id, 40)
+    if (!d || !i) return null
+    return previewPreset(d, i)
+  })
+
+  ipcMain.handle('mods:presets:apply', async (_e, id: unknown) => {
+    const d = await deps()
+    const i = str(id, 40)
+    if (!d) return NO_GAME
+    if (!i) return { success: false, message: 'Bad request' }
+    return exclusive('Applying preset...', () => applyPreset(d, i, presetBackupsDir()))
+  })
+
+  ipcMain.handle('mods:presets:undo', async () => {
+    const d = await deps()
+    if (!d) return NO_GAME
+    return exclusive('Undoing preset...', () => undoLastPreset(d, presetBackupsDir()))
   })
 
   // ----- diagnostics -----

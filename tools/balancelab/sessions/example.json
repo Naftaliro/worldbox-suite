@@ -1,0 +1,11 @@
+{
+  "label": "classic-baseline",
+  "profile": "classic",
+  "preset": "classic",
+  "sampleSeconds": 20,
+  "overrides": {},
+  "runs": [
+    { "name": "my-old-world", "world": "C:/path/to/a/copy/of/saves/save3", "minutes": 8, "speed": "x60" },
+    { "name": "fresh-continents", "template": "template:continents", "minutes": 6, "speed": "x40", "seed": "default" }
+  ]
+}

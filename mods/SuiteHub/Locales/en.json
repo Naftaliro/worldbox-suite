@@ -139,6 +139,9 @@
   "suite_tog_auto_kingdoms": "Auto Animal Kingdoms",
   "suite_tog_auto_kingdoms_description": "Automatically awaken wild animal packs over time to found sapient animal kingdoms. Manage all 30 species and Snake Mode in F12.",
   "suite_tog_auto_kingdoms_tip": "Click to toggle · Species: F12",
+  "suite_tog_living_kingdoms": "Living Kingdoms",
+  "suite_tog_living_kingdoms_description": "Demons, ice spirits, skeletons, angels, bandits and other creatures found kingdoms when enough gather; lone mages, necromancers and druids found one once they are old or battle-hardened. Fire elementals serve demon realms. Per-creature switches in F12.",
+  "suite_tog_living_kingdoms_tip": "Click to toggle · Creatures: F12",
 
   "suite_tog_dense_cities": "Dense Cities & Imperial Infrastructure",
   "suite_tog_dense_cities_description": "Master toggle for condensed dense city housing, wide imperial highways, fortified capital citadels, perimeter walls, and strait bridges. Fine controls in Alt+R.",

@@ -39,6 +39,9 @@ namespace ApexFactions
         public int SolitaryFollowers = 4; // range 0..12
         public bool KinMuster = true; // wild kin near a creature or animal city join it while it has free housing, so they live under its population limit
         public int MaxLivingKingdoms = 40; // range 5..200
+        // Making a horde sapient turned every member into kingdoms at once (Balance Lab: a 22k wild ghost
+        // horde became 13 realms holding two thirds of all people within a year)
+        public int MaxAwakenHorde = 600; // A wild subspecies bigger than this isn't awakened; CoreScale's limits thin it first, then it can found kingdoms (range 50 to 20000)
         public Dictionary<string, bool> CreatureAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         public KeyCode HudToggleKey = KeyCode.F12;

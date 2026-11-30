@@ -8,6 +8,7 @@ import ConfirmDialog from '../components/ConfirmDialog'
 import ModSettingsDialog from '../components/ModSettingsDialog'
 import SetupCard from '../components/SetupCard'
 import ModsStatusCards from '../components/ModsStatusCards'
+import PresetsCard from '../components/PresetsCard'
 import { useModsStore } from '../store/useModsStore'
 import { useAppStore } from '../store/useAppStore'
 import type { ModRow } from '../../electron/ipc/modsCore'
@@ -112,6 +113,7 @@ export default function Mods() {
         {notice && <div className={`card px-4 py-3 text-sm ${notice.bad ? 'border-wb-red/30 text-wb-red' : 'border-wb-green/30 text-wb-green'}`} role="status">{notice.text}</div>}
 
         {list && <ProfilesBar list={list} disabled={disabledAll} act={act} />}
+        <PresetsCard disabled={disabledAll} pending={pending} act={act} />
 
         <Section icon={<Package size={15} />} title="WorldBox Suite" subtitle="The core pack: bigger maps, wars, diplomacy, relics and co-op. No guns.">
           {core.map(m => (

@@ -1276,6 +1276,52 @@ def make_btn_animal_kingdoms() -> Canvas:
     return c
 
 
+def make_btn_living_kingdoms() -> Canvas:
+    """Living Kingdoms: a golden crown over a banner split between fire (demons), arcane violet
+    (mages) and frost blue (ice spirits): anything alive can found a realm."""
+    c = Canvas(32, 32)
+
+    # Banner shield, three vertical bands
+    c.poly([(7, 12), (25, 12), (25, 22), (16, 29), (7, 22)], STL_1)
+    c.poly([(8, 13), (13, 13), (13, 24), (8, 21.5)], RED_2)
+    c.poly([(13, 13), (19, 13), (19, 27), (16, 28), (13, 26)], VIO_2)
+    c.poly([(19, 13), (24, 13), (24, 21.5), (19, 25)], BLU_2)
+    # highlights per band
+    c.vline(9, 14, 19, RED_3)
+    c.vline(14, 14, 23, VIO_3)
+    c.vline(20, 14, 21, BLU_3)
+    # little flame, star and snowflake marks
+    c.px(10, 17, ORG_3)
+    c.px(11, 16, ORG_2)
+    c.px(10, 16, GOLD_3)
+    c.px(16, 17, VIO_4)
+    c.px(15, 18, VIO_4)
+    c.px(17, 18, VIO_4)
+    c.px(16, 19, VIO_4)
+    c.px(21, 17, BLU_4)
+    c.px(22, 17, BLU_4)
+    c.px(21, 18, BLU_4)
+    c.px(22, 16, BLU_4)
+    c.add_outline(OUTLINE_DARK)
+
+    # Crown on top
+    crown = Canvas(32, 32)
+    crown.fill_rect(9, 8, 22, 10, GOLD_1)
+    crown.hline(9, 22, 8, GOLD_3)
+    crown.hline(9, 22, 10, GOLD_0)
+    crown.poly([(9, 8), (8, 3), (13, 8)], GOLD_2)
+    crown.poly([(12, 8), (15.5, 1.5), (19, 8)], GOLD_3)
+    crown.poly([(18, 8), (23, 3), (22, 8)], GOLD_1)
+    crown.px(8, 3, GOLD_4)
+    crown.px(15, 2, GOLD_4)
+    crown.px(16, 2, GOLD_4)
+    crown.px(23, 3, GOLD_3)
+    crown.fill_rect(15, 9, 16, 9, VIO_3)
+    crown.add_outline(OUTLINE_WARM)
+    c.blit(crown)
+    return c
+
+
 def make_btn_snake_mode() -> Canvas:
     """Snake Mode: Coiled emerald serpent with lighter jade belly scales, forked red tongue & golden eye."""
     c = Canvas(32, 32)
@@ -4682,6 +4728,7 @@ def main() -> None:
         ("btn_modern", make_btn_modern()),
         ("btn_warden_drop", make_btn_warden_drop()),
         ("btn_animal_kingdoms", make_btn_animal_kingdoms()),
+        ("btn_living_kingdoms", make_btn_living_kingdoms()),
         ("btn_snake_mode", make_btn_snake_mode()),
         ("btn_always_day", make_btn_always_day()),
         ("btn_age_hope", make_btn_age_hope()),

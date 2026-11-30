@@ -207,7 +207,18 @@ namespace ApexFactions
                 else if (wild.Count >= minPack)
                 {
                     List<Actor> cluster = PackFinder.FindCluster(wild, minPack, radius, IsUnclaimedBuildableLand);
-                    if (cluster != null && TryFoundCreatureKingdom(entry, cluster)) founded++;
+                    if (cluster == null) continue;
+                    // Making a subspecies sapient wakes every member of it at once, so a horde would
+                    // turn into a swarm of kingdoms overnight; leave hordes to CoreScale's limits
+                    Subspecies sub = cluster[0].subspecies;
+                    int horde = 0;
+                    if (sub != null) for (int w = 0; w < wild.Count; w++) if (wild[w].subspecies == sub) horde++;
+                    if (horde > Mathf.Max(50, settings.MaxAwakenHorde))
+                    {
+                        NoteFailure(entry.Id, $"a wild horde of {horde} is too big to awaken");
+                        continue;
+                    }
+                    if (TryFoundCreatureKingdom(entry, cluster)) founded++;
                 }
             }
 
