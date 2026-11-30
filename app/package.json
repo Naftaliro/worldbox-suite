@@ -7,8 +7,13 @@
   "scripts": {
     "dev": "vite",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build:app": "tsc && vite build",
     "build": "tsc && vite build && electron-builder",
-    "test": "vitest run"
+    "build:win": "tsc && vite build && electron-builder --win",
+    "build:mac": "tsc && vite build && electron-builder --mac",
+    "build:linux": "tsc && vite build && electron-builder --linux",
+    "icon": "node scripts/make-icon.mjs"
   },
   "author": "Naftaliro",
   "license": "MIT",
@@ -30,5 +35,128 @@
     "vite-plugin-electron": "^1.1.2",
     "vitest": "^5.0.5",
     "zustand": "^4.5.0"
-  }
+  },
+  "build": {
+    "appId": "dev.3hz.worldboxstudio",
+    "productName": "WorldBox Studio",
+    "copyright": "Copyright (c) Mitchell Berg",
+    "forceCodeSigning": false,
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "../mods",
+        "to": "mod-packs/mods",
+        "filter": [
+          "*/mod.json",
+          "*/icon.png",
+          "*/Code/**/*",
+          "*/Locales/**/*",
+          "*/GameResources/**/*",
+          "*/WebClient/**/*"
+        ]
+      },
+      {
+        "from": "../expansions",
+        "to": "mod-packs/expansions",
+        "filter": [
+          "*/mod.json",
+          "*/icon.png",
+          "*/Code/**/*",
+          "*/Locales/**/*",
+          "*/GameResources/**/*",
+          "*/WebClient/**/*"
+        ]
+      }
+    ],
+    "electronLanguages": [
+      "en-US"
+    ],
+    "publish": {
+      "provider": "github",
+      "owner": "Naftaliro",
+      "repo": "worldbox-suite",
+      "releaseType": "draft"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "signAndEditExecutable": true,
+      "artifactName": "WorldBox-Studio-${version}-win.${ext}"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": "always",
+      "createStartMenuShortcut": true,
+      "shortcutName": "WorldBox Studio",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "WorldBox-Studio-Setup-${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64",
+            "arm64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "public.app-category.games",
+      "artifactName": "WorldBox-Studio-${version}-mac-${arch}.${ext}"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Game",
+      "executableName": "worldbox-studio",
+      "artifactName": "WorldBox-Studio-${version}-linux-${arch}.${ext}",
+      "synopsis": "Mod manager, map editor and save-slot editor for WorldBox",
+      "maintainer": "Naftaliro <266143704+Naftaliro@users.noreply.github.com>"
+    }
+  },
+  "homepage": "https://github.com/Naftaliro/worldbox-suite"
 }
