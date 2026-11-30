@@ -81,6 +81,19 @@ describe('status and install with a fake loader', () => {
     expect(res.installed).toBe(false)
     expect(fetched).toBe(false)
   })
+
+  it('leaves the memload build alone instead of adding a second loader next to it', async () => {
+    const g = makeGame(tempDir())
+    write(path.join(g.nativeModsDir, 'NeoModLoader_memload.dll'), 'MZ-not-really')
+    let fetched = false
+    const res = await installNml({
+      install: g, release: parseNmlRelease(releaseJson()), isGameRunning: async () => false,
+      fetchBytes: async () => { fetched = true; return Buffer.alloc(0) },
+    })
+    expect(res).toMatchObject({ installed: false, message: expect.stringMatching(/memload/) })
+    expect(fetched).toBe(false)
+    expect(existsSync(g.nmlDll)).toBe(false)
+  })
 })
 
 describe.skipIf(!hasRealDll)('with the real NeoModLoader.dll (read-only)', () => {

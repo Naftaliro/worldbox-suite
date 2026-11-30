@@ -325,7 +325,8 @@ export async function runSetup(deps: ModsDeps & { fetchJson: FetchJson; fetchByt
     let releaseError = ''
     try { release = await fetchLatestNmlRelease(deps.fetchJson) } catch (e) { releaseError = friendlyError(e) }
     const state = nmlUpdateState(status, release)
-    if (state === 'up-to-date') steps.push({ id: 'nml', label: 'NeoModLoader', status: 'skipped', detail: `Already up to date (${status.version ?? 'installed'})` })
+    if (status.memloadVariant) steps.push({ id: 'nml', label: 'NeoModLoader', status: 'skipped', detail: `The memload version is installed (${status.version ?? '?'}); left as it is` })
+    else if (state === 'up-to-date') steps.push({ id: 'nml', label: 'NeoModLoader', status: 'skipped', detail: `Already up to date (${status.version ?? 'installed'})` })
     else if (!release) {
       steps.push(status.installed
         ? { id: 'nml', label: 'NeoModLoader', status: 'skipped', detail: `Installed (${status.version ?? '?'}); couldn't check for a newer one: ${releaseError}` }

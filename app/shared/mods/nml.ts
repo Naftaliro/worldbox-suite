@@ -239,6 +239,10 @@ export async function installNml(opts: {
 }): Promise<NmlInstallResult> {
   const { install, release } = opts
   if (await opts.isGameRunning()) return { installed: false, message: 'Close WorldBox first, then try again.' }
+  // the memload build is a different file; putting NeoModLoader.dll next to it would load two loaders
+  if ((await readNmlStatus(install)).memloadVariant) {
+    return { installed: false, message: 'The memload version of NeoModLoader is installed, so it was left alone. Update it the way you installed it.' }
+  }
   const buf = await opts.fetchBytes(release.downloadUrl)
   const problem = verifyNmlDownload(buf, release)
   if (problem) return { installed: false, message: `Didn't install NeoModLoader: ${problem}.` }
