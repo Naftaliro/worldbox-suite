@@ -54,6 +54,7 @@ namespace SuiteHub
                 Sprite iconTectonicRift   = LoadButtonSprite(Path.Combine(resDir, "btn_tectonic_rift.png")) ?? iconWorld;
                 Sprite iconCoop           = LoadButtonSprite(Path.Combine(resDir, "btn_coop.png")) ?? tabIcon;
                 Sprite iconModern         = LoadButtonSprite(Path.Combine(resDir, "btn_modern.png")) ?? tabIcon;
+                Sprite iconLivingWorld    = LoadButtonSprite(Path.Combine(resDir, "btn_living_world.png")) ?? iconWorld;
 
                 bool hasModern = Main.IsCompanionLoaded("ModernAge.Main");
 
@@ -196,6 +197,9 @@ namespace SuiteHub
                     AddAction(powersTab, "p_worlds", "suite_cycle_speed", iconHyperSpeed,
                         () => Main.ShowToast(Main.InvokeCompanionAction("CoreScale.Main", "CycleHyperSpeed")));
 
+                    AddAction(powersTab, "p_worlds", "suite_climate_era", iconLivingWorld,
+                        () => Main.ShowToast(Main.InvokeCompanionAction("LivingWorld.Main", "AdvanceClimateEra")));
+
                     // Group 5: ModernAge (only when installed)
                     if (hasModern)
                     {
@@ -271,6 +275,10 @@ namespace SuiteHub
                     AddToggle(rulesTab, "r_world", "suite_tog_dense_cities", iconDenseCities,
                         () => Main.GetCompanionState("WorldRelics.Main", "relics_cities"),
                         () => Main.InvokeCompanionAction("WorldRelics.Main", "ToggleRelicsAndCitiesBundle"));
+
+                    AddToggle(rulesTab, "r_world", "suite_tog_living_world", iconLivingWorld,
+                        () => Main.GetCompanionState("LivingWorld.Main", "living_world"),
+                        () => Main.InvokeCompanionAction("LivingWorld.Main", "ToggleLivingWorld"));
 
                     AddToggle(rulesTab, "r_world", "suite_tog_coop", iconCoop,
                         () => Main.GetCompanionState("CoopHost.Main", "server"),
