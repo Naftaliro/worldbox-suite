@@ -133,7 +133,9 @@
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.games",
-      "artifactName": "WorldBox-Studio-${version}-mac-${arch}.${ext}"
+      "artifactName": "WorldBox-Studio-${version}-mac-${arch}.${ext}",
+      "identity": "-",
+      "hardenedRuntime": false
     },
     "linux": {
       "target": [
@@ -159,7 +161,14 @@
     },
     "asarUnpack": [
       "dist-electron/mapEditorWorker.js"
-    ]
+    ],
+    "electronFuses": {
+      "runAsNode": false,
+      "enableNodeOptionsEnvironmentVariable": false,
+      "enableNodeCliInspectArguments": false,
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    }
   },
   "homepage": "https://github.com/Naftaliro/worldbox-suite"
 }
