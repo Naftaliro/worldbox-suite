@@ -385,6 +385,11 @@ namespace WorldRelics
             return tilesChanged;
         }
 
+        public static void ResetWorldState()
+        {
+            RuinSites.Clear();
+        }
+
         public static string StageLabel(FallenRuinSite site)
         {
             int age = Math.Max(0, CurrentYear() - site.FallYear);
@@ -392,6 +397,29 @@ namespace WorldRelics
             if (site.LastWeatheredStage == 2) return $"{age}y — Mossy Ruins";
             if (site.LastWeatheredStage == 1) return $"{age}y — Cracked Ancient";
             return $"{age}y — Fresh Ruins";
+        }
+    }
+
+    [HarmonyPatch(typeof(MapBox))]
+    public static class WorldResetPatches
+    {
+        // Loading a save and generating a world both queue MapBox.clearWorld. Ruin sites, highway
+        // pairs, citadels and a running tectonic event all point at tiles and ids of the old world:
+        // weathering would repaint the new world's walls and roads at the old coordinates.
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.clearWorld))]
+        private static void ClearWorldPostfix()
+        {
+            try
+            {
+                RuinsDecaySystem.ResetWorldState();
+                InfrastructureSystem.Reset();
+                TectonicDriftSystem.StopSilent();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[WorldRelics] World reset skipped: {e.Message}");
+            }
         }
     }
 }
