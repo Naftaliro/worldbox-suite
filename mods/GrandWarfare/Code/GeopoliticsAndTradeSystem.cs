@@ -154,6 +154,13 @@ namespace GrandWarfare
             }
         }
 
+        public static void ResetWorldState()
+        {
+            States.Clear();
+            RecentTradeLogs.Clear();
+            _tickTimer = 0f;
+        }
+
         public static string RunTradePulseNow()
         {
             var world = MapBox.instance;

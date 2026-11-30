@@ -212,6 +212,20 @@ namespace GrandWarfare
             return EspionageSystem.GetWarCause(warId);
         }
 
+        /// <summary>
+        /// Forget everything tied to the previous world. Kingdom, city, actor and war ids start over in
+        /// every loaded or generated world, so leftover missions, pacts, grudges and governments would
+        /// otherwise act on unrelated kingdoms and units of the new world.
+        /// </summary>
+        public static void ResetWorldState()
+        {
+            DefensePacts.Clear();
+            ActiveBlockades.Clear();
+            EspionageSystem.ResetWorldState();
+            GeopoliticsAndTradeSystem.ResetWorldState();
+            DivineInterventionSystem.ResetWorldState();
+        }
+
         public string FormTopDefensePact()
         {
             int before = DefensePacts.Count;
@@ -835,6 +849,25 @@ namespace GrandWarfare
                 }
             }
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(MapBox))]
+    public static class WorldResetPatches
+    {
+        // Runs for both loading a save and generating a new world (both queue MapBox.clearWorld)
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.clearWorld))]
+        private static void ClearWorldPostfix()
+        {
+            try
+            {
+                Main.ResetWorldState();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[GrandWarfare] World reset skipped: {e.Message}");
+            }
         }
     }
 

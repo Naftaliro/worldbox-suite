@@ -58,6 +58,11 @@ namespace GrandWarfare
         private static List<EquipmentAsset> _cachedRoyalRings;
         private static List<EquipmentAsset> _cachedRoyalAmulets;
 
+        public static void ResetWorldState()
+        {
+            AnointedHeroIds.Clear();
+        }
+
         public static string BlessKingAndDynastyAtTile(WorldTile tile)
         {
             var world = MapBox.instance;

@@ -304,6 +304,20 @@ namespace GrandWarfare
             }
         }
 
+        public static void ResetWorldState()
+        {
+            ActiveMissions.Clear();
+            EspionageWarCauses.Clear();
+            RecentEvents.Clear();
+            _scandalGrudges.Clear();
+            _originCooldowns.Clear();
+            _pendingOriginKingdomId = -1;
+            _travelTimer = 0f;
+            _missionTimer = 0f;
+            _dispatchTimer = 0f;
+            _cleanupTimer = 0f;
+        }
+
         public static string GetWarCause(long warId)
         {
             return EspionageWarCauses.TryGetValue(warId, out string cause) ? cause : "";
