@@ -3,6 +3,14 @@ import type { AppSettings } from './ipc/appSettings'
 import type { UpdaterState } from './ipc/updateCore'
 import type { GameStatus } from './ipc/game'
 import type { LegacyFinding } from './ipc/legacy'
+import type { InstallInfo } from './ipc/mods'
+import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
+import type { Diagnostics, ProfilesState } from '../shared/mods'
+
+type Result = { success: boolean; message?: string }
+export type ModsStatusReply = { game: InstallInfo | null; status: ModsStatus | null; running: boolean; busy: string | null; userData: string }
+export type BundledInfo = { folder: string; uid: string; name: string; tier: 'core' | 'expansion'; version: string; description: string }
+export type ModListReply = { mods: ModRow[]; pendingArchives: number; profiles: ProfilesState; activeProfile: string | null; bundled: BundledInfo[] } | null
 
 type FileFilter = { name: string; extensions: string[] }
 
@@ -66,6 +74,35 @@ const api = {
     detect: (removeCode?: boolean): Promise<{ finding: LegacyFinding; steps: string[]; handled: string | null } | null> => ipcRenderer.invoke('legacy:detect', removeCode),
     cleanup: (removeCode?: boolean): Promise<{ success: boolean; message?: string; done?: string[]; failed?: string[] }> => ipcRenderer.invoke('legacy:cleanup', removeCode),
     dismiss: (): Promise<boolean> => ipcRenderer.invoke('legacy:dismiss'),
+  },
+
+  mods: {
+    status: (opts?: { refresh?: boolean; checkOnline?: boolean }): Promise<ModsStatusReply> => ipcRenderer.invoke('mods:status', opts),
+    list: (): Promise<ModListReply> => ipcRenderer.invoke('mods:list'),
+    setEnabled: (changes: { uid: string; enabled: boolean }[]): Promise<Result & { changed?: string[] }> => ipcRenderer.invoke('mods:setEnabled', changes),
+    setup: (): Promise<SetupResult> => ipcRenderer.invoke('mods:setup'),
+    installNml: (): Promise<Result> => ipcRenderer.invoke('mods:installNml'),
+    restoreNml: (): Promise<Result> => ipcRenderer.invoke('mods:restoreNml'),
+    migrateLegacy: (): Promise<Result & { moved?: string[]; conflicts?: string[] }> => ipcRenderer.invoke('mods:migrateLegacy'),
+    // folders null = update every suite mod whose files differ from the app's copy
+    installSuite: (folders: string[] | null, enable?: boolean): Promise<Result & { results?: InstallOutcome[] }> => ipcRenderer.invoke('mods:installSuite', folders, enable),
+    uninstallSuite: (uid: string): Promise<Result & { archivedTo?: string }> => ipcRenderer.invoke('mods:uninstallSuite', uid),
+    applyProfile: (name: string): Promise<Result & { enabled?: string[]; disabled?: string[]; installed?: string[]; missing?: string[] }> => ipcRenderer.invoke('mods:profiles:apply', name),
+    saveProfile: (name: string): Promise<Result> => ipcRenderer.invoke('mods:profiles:save', name),
+    deleteProfile: (name: string): Promise<Result> => ipcRenderer.invoke('mods:profiles:delete', name),
+    bindWorld: (worldKey: string, name: string | null): Promise<Result> => ipcRenderer.invoke('mods:profiles:bindWorld', worldKey, name),
+    importLegacyProfiles: (): Promise<Result & { profiles?: string[]; worlds?: number; unresolved?: string[] }> => ipcRenderer.invoke('mods:profiles:importLegacy'),
+    getSettings: (uid: string): Promise<{ files: ModSettingsFile[]; keyCodes: { name: string; value: number }[] } | null> => ipcRenderer.invoke('mods:settings:get', uid),
+    saveSettings: (uid: string, fileName: string, values: Record<string, unknown>, reset?: boolean): Promise<Result & { errors?: Record<string, string>; values?: Record<string, unknown> }> => ipcRenderer.invoke('mods:settings:save', uid, fileName, values, reset),
+    diagnostics: (): Promise<{ diag: Diagnostics; report: string; logExists: boolean }> => ipcRenderer.invoke('mods:diagnostics'),
+    copyDiagnostics: (): Promise<boolean> => ipcRenderer.invoke('mods:diagnostics:copy'),
+    watchLog: (on: boolean): Promise<boolean> => ipcRenderer.invoke('mods:diagnostics:watch', on),
+    experimentalSeen: (): Promise<boolean> => ipcRenderer.invoke('mods:experimentalSeen'),
+    onBusy: (cb: (label: string | null) => void) => on('mods:busy', cb),
+    onChanged: (cb: () => void) => on('mods:changed', cb),
+    onProgress: (cb: (label: string) => void) => on('mods:progress', cb),
+    onLogChanged: (cb: () => void) => on('mods:logChanged', cb),
+    onAutoUpdated: (cb: (res: AutoUpdateResult) => void) => on('mods:autoUpdated', cb),
   },
 
   diagnostics: {

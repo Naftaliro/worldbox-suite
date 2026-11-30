@@ -5,6 +5,7 @@ import type { AppSettings } from '../../electron/ipc/appSettings'
 import PageHeader from '../components/PageHeader'
 import LegacyCard from '../components/LegacyCard'
 import CopyDiagnosticsButton from '../components/CopyDiagnosticsButton'
+import { useModsStore } from '../store/useModsStore'
 
 type Info = Awaited<ReturnType<typeof window.electronAPI.app.info>>
 
@@ -16,11 +17,16 @@ export default function Settings() {
   const updater = useAppStore(s => s.updater)
   const [info, setInfo] = useState<Info | null>(null)
   const [message, setMessage] = useState('')
+  const modsReply = useModsStore(s => s.status)
+  const refreshMods = useModsStore(s => s.refreshStatus)
 
   useEffect(() => { window.electronAPI.app.info().then(setInfo).catch(() => undefined) }, [])
 
   const save = async (patch: Partial<AppSettings>) => setSettings(await window.electronAPI.settings.set(patch))
-  const refreshGame = async () => setGame(await window.electronAPI.game.status())
+  const refreshGame = async () => {
+    setGame(await window.electronAPI.game.status())
+    await refreshMods({ refresh: true, checkOnline: false })
+  }
 
   const pickGame = async () => {
     setMessage('')
@@ -53,6 +59,12 @@ export default function Settings() {
           >
             <Toggle checked={settings.autoUpdate} onChange={v => void save({ autoUpdate: v })} label="Install updates automatically" />
           </Row>
+          <Row
+            label="Keep the WorldBox Suite mods up to date"
+            hint="After the app updates, its newer suite mods are put into the game the next time WorldBox isn't running. Your mod settings and switched-off mods stay as they are."
+          >
+            <Toggle checked={settings.autoUpdateMods !== false} onChange={v => void save({ autoUpdateMods: v })} label="Keep the WorldBox Suite mods up to date" />
+          </Row>
           <Row label={`Version ${info?.version ?? ''}`} hint={updater.phase === 'ready' ? `Version ${updater.plan?.latestVersion} is ready to go in.` : undefined}>
             <button onClick={() => void window.electronAPI.updater.check()} disabled={updater.phase === 'checking' || updater.phase === 'downloading'} className="btn-outline">
               <RefreshCw size={14} className={updater.phase === 'checking' ? 'animate-spin' : ''} /> Check now
@@ -76,10 +88,14 @@ export default function Settings() {
               ))}
             </div>
           </Row>
-          <Row label="WorldBox folder" hint={game?.gameDir ?? 'Not set. Pick it if WorldBox is somewhere unusual.'} mono={!!game?.gameDir}>
+          <Row
+            label={`WorldBox folder${game?.gameDir ? (game.source === 'settings' ? ' (picked)' : ' (found through Steam)') : ''}`}
+            hint={game?.gameDir ? `${game.gameDir}${modsReply?.game?.others.length ? `  ·  also found: ${modsReply.game.others.join(', ')}` : ''}` : "Not found. Pick it if WorldBox is somewhere unusual."}
+            mono={!!game?.gameDir}
+          >
             <div className="flex gap-2">
               <button onClick={pickGame} className="btn-outline"><FolderSearch size={14} /> Pick</button>
-              {settings.gameDir && <button onClick={resetGame} className="btn-ghost" title="Forget the picked folder"><RotateCcw size={14} /></button>}
+              {settings.gameDir && <button onClick={resetGame} className="btn-ghost" title="Forget the picked folder and find it through Steam again"><RotateCcw size={14} /></button>}
             </div>
           </Row>
           {message && <p className="text-xs text-wb-red px-4 pb-3" role="alert">{message}</p>}

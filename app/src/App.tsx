@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useAppStore } from './store/useAppStore'
+import { useModsStore } from './store/useModsStore'
 import TitleBar from './components/TitleBar'
 import Sidebar from './components/Sidebar'
 import UpdateBanner from './components/UpdateBanner'
@@ -25,9 +26,25 @@ export default function App() {
       st.setUpdater(updater)
       setReady(true)
     }).catch(() => setReady(true))
+    // mods status asks GitHub about NeoModLoader, so it isn't waited for
+    // and it's what finds the game through Steam, so the game status is read again after it
+    void useModsStore.getState().refreshStatus()
+      .then(() => api.game.status()).then(g => useAppStore.getState().setGame(g))
+      .catch(() => undefined)
+    const mods = useModsStore.getState
     const unsubs = [
       api.updater.onState(s => useAppStore.getState().setUpdater(s)),
-      api.game.onRunning(r => useAppStore.getState().setGameRunning(r)),
+      api.game.onRunning(r => {
+        useAppStore.getState().setGameRunning(r)
+        // a game session writes a new Player.log (Experimental Mode, mod health)
+        if (!r) setTimeout(() => void mods().refreshStatus({ checkOnline: false }), 2000)
+      }),
+      api.mods.onBusy(label => mods().setBusy(label)),
+      api.mods.onAutoUpdated(res => {
+        mods().setAutoUpdated(res)
+        void mods().refreshStatus({ checkOnline: false })
+        void mods().refreshList()
+      }),
     ]
     return () => unsubs.forEach(fn => fn())
   }, [])
