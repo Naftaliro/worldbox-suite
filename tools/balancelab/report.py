@@ -61,6 +61,7 @@ class RunSummary:
     fps_mean: float = 0.0
     worst_frame_ms: float = 0.0
     errors: int = 0
+    alien_threat_share: float = 0.0
     flags: list[str] = field(default_factory=list)
 
     @property
@@ -116,6 +117,8 @@ def fill(s: RunSummary, rows: list[dict], run: dict) -> None:
         fps = [_f(r["fps_avg"]) for r in rows if _f(r["fps_avg"]) > 0]
         s.fps_mean = round(statistics.mean(fps), 1) if fps else 0.0
         s.worst_frame_ms = max(_f(r["frame_worst_ms"]) for r in rows)
+        threat = [str(r.get("alien_threat", "")).lower() == "true" for r in rows if "alien_threat" in r]
+        s.alien_threat_share = round(sum(threat) / len(threat), 2) if threat else 0.0
 
     wars = run.get("wars", [])
     start_year = int(run.get("start_year", 0) or 0)
@@ -191,6 +194,8 @@ def flags(s: RunSummary) -> list[str]:
         out.append(f"tier 3 sweep: {s.tier_end[3]} of {sum(s.tier_end)} kingdoms at tier 3")
     if s.warden_wars >= 3 and s.warden_wars_lost / max(1, s.warden_wars) > 0.5:
         out.append(f"Wardens lose {s.warden_wars_lost} of {s.warden_wars} wars")
+    if s.alien_threat_share >= 0.5:
+        out.append(f"alien coalition active {s.alien_threat_share:.0%} of the time (no wars between non-alien realms)")
     if s.fps_mean and s.fps_mean < 20:
         out.append(f"slow: {s.fps_mean} fps on average")
     if s.errors:

@@ -295,6 +295,7 @@ namespace BalanceLabQA
             "spies_dispatched", "spies_caught", "coups", "peaceful_takeovers",
             "living_founded", "ma_tier0", "ma_tier1", "ma_tier2", "ma_tier3", "ma_vehicles",
             "era1", "era2", "era3", "era4", "era5", "governments", "guard_removed", "capacity_blocked",
+            "alien_threat", "alien_invaders", "wild_top",
         };
 
         private void Sample()
@@ -304,11 +305,16 @@ namespace BalanceLabQA
             int year = world.map_stats.history_current_year;
             var units = world.units.units_only_alive;
             int civUnits = 0, wildUnits = 0, vehicles = 0;
+            var wildBySpecies = new Dictionary<string, int>();
             foreach (var a in units)
             {
                 if (a?.asset == null) continue;
                 if (a.kingdom != null && a.kingdom.isCiv()) civUnits++;
-                else if (!a.asset.is_boat) wildUnits++;
+                else if (!a.asset.is_boat)
+                {
+                    wildUnits++;
+                    wildBySpecies[a.asset.id] = (wildBySpecies.TryGetValue(a.asset.id, out int wn) ? wn : 0) + 1;
+                }
                 if (a.asset.id != null && a.asset.id.StartsWith("modern_")) vehicles++;
             }
 
@@ -413,6 +419,8 @@ namespace BalanceLabQA
                 eras[1].ToString(Inv), eras[2].ToString(Inv), eras[3].ToString(Inv), eras[4].ToString(Inv), eras[5].ToString(Inv),
                 Csv(string.Join(" ", govs.OrderBy(kv => kv.Key).Select(kv => $"{kv.Key}={kv.Value}"))),
                 Stat("CoreScale.PopulationGuard", "TotalRemoved"), Stat("CoreScale.CarryingCapacity", "BirthsBlocked"),
+                Stat("ApexFactions.AlienThreatSystem", "IsAlienThreatActive"), Stat("ApexFactions.AlienThreatSystem", "ActiveAlienUnits"),
+                Csv(string.Join(" ", wildBySpecies.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key}={kv.Value}"))),
             };
             _csv?.WriteLine(string.Join(",", row));
             _csv?.Flush();

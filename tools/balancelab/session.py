@@ -23,8 +23,8 @@ def _log(msg: str) -> None:
 def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: float = 0, deploy_from_repo: bool = True, after: list[Path] | None = None) -> Path:
     label = session["label"]
     profile = session.get("profile", "classic")
-    if profile not in ("classic", "modern"):
-        raise ValueError("profile must be 'classic' or 'modern'")
+    if profile not in ("classic", "modern", "vanilla"):
+        raise ValueError("profile must be 'classic', 'modern' or 'vanilla'")
     # don't even queue for the lock until these files exist (e.g. another job's "done" marker)
     if after:
         _log("waiting for: " + ", ".join(str(p) for p in after))
@@ -64,11 +64,12 @@ def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: floa
             deploy.deploy_suite(env, folders)
             _log(f"deployed {len(folders)} suite mods from the repo")
         uids = {f: deploy.mod_uid(env.mods_dir / f / "mod.json") for f in SUITE_FOLDERS if (env.mods_dir / f / "mod.json").is_file()}
-        disabled = {uid: False for f, uid in uids.items()}
+        # vanilla: every suite mod off (only the harness runs), the baseline the suite is measured against
+        disabled = {uid: profile == "vanilla" for f, uid in uids.items()}
         if "ModernAge" in uids:
             disabled[uids["ModernAge"]] = profile != "modern"
         deploy.set_records(env, disabled, recompile=list(uids.values()) if deploy_from_repo else [])
-        touched = deploy.apply_preset(env, session.get("preset", "classic"), session.get("overrides"))
+        touched = [] if profile == "vanilla" else deploy.apply_preset(env, session.get("preset", "classic"), session.get("overrides"))
         _log(f"preset {session.get('preset', 'classic')} -> {len(touched)} settings files")
         deploy.deploy_harness(env, request)
 
