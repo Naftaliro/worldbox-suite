@@ -51,6 +51,7 @@ namespace ApexFactions
             "assimilator", "bioblob"
         };
 
+        private static readonly System.Reflection.FieldInfo CachedEnemiesField = AccessTools.Field(typeof(KingdomAsset), "_cached_enemies");
         private static readonly AccessTools.FieldRef<Actor, ActorData> ActorDataRef = InitActorDataRef();
 
         private static AccessTools.FieldRef<Actor, ActorData> InitActorDataRef()
@@ -172,7 +173,8 @@ namespace ApexFactions
                 k.units_always_looking_for_enemies = false;
                 k.nature = false;
                 k.concept = false;
-                k._cached_enemies?.Clear();
+                // its enemy cache is private and may be shared with the wild kingdom it was copied from
+                try { CachedEnemiesField?.SetValue(k, new Dictionary<int, int>()); } catch { }
             }
 
             a.kingdom_id_civilization = cloneId;
@@ -421,9 +423,10 @@ namespace ApexFactions
 
                     int joined = 0;
                     var candidates = new List<Actor>();
+                    int looked = 0;
                     foreach (Actor u in asset.units)
                     {
-                        if (candidates.Count >= perCity * 2) break;
+                        if (candidates.Count >= perCity * 2 || ++looked > 6000) break;
                         if (!IsWildAndPlaceable(u)) continue;
                         float dx = u.current_tile.x - ct.x, dy = u.current_tile.y - ct.y;
                         if (dx * dx + dy * dy <= radSq) candidates.Add(u);

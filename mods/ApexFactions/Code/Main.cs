@@ -31,6 +31,7 @@ namespace ApexFactions
         private object _lastWorldStats;
         private double _lastWorldTime = -1;
         private Vector2 _creatureScroll;
+        private static readonly FieldInfo MapStatsField = AccessTools.Field(typeof(MapBox), "map_stats");
 
         private Rect _windowRect = new Rect(640, 200, 420, 500);
         private Vector2 _rulesScroll;
@@ -353,7 +354,7 @@ namespace ApexFactions
         {
             var world = MapBox.instance;
             if (world == null) return;
-            object stats = world.map_stats;
+            object stats = MapStatsField != null ? MapStatsField.GetValue(world) : null;
             double t = world.getCurWorldTime();
             bool changed = (_lastWorldStats != null && !ReferenceEquals(stats, _lastWorldStats)) ||
                            (_lastWorldTime >= 0 && t + 1.0 < _lastWorldTime);
