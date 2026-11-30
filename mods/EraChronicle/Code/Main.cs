@@ -138,6 +138,10 @@ namespace EraChronicle
         private string _trackedWorldName;
         private int _lastSeenYear = int.MinValue;
         private bool _seedErasSilently = true;
+        // Set while the game is loading a world; the first pass after that treats it as a new world.
+        // A world loads over several frames, and a pass in the middle of it sees kingdoms without
+        // their cities, so it would seed low eras and then "advance" them a moment later.
+        private bool _worldLoadSeen = false;
         private Rect _windowRect = new Rect(360, 320, 330, 315);
 
         public ModDeclare GetDeclaration() => _declare;
@@ -216,7 +220,18 @@ namespace EraChronicle
                 ToggleHud();
             }
 
-            if (Config.paused || MapBox.instance == null) return;
+            if (!Config.game_loaded || MapBox.instance == null || SmoothLoader.isLoading() || SaveManager.isLoadingSaveAnimationActive())
+            {
+                _worldLoadSeen = true;
+                return;
+            }
+            if (_worldLoadSeen)
+            {
+                _worldLoadSeen = false;
+                _trackedStats = null; // next pass starts fresh for whatever world just loaded
+                _pollTimer = 0f;
+            }
+            if (Config.paused) return;
 
             _pollTimer += Time.deltaTime;
             if (_pollTimer < 2.0f) return;
