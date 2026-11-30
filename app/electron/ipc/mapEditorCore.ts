@@ -34,6 +34,7 @@ import {
   type SaveData,
   type TileChange,
 } from '../../shared/wbox'
+import { KNOWN_SPECIES, applyLifeEdits, checkLifeEdits, speciesInWorld, standable, type LifeEdit } from '../../shared/wbox/life'
 import {
   BLANK_FILLS,
   MAX_BLANK_CHUNKS,
@@ -46,6 +47,7 @@ import {
   type OpenChoices,
   type SaveResult,
   type SourceLabel,
+  type SpeciesChoice,
   type StitchPreview,
   type StitchRequest,
 } from './mapEditorTypes'
@@ -59,6 +61,7 @@ export type CoreSource =
   | { kind: 'template'; id: string }
   | { kind: 'file'; path: string }
   | { kind: 'blank'; widthChunks: number; heightChunks: number; fill: string }
+  | { kind: 'cells'; name: string; width: number; height: number; palette: string[]; cells: Uint16Array }
 
 export type CoreTarget = { kind: 'slot'; slot: number } | { kind: 'file'; path: string }
 
@@ -68,6 +71,7 @@ export interface CoreSaveRequest {
   name: string
   palette: string[]
   cells: Uint16Array
+  life?: LifeEdit[]
 }
 
 export interface CorePaths {
@@ -211,6 +215,14 @@ export function statsOf(data: SaveData, townBuildings: number): MapStatsSummary 
   }
 }
 
+/** What the life tools can place: the world's own species first, then the game's others */
+export function speciesChoices(data: SaveData): SpeciesChoice[] {
+  const own: SpeciesChoice[] = speciesInWorld(data).map(s => ({ id: s.id, units: s.units, civ: s.civ, kingdoms: s.kingdoms }))
+  const seen = new Set(own.map(s => s.id))
+  for (const id of KNOWN_SPECIES) if (!seen.has(id)) own.push({ id, units: 0, civ: 0, kingdoms: 0 })
+  return own
+}
+
 export function buildDocument(docId: number, data: SaveData, grid: TileGrid, source: SourceLabel): MapDocument {
   const overlays = buildOverlays(data, grid.width, grid.height)
   const stats = statsOf(data, overlays.buildings.length)
@@ -227,6 +239,7 @@ export function buildDocument(docId: number, data: SaveData, grid: TileGrid, sou
     stats,
     fire: (data.fire ?? []).length,
     frozen: (data.frozen_tiles ?? []).length,
+    species: speciesChoices(data),
   }
 }
 
@@ -357,6 +370,14 @@ export function loadSource(src: CoreSource, paths: CorePaths): LoadedWorld {
       const grid = TileGrid.filled(w * CHUNK_SIZE, h * CHUNK_SIZE, src.fill)
       return { data: assembleBlankSave('New World', grid), label: { kind: 'blank', label: 'New world' } }
     }
+    case 'cells': {
+      const { width, height } = src
+      const ok = (n: number) => Number.isInteger(n) && n >= CHUNK_SIZE && n % CHUNK_SIZE === 0 && n <= MAX_BLANK_CHUNKS * CHUNK_SIZE
+      if (!ok(width) || !ok(height)) throw new Error(`A new world is 1 to ${MAX_BLANK_CHUNKS} chunks on each side`)
+      const grid = gridFromPage(width, height, src.palette, src.cells)
+      const name = String(src.name ?? '').trim().slice(0, 80) || 'New World'
+      return { data: assembleBlankSave(name, grid), label: { kind: 'cells', label: 'From a picture' } }
+    }
   }
 }
 
@@ -455,18 +476,30 @@ export class MapEditorSession {
     // work on a copy, so a refused save leaves the open world as it was. A shallow one is
     // enough: renaming replaces mapStats.name and commitTiles assigns new tile arrays and
     // fire/frost lists rather than changing the old ones (a deep copy of a giant world is slow)
-    const data: SaveData = { ...cur.data, mapStats: { ...(cur.data.mapStats ?? {}) } }
+    let data: SaveData = { ...cur.data, mapStats: { ...(cur.data.mapStats ?? {}) } }
     const name = String(req.name ?? '').trim()
     if (name) renameWorld(data, name.slice(0, 80))
     commitTiles(data, grid, [repaintedCells(cur.grid, grid)])
-    const problems = newProblems(cur.baseline, verifySave(data))
-    if (problems.length) return { success: false, message: 'The edited world failed its integrity check, so nothing was written.', problems }
+    let life: SaveResult['life']
+    let data2 = data
+    const edits = checkLifeEdits(req.life, grid.width, grid.height)
+    if (edits.length) {
+      // life edits change records all over the world (cities, kings, families...): work on a full
+      // copy so a refused save still leaves the open world exactly as it was
+      data2 = structuredClone(data)
+      life = applyLifeEdits(data2, edits, (x, y) => grid.inBounds(x, y) && standable(grid.get(x, y)))
+    }
+    const problems = newProblems(cur.baseline, verifySave(data2))
+    if (problems.length) return { success: false, message: 'The edited world failed its integrity check, so nothing was written.', problems, life }
+    // the reloaded document, when life edits changed what's on the map
+    const changedLife = !!life && (life.added > 0 || life.removed > 0 || life.cities > 0)
+    data = data2
 
     if (req.target.kind === 'file') {
       writeWboxFile(data, req.target.path)
       cur.data = data
       cur.grid = grid
-      return { success: true, where: basename(req.target.path), source: cur.label }
+      return { success: true, where: basename(req.target.path), source: cur.label, life, doc: changedLife ? buildDocument(cur.docId, data, grid, cur.label) : undefined }
     }
     const slot = req.target.slot
     // the history database belongs to the world that was in the slot: keep it only when this is
@@ -500,6 +533,8 @@ export class MapEditorSession {
       snapshot: res.snapshot?.dir ?? null,
       removedStats: res.removedStats,
       source: cur.label,
+      life,
+      doc: changedLife ? buildDocument(cur.docId, data, grid, cur.label) : undefined,
     }
   }
 
