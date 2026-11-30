@@ -129,6 +129,19 @@ namespace ApexFactions
             _legendary = legendary;
         }
 
+        /// <summary>Hard check at the moment a baby would be made: the realm is at (or over) its cap</summary>
+        public static bool AtCap(Subspecies sub)
+        {
+            var settings = Main.Settings;
+            if (settings == null || sub == null) return false;
+            int cap = settings.AscendedRealmMaxPopulation;
+            if (cap <= 0) return false;
+            var counts = _counts;
+            if (counts.Count == 0 || !counts.TryGetValue(sub.id, out int n) || n < cap) return false;
+            BirthsBlocked++;
+            return true;
+        }
+
         public static bool ShouldBlockBirth(Subspecies sub)
         {
             var settings = Main.Settings;
@@ -211,6 +224,38 @@ namespace ApexFactions
             }
             catch { }
         }
+    }
+
+    // And where babies are actually made: a realm already at its cap kept growing to ~1.5x through
+    // pregnancies started earlier and births that skip the checks above (Balance Lab: cap 120, 185).
+    // Only the methods that return nothing are gated, so no caller is ever handed a missing baby; a
+    // skipped pregnancy simply ends without one.
+    [HarmonyPatch]
+    public static class AscendedRealmBirthGate
+    {
+        private static bool Allow(Actor parent)
+        {
+            try { return parent == null || !AscendedRealms.AtCap(parent.subspecies); }
+            catch { return true; }
+        }
+
+        [HarmonyPrefix, HarmonyPatch(typeof(BabyMaker), nameof(BabyMaker.makeBabiesViaSexual))]
+        private static bool Sexual(Actor pParentA) => Allow(pParentA);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(BabyMaker), nameof(BabyMaker.makeBabyFromPregnancy))]
+        private static bool Pregnancy(Actor pActor) => Allow(pActor);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(BabyMaker), nameof(BabyMaker.makeBabyViaParthenogenesis))]
+        private static bool Parthenogenesis(Actor pActor) => Allow(pActor);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(BabyMaker), nameof(BabyMaker.startSoulborneBirth))]
+        private static bool Soulborne(Actor pActor) => Allow(pActor);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(BabyMaker), nameof(BabyMaker.startMiracleBirth))]
+        private static bool Miracle(Actor pActor) => Allow(pActor);
+
+        [HarmonyPrefix, HarmonyPatch(typeof(BabyMaker), nameof(BabyMaker.spawnBabyFromSpore))]
+        private static bool Spore(Actor pActor) => Allow(pActor);
     }
 
     [HarmonyPatch(typeof(Subspecies), nameof(Subspecies.hasReachedPopulationLimit))]
