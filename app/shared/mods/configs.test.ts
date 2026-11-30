@@ -50,6 +50,12 @@ describe('config schemas from the suite source', () => {
     expect(cluster).toMatchObject({ min: 4, max: 25, default: 10 })
     expect(apex.fields.find(x => x.name === 'AnimalFoundingPreset')?.choices).toEqual(['AllEligible', 'ApexAndSmart', 'Custom'])
     expect(apex.fields.find(x => x.name === 'SpeciesAllowed')?.type).toBe('map')
+
+    // Living Kingdoms settings show up in the editor with their ranges
+    expect(apex.fields.find(x => x.name === 'EnableLivingKingdoms')).toMatchObject({ type: 'bool', default: true })
+    expect(apex.fields.find(x => x.name === 'CreatureClusterSize')).toMatchObject({ min: 3, max: 25, default: 8 })
+    expect(apex.fields.find(x => x.name === 'MaxLivingKingdoms')).toMatchObject({ min: 5, max: 200, default: 40 })
+    expect(apex.fields.find(x => x.name === 'CreatureAllowed')?.type).toBe('map')
   })
 
   it('handles enums declared in another file and implicit enum values', () => {
