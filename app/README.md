@@ -1,0 +1,46 @@
+# WorldBox Studio (desktop app)
+
+Electron + React + TypeScript + Vite + Tailwind + Zustand. Catppuccin Mocha, dark only.
+
+```bash
+npm install
+npm run dev          # the app with live reload
+npm test             # vitest
+npm run typecheck
+npm run build:win    # or build:mac / build:linux, into release/
+```
+
+## Layout
+
+- `electron/main.ts` – the window, single-instance lock, navigation lockdown, dialogs
+- `electron/preload.ts` – the only API the page gets (`window.electronAPI`); its type is the page's type too
+- `electron/ipc/` – one file per area. `*Core.ts` files have no Electron in them and are what the tests cover
+  - `updateCore.ts`, `updateController.ts`, `updater.ts`, `winScripts.ts` – updates from this repo's GitHub releases
+  - `game.ts`, `gameCore.ts` – Play (through Steam, or the game's program) and "is WorldBox running"
+  - `legacy.ts`, `legacyIpc.ts` – finds and cleans up the old PowerShell/Python install
+  - `allowedPaths.ts` – which folders the page may open
+- `shared/` – pure TypeScript used by both sides (save files, mods)
+- `src/` – the page: `App.tsx`, `pages/`, `components/`, `store/useAppStore.ts`
+- `scripts/make-icon.mjs` – `build/icon.png` from SuiteHub's 64×64 icon, scaled 8× nearest-neighbour
+
+## Security model
+
+- The page has no Node, runs sandboxed with context isolation, and can only load the app's own files (CSP in `vite.config.mts`, `will-navigate` and `setWindowOpenHandler` in `main.ts`). Web links open in the browser.
+- No local web server. Everything goes through fixed IPC channels that check their arguments.
+- Every permission request (camera, notifications, ...) is refused and the window can't download files (`ipc/session.ts`).
+- "Open folder" only opens folders inside the app's own, WorldBox's data folder, the game folder, or a folder the user picked.
+
+## Updates and releases
+
+Releases are tagged `vX.Y.Z` and the tag has to match `package.json`'s version. `.github/workflows/app.yml` builds Windows, macOS and Linux and makes a draft release; the Windows files are signed with Microsoft Artifact Signing (Mitchell Berg).
+
+How each copy updates:
+
+| Copy | How |
+| --- | --- |
+| Windows, installed | downloads the new `WorldBox-Studio-Setup-x.y.z.exe` in the background, checks it's an NSIS installer validly signed and timestamped by Mitchell Berg through Artifact Signing, and runs it silently when the app closes (or right away with "Restart to update") |
+| Windows, portable zip | on request: downloads the zip, unpacks it, checks every exe/dll signature, and copies it over after the app closes |
+| Linux AppImage | downloads the new AppImage next to the running one, checks it against `latest-linux.yml`'s sha512, swaps it in |
+| macOS, `.deb` | shows the update and links the release page |
+
+Automatic updates can be turned off in Settings.
