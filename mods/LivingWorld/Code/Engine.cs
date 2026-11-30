@@ -20,6 +20,11 @@ namespace LivingWorld
         public static int YearNow { get; private set; }
         public static int LandTiles { get; private set; } = 20000;
         public static int TilesChangedThisSession { get; private set; }
+        /// <summary>Total real time LivingWorld has spent in its frame update, and the frames counted.</summary>
+        public static double TotalMs { get; private set; }
+        public static long TotalFrames { get; private set; }
+        public static double WorstMs { get; private set; }
+        private static readonly Stopwatch FrameClock = new Stopwatch();
 
         private static double _lastWorldTime = -1;
         private static float _yearAccum;
@@ -69,6 +74,11 @@ namespace LivingWorld
             try { _lastWorldTime = world.getCurWorldTime(); } catch { _lastWorldTime = -1; }
         }
 
+        public static void RefreshLand(MapBox world)
+        {
+            LandTiles = EstimateLand(world);
+        }
+
         private static int EstimateLand(MapBox world)
         {
             int w = MapBox.width, h = MapBox.height;
@@ -94,6 +104,22 @@ namespace LivingWorld
         }
 
         public static void Tick()
+        {
+            FrameClock.Restart();
+            try
+            {
+                TickInner();
+            }
+            finally
+            {
+                double ms = FrameClock.Elapsed.TotalMilliseconds;
+                TotalMs += ms;
+                TotalFrames++;
+                if (ms > WorstMs) WorstMs = ms;
+            }
+        }
+
+        private static void TickInner()
         {
             LivingWorldConfig cfg = Main.Settings;
             MapBox world = MapBox.instance;

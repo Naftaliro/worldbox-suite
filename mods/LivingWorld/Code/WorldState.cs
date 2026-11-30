@@ -224,6 +224,13 @@ namespace LivingWorld
 
         public static bool Ready => Current != null && _boundStats != null;
 
+        /// <summary>
+        /// False from MapBox.clearWorld until the game calls finishMakingWorld (the last step of
+        /// both loading and generating). A load that fails halfway never gets there, so nothing
+        /// is ever done to a half-built world.
+        /// </summary>
+        public static bool WorldReady { get; set; } = true;
+
         public static void Reset()
         {
             Current = null;
@@ -233,6 +240,7 @@ namespace LivingWorld
         /// <summary>Called every frame; cheap unless the world changed.</summary>
         public static bool EnsureBound(MapBox world)
         {
+            if (!WorldReady) return false;
             MapStats stats = TileKit.Stats(world);
             if (stats == null) return false;
             if (ReferenceEquals(stats, _boundStats) && Current != null) return true;

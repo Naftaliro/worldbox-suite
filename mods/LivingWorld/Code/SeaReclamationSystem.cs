@@ -214,7 +214,7 @@ namespace LivingWorld
                     Id = s.NextIslandId++,
                     CityId = city.id,
                     KingdomId = k.id,
-                    Name = Loc.F("lw_island_name", "{0} Isle", city.name),
+                    Name = UniqueIslandName(s, Loc.F("lw_island_name", "{0} Isle", city.name)),
                     SeedTileId = seed.tile_id,
                     TargetTiles = rng.Next(Math.Min(6, cfg.IslandMaxTiles), cfg.IslandMaxTiles + 1),
                     StartedYear = Engine.YearNow,
@@ -225,6 +225,19 @@ namespace LivingWorld
                 return true;
             }
             return false;
+        }
+
+        private static string UniqueIslandName(WorldState s, string name)
+        {
+            string[] numerals = { "", " II", " III", " IV", " V", " VI", " VII", " VIII", " IX", " X" };
+            for (int i = 0; i < numerals.Length; i++)
+            {
+                string candidate = name + numerals[i];
+                bool taken = false;
+                foreach (var isl in s.Islands) if (isl.Name == candidate) { taken = true; break; }
+                if (!taken) return candidate;
+            }
+            return name + " " + s.NextIslandId;
         }
 
         private static bool GoodSeed(MapBox world, WorldTile seed)
@@ -248,6 +261,8 @@ namespace LivingWorld
         public static int GrowIslands(MapBox world, WorldState s, LivingWorldConfig cfg, System.Random rng, Dictionary<long, City> cities, int budget)
         {
             int changed = 0;
+            // islands that stalled before they were more than a sandbar don't count as islands
+            s.Islands.RemoveAll(i => i.Finished && i.LandTiles < 3);
             foreach (IslandProject isl in s.Islands)
             {
                 if (isl.Finished || changed >= budget) continue;

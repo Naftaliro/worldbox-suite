@@ -133,6 +133,7 @@ namespace LivingWorld
                 s.PhaseEndYear = year + cfg.CalmYearsMin;
                 return;
             }
+            Engine.RefreshLand(world);
             int length = rng.Next(cfg.EraYearsMin, cfg.EraYearsMax + 1);
             s.Era = era;
             s.Phase = ClimatePhase.Advancing;
@@ -298,10 +299,16 @@ namespace LivingWorld
         /// </summary>
         private static WorldTile PickCandidate(MapBox world, WorldState s, System.Random rng)
         {
-            if (Anchors.Count > 0 && rng.NextDouble() < 0.85)
+            // walk the front: a tile next to one the era already reached that it can still take
+            for (int tries = 0; tries < 3 && Anchors.Count > 0 && rng.NextDouble() < 0.9; tries++)
             {
-                WorldTile a = TileKit.TileById(world, Anchors[rng.Next(Anchors.Count)]);
-                if (a != null) return TileKit.RandomNeighbour(world, a, rng, rng.NextDouble() < 0.7 ? 1 : 2);
+                int ai = rng.Next(Anchors.Count);
+                WorldTile a = TileKit.TileById(world, Anchors[ai]);
+                WorldTile n = a != null ? ConvertibleNeighbour(world, s.Era, a, rng) : null;
+                if (n != null) return n;
+                // nothing left to take around it: drop it from the front
+                Anchors[ai] = Anchors[Anchors.Count - 1];
+                Anchors.RemoveAt(Anchors.Count - 1);
             }
             int w = MapBox.width, h = MapBox.height;
             if (w <= 0 || h <= 0) return null;
@@ -317,6 +324,49 @@ namespace LivingWorld
                 }
                 default:
                     return world.GetTile(rng.Next(w), rng.Next(h));
+            }
+        }
+
+        private static readonly int[] RingX = { 1, 1, 0, -1, -1, -1, 0, 1 };
+        private static readonly int[] RingY = { 0, 1, 1, 1, 0, -1, -1, -1 };
+
+        private static WorldTile ConvertibleNeighbour(MapBox world, ClimateEra era, WorldTile a, System.Random rng)
+        {
+            int start = rng.Next(8);
+            for (int k = 0; k < 8; k++)
+            {
+                int i = (start + k) & 7;
+                WorldTile n = world.GetTile(a.x + RingX[i], a.y + RingY[i]);
+                if (Convertible(era, n)) return n;
+            }
+            return null;
+        }
+
+        /// <summary>Could this era still change this tile (ignoring its neighbours)?</summary>
+        private static bool Convertible(ClimateEra era, WorldTile t)
+        {
+            if (!OpenSoil(t)) return false;
+            string b = TileKit.BiomeOf(t);
+            switch (era)
+            {
+                case ClimateEra.IceAge: return b == null || IsTemperate(b);
+                case ClimateEra.Drought: return b == null || IsTemperate(b) || b == "savanna";
+                case ClimateEra.Volcanic: return b == null || IsTemperate(b) || b == "desert";
+                case ClimateEra.Verdant: return b == "wasteland" || b == "desert" || b == "savanna";
+                default: return false;
+            }
+        }
+
+        /// <summary>Keep an era-type tile on the front only if it borders land the era can still take.</summary>
+        private static void AddFrontier(MapBox world, ClimateEra era, WorldTile t)
+        {
+            for (int i = 0; i < 8; i++)
+            {
+                if (Convertible(era, world.GetTile(t.x + RingX[i], t.y + RingY[i])))
+                {
+                    AddAnchor(t.tile_id);
+                    return;
+                }
             }
         }
 
@@ -355,7 +405,7 @@ namespace LivingWorld
         {
             if (!OpenSoil(t)) return false;
             string b = TileKit.BiomeOf(t);
-            if (b == "permafrost") { AddAnchor(t.tile_id); return false; }
+            if (b == "permafrost") { AddFrontier(world, s.Era, t); return false; }
             if (b != null && !IsTemperate(b)) return false;
             bool front = TileKit.CountRing(world, t, n => TileKit.BiomeOf(n) == "permafrost") > 0;
             bool polar = t.y < 3 || t.y >= MapBox.height - 3;
@@ -371,7 +421,7 @@ namespace LivingWorld
         {
             if (!OpenSoil(t)) return false;
             string b = TileKit.BiomeOf(t);
-            if (b == "desert") { AddAnchor(t.tile_id); return false; }
+            if (b == "desert") { AddFrontier(world, s.Era, t); return false; }
             if (b != "savanna" && !IsTemperate(b) && b != null) return false;
             int dry = TileKit.CountRing(world, t, n => { string nb = TileKit.BiomeOf(n); return nb == "desert" || nb == "savanna"; });
             bool desertNext = TileKit.CountRing(world, t, n => TileKit.BiomeOf(n) == "desert") > 0;
@@ -391,13 +441,13 @@ namespace LivingWorld
             if (t == null) return false;
             if (t.Type != null && (t.Type.lava || t.Type.mountains || t.Type.summit))
             {
-                AddAnchor(t.tile_id);
+                AddFrontier(world, s.Era, t);
                 return false;
             }
             if (!OpenSoil(t)) return false;
             string b = TileKit.BiomeOf(t);
-            if (b == "infernal") { AddAnchor(t.tile_id); return false; }
-            if (b == "wasteland") { AddAnchor(t.tile_id); return false; }
+            if (b == "infernal") { AddFrontier(world, s.Era, t); return false; }
+            if (b == "wasteland") { AddFrontier(world, s.Era, t); return false; }
             if (b != null && !IsTemperate(b) && b != "desert") return false;
             int hot = TileKit.CountRing(world, t, n => n?.Type != null && (n.Type.lava || n.Type.mountains || n.Type.summit || TileKit.BiomeOf(n) == "infernal"));
             int ash = TileKit.CountRing(world, t, n => TileKit.BiomeOf(n) == "wasteland");
@@ -418,7 +468,7 @@ namespace LivingWorld
             if (b == "wasteland") target = "grass";
             else if (b == "desert" && TileKit.CountOrthogonal(world, t, n => IsTemperate(TileKit.BiomeOf(n))) >= 2) target = "savanna";
             else if (b == "savanna" && TileKit.CountOrthogonal(world, t, n => TileKit.BiomeOf(n) == "grass") >= 3) target = "grass";
-            else if (IsTemperate(b)) { AddAnchor(t.tile_id); return false; }
+            else if (IsTemperate(b)) { AddFrontier(world, s.Era, t); return false; }
             if (target == null) return false;
             TopTileType top = TileKit.TopFor(target, t);
             if (top == null) return false;

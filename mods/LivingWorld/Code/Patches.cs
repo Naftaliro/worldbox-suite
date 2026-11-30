@@ -15,6 +15,7 @@ namespace LivingWorld
         {
             try
             {
+                WorldStore.WorldReady = false;
                 WorldStore.Reset();
                 Engine.Reset();
             }
@@ -22,6 +23,15 @@ namespace LivingWorld
             {
                 Debug.LogWarning($"[LivingWorld] World reset skipped: {e.Message}");
             }
+        }
+
+        // The last step of both loading a save and generating a world
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.finishMakingWorld))]
+        private static void FinishMakingWorldPostfix()
+        {
+            WorldStore.Reset();
+            WorldStore.WorldReady = true;
         }
     }
 
