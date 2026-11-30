@@ -338,7 +338,8 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
     return { success: true as const, ...res }
   }))
 
-  ipcMain.handle('slots:deleteSnapshot', (_e, id: unknown) => guarded(async () => (deleteSnapshot(snapshotsRoot(), id) ? { success: true as const } : fail('That snapshot is gone.'))))
+  // in line with the writes, so a snapshot can't be deleted while it's being restored
+  ipcMain.handle('slots:deleteSnapshot', (_e, id: unknown) => guarded(() => withSlotWrite(async () => (deleteSnapshot(snapshotsRoot(), id) ? { success: true as const } : fail('That snapshot is gone.')))))
 
   ipcMain.handle('slots:getSettings', () => loadSlotsSettings())
   ipcMain.handle('slots:setSettings', (_e, patch: unknown) => {

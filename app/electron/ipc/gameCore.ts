@@ -40,7 +40,8 @@ export function gameRunningIn(stdout: string, platform: Platform): boolean {
   if (platform === 'win32') return /^"worldbox\.exe",/im.test(stdout)
   return stdout.split(/\r?\n/).some(line => {
     const name = posix.basename(line.trim())
-    // Linux cuts command names at 15 characters: worldbox.x86_64 is exactly 15
-    return /^worldbox(\.x86_64)?$/i.test(name)
+    // Linux cuts command names at 15 characters: worldbox.x86_64 is exactly 15. The Windows
+    // build under Proton/Wine shows up as worldbox.exe
+    return /^worldbox(\.x86_64|\.exe)?$/i.test(name)
   })
 }

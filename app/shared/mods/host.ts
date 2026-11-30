@@ -39,7 +39,8 @@ export function parseRegQuery(stdout: string, value: string): string | null {
 export const GAME_PROCESS_NAMES: Record<Platform, string[]> = {
   win32: ['worldbox.exe'],
   darwin: ['worldbox'],
-  linux: ['worldbox', 'worldbox.x86_64'],
+  // the Windows build under Proton/Wine runs as worldbox.exe
+  linux: ['worldbox', 'worldbox.x86_64', 'worldbox.exe'],
 }
 
 /** Does `tasklist /FO CSV /NH` (Windows) or `ps -A -o comm=` (Unix) output list the game? */
