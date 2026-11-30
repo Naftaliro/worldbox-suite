@@ -2,6 +2,18 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## unreleased
+
+### mods
+
+* **new core mod: LivingWorld** (`Alt+L`), a world that keeps changing over the centuries:
+  * **climate eras:** ice ages, great droughts, volcanic eras and verdant ages roll across the world every century or two. each spreads from where it would naturally start (the poles, existing deserts, lava and mountains) as a moving front, holds, then fades and hands every tile back the way it came. a verdant age heals ruined land for good. only open soil changes: houses, farms, roads and walls never do, and special biomes stay put. habitats move with the biomes, so cold creatures thrive in an ice age.
+  * **land reclamation:** cities with spare gold fund projects that turn wasteland, corruption, infernal ground, creep and climate damage in and around their land back into fertile soil, a few tiles a year (worse land costs more, with caps per city, kingdom and world).
+  * **sea reclamation:** crowded coastal cities pay stone and wood to fill coves and shallows next to their own land; the new sand turns into soil once land surrounds it. a tile is only filled if the sea around it stays connected, so straits and channels are never cut, and deep ocean is never touched.
+  * **artificial islands:** crowded maritime kingdoms raise small islands in shallow seas near their cities, well clear of other land.
+  * the era, its scars and every project are stored inside the save, and all of it is tunable in the app's mod settings.
+* SuiteHub: a **Living World** toggle on the Suite: Rules bar and an **Advance the Climate** power.
+
 ## 1.0.0
 
 the first desktop release. WorldBox Studio is now a real app for Windows, macOS and Linux and replaces the old Python Studio (the `.bat` launcher, the local web server and the browser window).
