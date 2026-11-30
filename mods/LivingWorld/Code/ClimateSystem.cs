@@ -27,6 +27,7 @@ namespace LivingWorld
         public static void OnWorldBound()
         {
             _eraShotPending = false;
+            _lastSpreadTile = null;
             Anchors.Clear();
             // a reloaded world mid-era: its front is wherever the era already reached
             WorldState s = WorldStore.Current;
@@ -165,11 +166,9 @@ namespace LivingWorld
             _recoveryCredit = 0f;
             Engine.Announce(EndMessage(s.Era), force: true);
             _eraShotPending = false;
-            if (s.Climate.Count > 0)
-            {
-                Companions.TvEvent(EndMessage(s.Era), $"{CountMarks(s, s.Era)} tiles begin to recover",
-                    TileKit.TileById(MapBox.instance, s.Climate[s.Climate.Count - 1].TileId), 55);
-            }
+            WorldTile endAt = s.Climate.Count > 0 ? TileKit.TileById(MapBox.instance, s.Climate[s.Climate.Count - 1].TileId) : _lastSpreadTile;
+            int marks = CountMarks(s, s.Era);
+            Companions.TvEvent(EndMessage(s.Era), marks > 0 ? $"{marks} tiles begin to recover" : $"Year {year}", endAt, 55);
             Companions.Legend("climate_era_end", EraName(s.Era), "", EndMessage(s.Era));
             Debug.Log($"[LivingWorld] Year {year}: {EraName(s.Era)} ends; {CountMarks(s, s.Era)} tiles recover over {cfg.RecoveryYears}y.");
         }
@@ -274,11 +273,10 @@ namespace LivingWorld
                         changed++;
                         _workCredit -= 1f;
                         s.EraChanged++;
-                        if (_eraShotPending && s.Climate.Count > 0)
+                        if (_eraShotPending && _lastSpreadTile != null)
                         {
                             _eraShotPending = false;
-                            Companions.TvEvent(StartMessage(s.Era), $"Year {Engine.YearNow}",
-                                TileKit.TileById(world, s.Climate[s.Climate.Count - 1].TileId), 70);
+                            Companions.TvEvent(StartMessage(s.Era), $"Year {Engine.YearNow}", _lastSpreadTile, 70);
                         }
                         if (s.EraChanged >= s.EraTargetTiles) break;
                     }
@@ -304,15 +302,21 @@ namespace LivingWorld
         {
             WorldTile t = PickCandidate(world, s, rng);
             if (t == null) return false;
+            bool changed;
             switch (s.Era)
             {
-                case ClimateEra.IceAge: return SpreadIce(world, s, rng, t);
-                case ClimateEra.Drought: return SpreadDrought(world, s, rng, t);
-                case ClimateEra.Volcanic: return SpreadVolcanic(world, s, rng, t);
-                case ClimateEra.Verdant: return SpreadVerdant(world, s, rng, t);
-                default: return false;
+                case ClimateEra.IceAge: changed = SpreadIce(world, s, rng, t); break;
+                case ClimateEra.Drought: changed = SpreadDrought(world, s, rng, t); break;
+                case ClimateEra.Volcanic: changed = SpreadVolcanic(world, s, rng, t); break;
+                case ClimateEra.Verdant: changed = SpreadVerdant(world, s, rng, t); break;
+                default: changed = false; break;
             }
+            if (changed) _lastSpreadTile = t;
+            return changed;
         }
+
+        // The last tile any era changed (verdant healing isn't kept as a climate mark), for WorldBox TV
+        private static WorldTile _lastSpreadTile;
 
         /// <summary>
         /// Most candidates come from next to a tile the era already changed (a front), the rest
