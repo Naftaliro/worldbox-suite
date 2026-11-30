@@ -94,6 +94,7 @@ namespace GrandWarfare
         private static MethodInfo _wardenCheckMethod;
         private static bool _wardenCheckResolved;
         private static float _wardenCheckRetryAt;
+        private static int _wardenCheckAttempts;
 
         private static bool _localesRegistered;
         private static bool _traitsRegistered;
@@ -302,6 +303,20 @@ namespace GrandWarfare
                     TryAutoDispatchSpy(world);
                 }
             }
+        }
+
+        public static void ResetWorldState()
+        {
+            ActiveMissions.Clear();
+            EspionageWarCauses.Clear();
+            RecentEvents.Clear();
+            _scandalGrudges.Clear();
+            _originCooldowns.Clear();
+            _pendingOriginKingdomId = -1;
+            _travelTimer = 0f;
+            _missionTimer = 0f;
+            _dispatchTimer = 0f;
+            _cleanupTimer = 0f;
         }
 
         public static string GetWarCause(long warId)
@@ -835,7 +850,9 @@ namespace GrandWarfare
                 m.LastTravelDist = dist;
 
                 bool separatedByOcean = spy.current_tile.region?.island != dest.region?.island;
-                if ((separatedByOcean && m.StalledTravelTicks > 2) || m.StalledTravelTicks > 3)
+                // Never pull a spy out of a boat or building mid-trip; the boat keeps a reference to its passengers
+                bool canStep = !spy.isInsideSomething();
+                if (canStep && ((separatedByOcean && m.StalledTravelTicks > 2) || m.StalledTravelTicks > 3))
                 {
                     float stepLen = Mathf.Min(UnityEngine.Random.Range(4, 7), Mathf.Max(1f, dist - 4f));
                     WorldTile stepTile = FindSafeTravelStepTile(world, spy.current_tile, dx / dist, dy / dist, stepLen);
@@ -1470,9 +1487,15 @@ namespace GrandWarfare
                     _wardenCheckMethod = AccessTools.Method(t, "IsWardenKingdom", new[] { typeof(Kingdom) });
                     _wardenCheckResolved = true;
                 }
+                else if (++_wardenCheckAttempts >= 4)
+                {
+                    // ApexFactions isn't installed. TypeByName scans every loaded assembly (~0.1 s on
+                    // this game), so stop asking instead of stuttering every few seconds forever.
+                    _wardenCheckResolved = true;
+                }
                 else
                 {
-                    _wardenCheckRetryAt = Time.unscaledTime + 5f;
+                    _wardenCheckRetryAt = Time.unscaledTime + 30f * _wardenCheckAttempts;
                 }
             }
 

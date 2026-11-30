@@ -115,6 +115,7 @@ namespace WorldRelics
                 if (tile == null || tile.Type == null || tile.Type.liquid || !tile.Type.ground) continue;
                 if (tile.building != null) continue;
                 if (tile.top_type == TopTileLibrary.road || IsWallTile(tile.top_type)) continue;
+                if (tile.Type.farm_field) continue; // walls never replace a city's farmland
 
                 MapAction.terraformTop(tile, wallType, false);
                 placed++;
@@ -135,7 +136,8 @@ namespace WorldRelics
             var citiesSnapshot = new List<City>(world.cities);
             foreach (City c in citiesSnapshot)
             {
-                if (c != null && c.isAlive() && c.getTile() != null) cities.Add(c);
+                // Only major cities get causeways (same bar as imperial highways)
+                if (c != null && c.isAlive() && c.getTile() != null && c.getPopulationPeople() >= MinPopForBridges) cities.Add(c);
             }
 
             int maxWater = Math.Max(8, cfg.MaxBridgeWaterTiles);
@@ -150,7 +152,7 @@ namespace WorldRelics
                     Kingdom ka = GetCityKingdom(a);
                     Kingdom kb = GetCityKingdom(b);
                     if (ka == null || kb == null) continue;
-                    if (ka.isEnemy(kb)) continue;
+                    if (!IsSameOrAllied(ka, kb)) continue;
 
                     WorldTile ta = a.getTile();
                     WorldTile tb = b.getTile();
@@ -195,6 +197,14 @@ namespace WorldRelics
             // Require an actual water strait of at least 4 tiles
             if (waterSpan.Count < 4) return false;
 
+            // Never raise land under boats or swimmers; try again on a later pass
+            foreach (WorldTile wt in waterSpan)
+            {
+                if (wt.hasUnits()) return false;
+                WorldTile side = world.GetTile(wt.x + 1, wt.y);
+                if (side != null && side.Type != null && side.Type.liquid && side.hasUnits()) return false;
+            }
+
             foreach (WorldTile wt in waterSpan)
             {
                 MapAction.terraformMain(wt, TileLibrary.soil_low, false);
@@ -207,6 +217,24 @@ namespace WorldRelics
                 }
             }
             return true;
+        }
+
+        public const int MinPopForBridges = 45;
+
+        /// <summary>Same kingdom, or members of the same alliance.</summary>
+        public static bool IsSameOrAllied(Kingdom a, Kingdom b)
+        {
+            if (a == null || b == null) return false;
+            if (a == b) return true;
+            try
+            {
+                if (!a.hasAlliance() || !b.hasAlliance()) return false;
+                return a.getAlliance() == b.getAlliance();
+            }
+            catch
+            {
+                return false;
+            }
         }
 
         public static bool IsWallTile(TopTileType top)
@@ -385,6 +413,11 @@ namespace WorldRelics
             return tilesChanged;
         }
 
+        public static void ResetWorldState()
+        {
+            RuinSites.Clear();
+        }
+
         public static string StageLabel(FallenRuinSite site)
         {
             int age = Math.Max(0, CurrentYear() - site.FallYear);
@@ -392,6 +425,29 @@ namespace WorldRelics
             if (site.LastWeatheredStage == 2) return $"{age}y — Mossy Ruins";
             if (site.LastWeatheredStage == 1) return $"{age}y — Cracked Ancient";
             return $"{age}y — Fresh Ruins";
+        }
+    }
+
+    [HarmonyPatch(typeof(MapBox))]
+    public static class WorldResetPatches
+    {
+        // Loading a save and generating a world both queue MapBox.clearWorld. Ruin sites, highway
+        // pairs, citadels and a running tectonic event all point at tiles and ids of the old world:
+        // weathering would repaint the new world's walls and roads at the old coordinates.
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.clearWorld))]
+        private static void ClearWorldPostfix()
+        {
+            try
+            {
+                RuinsDecaySystem.ResetWorldState();
+                InfrastructureSystem.Reset();
+                TectonicDriftSystem.StopSilent();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[WorldRelics] World reset skipped: {e.Message}");
+            }
         }
     }
 }

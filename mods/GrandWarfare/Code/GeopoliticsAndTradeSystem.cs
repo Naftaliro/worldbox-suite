@@ -154,6 +154,13 @@ namespace GrandWarfare
             }
         }
 
+        public static void ResetWorldState()
+        {
+            States.Clear();
+            RecentTradeLogs.Clear();
+            _tickTimer = 0f;
+        }
+
         public static string RunTradePulseNow()
         {
             var world = MapBox.instance;
@@ -361,9 +368,7 @@ namespace GrandWarfare
             if (world?.kingdoms == null) return;
 
             var kingdomsSnapshot = new List<Kingdom>(world.kingdoms);
-            var aliveUnits = world.units?.units_only_alive != null
-                ? new List<Actor>(world.units.units_only_alive)
-                : new List<Actor>();
+            var unitsByKingdom = BuildKingdomIndex(world);
 
             for (int i = 0; i < kingdomsSnapshot.Count; i++)
             {
@@ -386,7 +391,7 @@ namespace GrandWarfare
                             break;
 
                         case GovernmentType.Collectivist:
-                            ApplyCollectivistBuff(k, aliveUnits);
+                            ApplyCollectivistBuff(k, UnitsOf(unitsByKingdom, k));
                             break;
 
                         case GovernmentType.MerchantLeague:
@@ -394,7 +399,7 @@ namespace GrandWarfare
                             break;
 
                         case GovernmentType.MilitaryJunta:
-                            ApplyMilitaryJuntaBuff(k, aliveUnits);
+                            ApplyMilitaryJuntaBuff(k, UnitsOf(unitsByKingdom, k));
                             break;
 
                         case GovernmentType.Technocracy:
@@ -539,9 +544,7 @@ namespace GrandWarfare
             var alliancesSnapshot = new List<Alliance>(world.alliances);
             if (alliancesSnapshot.Count == 0) return;
 
-            var aliveUnits = world.units?.units_only_alive != null
-                ? new List<Actor>(world.units.units_only_alive)
-                : new List<Actor>();
+            var unitsByKingdom = BuildKingdomIndex(world);
 
             for (int aIdx = 0; aIdx < alliancesSnapshot.Count; aIdx++)
             {
@@ -562,9 +565,9 @@ namespace GrandWarfare
 
                 try
                 {
-                    RunAllianceFoodExport(world, members, aliveUnits);
-                    RunAllianceWarMaterialExport(world, members, aliveUnits);
-                    RunAllianceMaritimeGoldExport(world, members, aliveUnits);
+                    RunAllianceFoodExport(world, members, unitsByKingdom);
+                    RunAllianceWarMaterialExport(world, members, unitsByKingdom);
+                    RunAllianceMaritimeGoldExport(world, members, unitsByKingdom);
                 }
                 catch (Exception e)
                 {
@@ -573,7 +576,7 @@ namespace GrandWarfare
             }
         }
 
-        private static void RunAllianceFoodExport(MapBox world, List<Kingdom> members, List<Actor> aliveUnits)
+        private static void RunAllianceFoodExport(MapBox world, List<Kingdom> members, Dictionary<Kingdom, List<Actor>> unitsByKingdom)
         {
             Kingdom donor = null;
             City donorCap = null;
@@ -636,10 +639,10 @@ namespace GrandWarfare
             int transfer = Math.Min(maxTransfer, UnityEngine.Random.Range(10, 21));
             if (transfer <= 0) return;
 
-            ExecuteTradeTransfer(world, donor, donorCap, recip, recipCap, bestFoodId, transfer, aliveUnits);
+            ExecuteTradeTransfer(world, donor, donorCap, recip, recipCap, bestFoodId, transfer, unitsByKingdom);
         }
 
-        private static void RunAllianceWarMaterialExport(MapBox world, List<Kingdom> members, List<Actor> aliveUnits)
+        private static void RunAllianceWarMaterialExport(MapBox world, List<Kingdom> members, Dictionary<Kingdom, List<Actor>> unitsByKingdom)
         {
             for (int i = 0; i < members.Count; i++)
             {
@@ -692,11 +695,11 @@ namespace GrandWarfare
                 int transfer = Math.Min(chosenAmt - 6, UnityEngine.Random.Range(6, 13));
                 if (transfer <= 0) continue;
 
-                ExecuteTradeTransfer(world, donor, donorCap, recip, recipCap, chosenMat, transfer, aliveUnits);
+                ExecuteTradeTransfer(world, donor, donorCap, recip, recipCap, chosenMat, transfer, unitsByKingdom);
             }
         }
 
-        private static void RunAllianceMaritimeGoldExport(MapBox world, List<Kingdom> members, List<Actor> aliveUnits)
+        private static void RunAllianceMaritimeGoldExport(MapBox world, List<Kingdom> members, Dictionary<Kingdom, List<Actor>> unitsByKingdom)
         {
             for (int i = 0; i < members.Count; i++)
             {
@@ -733,7 +736,7 @@ namespace GrandWarfare
                 int transfer = Math.Min(donorGold - 10, UnityEngine.Random.Range(10, 21));
                 if (transfer <= 0) continue;
 
-                ExecuteTradeTransfer(world, donor, donorCap, recip, recipCap, "gold", transfer, aliveUnits);
+                ExecuteTradeTransfer(world, donor, donorCap, recip, recipCap, "gold", transfer, unitsByKingdom);
             }
         }
 
@@ -745,7 +748,7 @@ namespace GrandWarfare
             City recipCap,
             string resourceId,
             int amount,
-            List<Actor> aliveUnits)
+            Dictionary<Kingdom, List<Actor>> unitsByKingdom)
         {
             if (donorCap == null || recipCap == null || amount <= 0) return;
 
@@ -759,10 +762,10 @@ namespace GrandWarfare
             if (donorSt != null) donorSt.ShipmentsSent++;
             if (recipSt != null) recipSt.ShipmentsReceived++;
 
-            bool launchedBoat = TryLaunchTradingBoat(world, donor, aliveUnits);
+            bool launchedBoat = TryLaunchTradingBoat(world, donor, unitsByKingdom);
             if (!launchedBoat)
             {
-                ApplyTradeReceptionBoost(recip, recipCap, aliveUnits);
+                ApplyTradeReceptionBoost(recip, recipCap, UnitsOf(unitsByKingdom, recip));
             }
 
             string prettyRes = FormatResourceName(resourceId);
@@ -770,10 +773,11 @@ namespace GrandWarfare
             RecordTradeLog($"{donor.name} → {recip.name}: {amount} {prettyRes}{boatSuffix}");
         }
 
-        private static bool TryLaunchTradingBoat(MapBox world, Kingdom donor, List<Actor> aliveUnits)
+        private static bool TryLaunchTradingBoat(MapBox world, Kingdom donor, Dictionary<Kingdom, List<Actor>> unitsByKingdom)
         {
             if (world?.units == null || donor == null || AssetManager.actor_library == null) return false;
 
+            List<Actor> aliveUnits = UnitsOf(unitsByKingdom, donor);
             int tradingBoats = 0;
             for (int i = 0; i < aliveUnits.Count; i++)
             {
@@ -819,7 +823,12 @@ namespace GrandWarfare
                 }
 
                 docks.addBoatToDock(boat);
-                aliveUnits.Add(boat);
+                if (!unitsByKingdom.TryGetValue(donor, out List<Actor> donorUnits))
+                {
+                    donorUnits = new List<Actor>();
+                    unitsByKingdom[donor] = donorUnits;
+                }
+                donorUnits.Add(boat);
                 TradeBoatsLaunched++;
                 return true;
             }
@@ -848,6 +857,36 @@ namespace GrandWarfare
                 }
             }
             catch { }
+        }
+
+        private static readonly List<Actor> NoUnits = new List<Actor>(0);
+
+        /// <summary>
+        /// Every living unit of a civilized kingdom, grouped by kingdom in one pass. The buffs and trade
+        /// below used to rescan the whole world per kingdom, which stalled huge worlds every tick.
+        /// </summary>
+        private static Dictionary<Kingdom, List<Actor>> BuildKingdomIndex(MapBox world)
+        {
+            var index = new Dictionary<Kingdom, List<Actor>>();
+            var alive = world?.units?.units_only_alive;
+            if (alive == null) return index;
+
+            foreach (Actor u in new List<Actor>(alive))
+            {
+                if (u == null || !u.isAlive() || u.kingdom == null || !u.kingdom.isCiv()) continue;
+                if (!index.TryGetValue(u.kingdom, out List<Actor> list))
+                {
+                    list = new List<Actor>();
+                    index[u.kingdom] = list;
+                }
+                list.Add(u);
+            }
+            return index;
+        }
+
+        private static List<Actor> UnitsOf(Dictionary<Kingdom, List<Actor>> index, Kingdom k)
+        {
+            return k != null && index.TryGetValue(k, out List<Actor> list) ? list : NoUnits;
         }
 
         private static bool HasCoastalDock(Kingdom k)

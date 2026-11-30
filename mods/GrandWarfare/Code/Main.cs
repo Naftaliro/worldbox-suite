@@ -212,6 +212,20 @@ namespace GrandWarfare
             return EspionageSystem.GetWarCause(warId);
         }
 
+        /// <summary>
+        /// Forget everything tied to the previous world. Kingdom, city, actor and war ids start over in
+        /// every loaded or generated world, so leftover missions, pacts, grudges and governments would
+        /// otherwise act on unrelated kingdoms and units of the new world.
+        /// </summary>
+        public static void ResetWorldState()
+        {
+            DefensePacts.Clear();
+            ActiveBlockades.Clear();
+            EspionageSystem.ResetWorldState();
+            GeopoliticsAndTradeSystem.ResetWorldState();
+            DivineInterventionSystem.ResetWorldState();
+        }
+
         public string FormTopDefensePact()
         {
             int before = DefensePacts.Count;
@@ -585,6 +599,21 @@ namespace GrandWarfare
 
             if (ships.Count == 0) return;
 
+            // Land units bucketed once per volley so each ship only looks at nearby cells
+            // (scanning every unit per ship froze huge worlds)
+            UnitGrid shoreGrid = null;
+            if (settings.EnableCoastalBombardment)
+            {
+                shoreGrid = new UnitGrid();
+                for (int i = 0; i < alive.Count; i++)
+                {
+                    Actor u = alive[i];
+                    if (u == null || !u.isAlive() || u.current_tile == null || u.kingdom == null) continue;
+                    if ((u.asset != null && u.asset.is_boat) || IsInsideBoat(u)) continue;
+                    shoreGrid.Add(u);
+                }
+            }
+
             for (int i = 0; i < ships.Count; i++)
             {
                 Actor shooter = ships[i];
@@ -618,9 +647,9 @@ namespace GrandWarfare
                 }
 
                 // 2. Coastal bombardment of enemy soldiers near shorelines
-                if (settings.EnableCoastalBombardment)
+                if (shoreGrid != null)
                 {
-                    Actor shoreTarget = FindEnemyNearCoast(shooter, alive, rangeSq * 0.7f);
+                    Actor shoreTarget = FindEnemyNearCoast(shooter, shoreGrid, rangeSq * 0.7f);
                     if (shoreTarget != null)
                     {
                         FireBroadside(shooter, shoreTarget, Math.Max(6, settings.NavalDamage / 2));
@@ -653,26 +682,19 @@ namespace GrandWarfare
             }
         }
 
-        private static Actor FindEnemyNearCoast(Actor ship, List<Actor> alive, float maxDistSq)
+        private static Actor FindEnemyNearCoast(Actor ship, UnitGrid grid, float maxDistSq)
         {
-            // Sample stride keeps coastal search fast even with 10,000+ units
-            int stride = alive.Count > 2500 ? 4 : 1;
-            int offset = Time.frameCount % stride;
-            for (int i = offset; i < alive.Count; i += stride)
+            int sx = ship.current_tile.x;
+            int sy = ship.current_tile.y;
+            Kingdom shipKingdom = ship.kingdom;
+            return grid.FindFirst(sx, sy, Mathf.Sqrt(maxDistSq), cand =>
             {
-                Actor cand = alive[i];
-                if (cand == null || !cand.isAlive() || cand.current_tile == null) continue;
-                if (cand.kingdom == null || !ship.kingdom.isEnemy(cand.kingdom)) continue;
-                if (IsInsideBoat(cand)) continue;
-
-                float dx = ship.current_tile.x - cand.current_tile.x;
-                float dy = ship.current_tile.y - cand.current_tile.y;
-                if (dx * dx + dy * dy <= maxDistSq)
-                {
-                    return cand;
-                }
-            }
-            return null;
+                if (!cand.isAlive() || cand.current_tile == null || cand.kingdom == null) return false;
+                if (!shipKingdom.isEnemy(cand.kingdom)) return false;
+                float dx = sx - cand.current_tile.x;
+                float dy = sy - cand.current_tile.y;
+                return dx * dx + dy * dy <= maxDistSq;
+            });
         }
 
         private static void FireBroadside(Actor shooter, Actor target, int damage)
@@ -734,6 +756,11 @@ namespace GrandWarfare
             if (ships.Count == 0) return;
 
             float rSq = settings.BlockadeRangeTiles * settings.BlockadeRangeTiles;
+            float range = Mathf.Sqrt(rSq);
+
+            // Built lazily, only once a port is actually blockaded
+            UnitGrid garrisonGrid = null;
+
             var citiesSnapshot = new List<City>(world.cities);
             for (int cIdx = 0; cIdx < citiesSnapshot.Count; cIdx++)
             {
@@ -760,23 +787,89 @@ namespace GrandWarfare
                 if (!blockaded) continue;
                 Main.ActiveBlockades.Add(city.name ?? "Port");
 
+                if (garrisonGrid == null)
+                {
+                    garrisonGrid = new UnitGrid();
+                    for (int i = 0; i < alive.Count; i++)
+                    {
+                        Actor u = alive[i];
+                        if (u != null && u.isAlive() && u.current_tile != null && u.kingdom != null && u.kingdom.isCiv())
+                        {
+                            garrisonGrid.Add(u);
+                        }
+                    }
+                }
+
                 // Drain garrison nutrition inside the blockaded port city
                 int starved = 0;
-                for (int i = 0; i < alive.Count && starved < 18; i++)
+                int cx = cTile.x;
+                int cy = cTile.y;
+                garrisonGrid.FindFirst(cx, cy, range, u =>
                 {
-                    Actor u = alive[i];
-                    if (u != null && u.isAlive() && u.kingdom == cKing && u.current_tile != null)
+                    if (u.isAlive() && u.kingdom == cKing && u.current_tile != null)
                     {
-                        float dx = u.current_tile.x - cTile.x;
-                        float dy = u.current_tile.y - cTile.y;
+                        float dx = u.current_tile.x - cx;
+                        float dy = u.current_tile.y - cy;
                         if (dx * dx + dy * dy <= rSq)
                         {
                             u.decreaseNutrition(12);
                             starved++;
                         }
                     }
+                    return starved >= 18;
+                });
+            }
+        }
+    }
+
+    /// <summary>
+    /// Units bucketed into 16x16-tile cells, built once per tick, so "who is near this tile"
+    /// costs a few cells instead of a pass over every unit in the world.
+    /// </summary>
+    internal sealed class UnitGrid
+    {
+        private const int CellShift = 4;
+        private readonly Dictionary<long, List<Actor>> _cells = new Dictionary<long, List<Actor>>();
+
+        private static long Key(int cx, int cy)
+        {
+            return ((long)cx << 32) | (uint)cy;
+        }
+
+        public void Add(Actor a)
+        {
+            WorldTile t = a?.current_tile;
+            if (t == null) return;
+            long key = Key(t.x >> CellShift, t.y >> CellShift);
+            if (!_cells.TryGetValue(key, out List<Actor> list))
+            {
+                list = new List<Actor>(8);
+                _cells[key] = list;
+            }
+            list.Add(a);
+        }
+
+        /// <summary>First unit in the cells covering the square around (x, y) that matches; null if none.</summary>
+        public Actor FindFirst(int x, int y, float radius, Func<Actor, bool> match)
+        {
+            int r = Mathf.CeilToInt(Mathf.Max(0f, radius));
+            int cx0 = (x - r) >> CellShift;
+            int cx1 = (x + r) >> CellShift;
+            int cy0 = (y - r) >> CellShift;
+            int cy1 = (y + r) >> CellShift;
+            for (int cy = cy0; cy <= cy1; cy++)
+            {
+                for (int cx = cx0; cx <= cx1; cx++)
+                {
+                    if (!_cells.TryGetValue(Key(cx, cy), out List<Actor> list)) continue;
+                    for (int i = 0; i < list.Count; i++)
+                    {
+                        Actor a = list[i];
+                        if (a != null && match(a)) return a;
+                    }
                 }
             }
+            return null;
         }
     }
 
@@ -835,6 +928,25 @@ namespace GrandWarfare
                 }
             }
             return false;
+        }
+    }
+
+    [HarmonyPatch(typeof(MapBox))]
+    public static class WorldResetPatches
+    {
+        // Runs for both loading a save and generating a new world (both queue MapBox.clearWorld)
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.clearWorld))]
+        private static void ClearWorldPostfix()
+        {
+            try
+            {
+                Main.ResetWorldState();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[GrandWarfare] World reset skipped: {e.Message}");
+            }
         }
     }
 

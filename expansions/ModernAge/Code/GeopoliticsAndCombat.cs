@@ -27,6 +27,11 @@ namespace ModernAge
 
         private static readonly Dictionary<long, float> AegisCooldowns = new Dictionary<long, float>();
 
+        public static void ResetWorldState()
+        {
+            AegisCooldowns.Clear();
+        }
+
         public static EquipmentAsset GetWeapon(Actor a)
         {
             if (a?.equipment == null) return null;
@@ -130,9 +135,111 @@ namespace ModernAge
         private static MethodInfo _gwSetGovMethod;
         private static bool _gwBridgeResolved;
         private static float _gwBridgeRetryAt;
+        private static int _gwBridgeAttempts;
 
         private static Texture2D _radarTex;
         private static GUIStyle _radarLabelStyle;
+
+        /// <summary>
+        /// Forget the previous world: kingdom and actor ids start over in every loaded or generated
+        /// world, so leftover tech tiers would hand tanks and jets to unrelated medieval kingdoms.
+        /// </summary>
+        public static void ResetWorldState()
+        {
+            States.Clear();
+            SpawnedVehicles.Clear();
+            ModernCombatPatches.ResetWorldState();
+        }
+
+        // Vehicles this mod deployed, by kingdom id. A vehicle that ends up outside its kingdom
+        // (or with none) still counts against that kingdom's cap, so the cap can't leak into endless spawns.
+        private static readonly Dictionary<long, HashSet<long>> SpawnedVehicles = new Dictionary<long, HashSet<long>>();
+
+        // Hard ceiling on automatically deployed vehicles in the whole world
+        private const int MaxAutoVehiclesWorld = 96;
+
+        /// <summary>Everything a tick needs from the unit list, gathered in one pass.</summary>
+        private sealed class TickIndex
+        {
+            public readonly Dictionary<Kingdom, List<Actor>> Members = new Dictionary<Kingdom, List<Actor>>();
+            public readonly Dictionary<Kingdom, int> OwnedVehicles = new Dictionary<Kingdom, int>();
+            public readonly Dictionary<long, Kingdom> VehicleKingdom = new Dictionary<long, Kingdom>();
+            public readonly List<Actor> Aircraft = new List<Actor>();
+            public int TotalVehicles;
+
+            public List<Actor> MembersOf(Kingdom k)
+            {
+                return k != null && Members.TryGetValue(k, out List<Actor> list) ? list : NoUnits;
+            }
+        }
+
+        private static readonly List<Actor> NoUnits = new List<Actor>(0);
+
+        private static bool IsModernVehicle(Actor u)
+        {
+            string id = u?.asset?.id;
+            return id != null && (ModernIds.ArmorVehicleIds.Contains(id) || ModernIds.AircraftIds.Contains(id));
+        }
+
+        private static TickIndex BuildIndex(MapBox world)
+        {
+            var index = new TickIndex();
+            var alive = world?.units?.units_only_alive;
+            if (alive == null) return index;
+
+            foreach (Actor u in new List<Actor>(alive))
+            {
+                if (u == null || !u.isAlive() || u.asset == null) continue;
+                if (IsModernVehicle(u))
+                {
+                    index.TotalVehicles++;
+                    index.VehicleKingdom[u.id] = u.kingdom;
+                    if (u.kingdom != null)
+                    {
+                        index.OwnedVehicles.TryGetValue(u.kingdom, out int n);
+                        index.OwnedVehicles[u.kingdom] = n + 1;
+                    }
+                    if (ModernIds.AircraftIds.Contains(u.asset.id)) index.Aircraft.Add(u);
+                    continue;
+                }
+                if (u.kingdom == null || u.asset.is_boat) continue;
+                if (!index.Members.TryGetValue(u.kingdom, out List<Actor> list))
+                {
+                    list = new List<Actor>();
+                    index.Members[u.kingdom] = list;
+                }
+                list.Add(u);
+            }
+            return index;
+        }
+
+        private static bool AreAllied(Kingdom a, Kingdom b)
+        {
+            if (a == null || b == null || a == b) return false;
+            try
+            {
+                return a.hasAlliance() && b.hasAlliance() && a.getAlliance() == b.getAlliance();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        /// <summary>Vehicles counting against a kingdom: its own, plus ones it was given that drifted elsewhere.</summary>
+        private static int CountKingdomVehicles(TickIndex index, Kingdom k)
+        {
+            index.OwnedVehicles.TryGetValue(k, out int count);
+            if (SpawnedVehicles.TryGetValue(k.id, out HashSet<long> ids) && ids.Count > 0)
+            {
+                ids.RemoveWhere(id => !index.VehicleKingdom.ContainsKey(id));
+                foreach (long id in ids)
+                {
+                    if (index.VehicleKingdom.TryGetValue(id, out Kingdom owner) && owner != k) count++;
+                }
+            }
+            return count;
+        }
 
         private static bool EnsureGrandWarfareBridge()
         {
@@ -149,7 +256,14 @@ namespace ModernAge
                 return _gwGetGovMethod != null && _gwGetSpecMethod != null;
             }
 
-            _gwBridgeRetryAt = Time.unscaledTime + 5f;
+            // GrandWarfare isn't installed. TypeByName scans every loaded assembly (~0.1 s on this game),
+            // so back off and then stop asking instead of stuttering every few seconds forever.
+            if (++_gwBridgeAttempts >= 4)
+            {
+                _gwBridgeResolved = true;
+                return false;
+            }
+            _gwBridgeRetryAt = Time.unscaledTime + 30f * _gwBridgeAttempts;
             return false;
         }
 
@@ -223,6 +337,10 @@ namespace ModernAge
                 if (k != null && k.isCiv() && k.isAlive()) civs.Add(k);
             }
 
+            // One pass over the units for the whole tick (this used to rescan every unit per kingdom,
+            // per lend-lease partner and per radar, stalling big worlds every 9 seconds)
+            TickIndex index = BuildIndex(world);
+
             foreach (Kingdom k in civs)
             {
                 var st = GetOrCreateState(k);
@@ -249,36 +367,36 @@ namespace ModernAge
                 // 2. Equip infantry & deploy tier-appropriate vehicles (capped per kingdom so battles stay balanced)
                 if (st.TechTier >= 1)
                 {
-                    EquipTierInfantry(world, k, st.TechTier, 5);
+                    EquipTierInfantry(world, index.MembersOf(k), k, st.TechTier, 5);
                 }
                 if (st.TechTier >= 2)
                 {
-                    EnsureKingdomVehicles(world, k, st);
+                    EnsureKingdomVehicles(world, k, st, index);
                     if (cfg.EnableHighways) BuildInterCityHighway(world, k);
                 }
 
                 // 3. Government & International Trade / Lend-Lease effects
                 if (cfg.EnableTradeAndLendLease)
                 {
-                    ApplyGovernmentAndTrade(world, k, st, civs);
+                    ApplyGovernmentAndTrade(world, k, st, civs, index);
                 }
             }
 
             // 4. Tier 3 Capital Radar & SAM Umbrella Defense
             if (cfg.EnableRadarUmbrella)
             {
-                TickRadarSamDefense(world, civs, cfg);
+                TickRadarSamDefense(world, civs, cfg, index);
             }
         }
 
-        private static void ApplyGovernmentAndTrade(MapBox world, Kingdom k, KingdomModernState st, List<Kingdom> allCivs)
+        private static void ApplyGovernmentAndTrade(MapBox world, Kingdom k, KingdomModernState st, List<Kingdom> allCivs, TickIndex index)
         {
             bool gwActive = EnsureGrandWarfareBridge();
 
             // Fallback base government buffs when ModernAge runs solo without GrandWarfare
-            if (!gwActive && st.Government == GovernmentType.Collectivist && world.units?.units_only_alive != null)
+            if (!gwActive && st.Government == GovernmentType.Collectivist)
             {
-                var alive = new List<Actor>(world.units.units_only_alive);
+                List<Actor> alive = index.MembersOf(k);
                 int healed = 0;
                 for (int i = 0; i < alive.Count && healed < 15; i++)
                 {
@@ -303,15 +421,19 @@ namespace ModernAge
                     partner.king.restoreHealthPercent(0.25f);
                 }
 
+                // Lend-lease and shared research go to alliance members only (any non-enemy kingdom
+                // used to qualify, so one Research Hub pulled the whole world to its tier)
+                bool allied = AreAllied(k, partner);
+
                 // Armory State sends Modern Tier 1-3 Lend-Lease gear to allied nations currently fighting a war
-                if (st.Specialty == TradeSpecialty.ArmoryState && partner.hasEnemies() && st.TechTier >= 1)
+                if (allied && st.Specialty == TradeSpecialty.ArmoryState && partner.hasEnemies() && st.TechTier >= 1)
                 {
-                    EquipTierInfantry(world, partner, st.TechTier, 3);
+                    EquipTierInfantry(world, index.MembersOf(partner), partner, st.TechTier, 3);
                     st.LendLeaseDeliveries++;
                 }
 
                 // Research Hub helps peaceful allies advance modern tech tiers faster
-                if (st.Specialty == TradeSpecialty.ResearchHub && st.TechTier > pState.TechTier)
+                if (allied && st.Specialty == TradeSpecialty.ResearchHub && st.TechTier > pState.TechTier)
                 {
                     pState.TechTier = st.TechTier;
                 }
@@ -320,8 +442,13 @@ namespace ModernAge
 
         public static int EquipTierInfantry(MapBox world, Kingdom k, int tier, int maxSoldiers)
         {
-            if (world?.units?.units_only_alive == null || world.items == null) return 0;
-            var alive = new List<Actor>(world.units.units_only_alive);
+            if (world?.units?.units_only_alive == null) return 0;
+            return EquipTierInfantry(world, new List<Actor>(world.units.units_only_alive), k, tier, maxSoldiers);
+        }
+
+        private static int EquipTierInfantry(MapBox world, List<Actor> alive, Kingdom k, int tier, int maxSoldiers)
+        {
+            if (alive == null || world?.items == null) return 0;
             int issued = 0;
 
             for (int i = 0; i < alive.Count && issued < maxSoldiers; i++)
@@ -373,22 +500,13 @@ namespace ModernAge
             u.setStatsDirty();
         }
 
-        private static void EnsureKingdomVehicles(MapBox world, Kingdom k, KingdomModernState st)
+        private static void EnsureKingdomVehicles(MapBox world, Kingdom k, KingdomModernState st, TickIndex index)
         {
-            if (world?.units?.units_only_alive == null || k.capital?.getTile() == null) return;
+            if (world?.units == null || k.capital?.getTile() == null) return;
+            if (index.TotalVehicles >= MaxAutoVehiclesWorld) return;
 
             int capLimit = st.Government == GovernmentType.MilitaryJunta ? 6 : 4;
-            int currentVehicles = 0;
-            var alive = new List<Actor>(world.units.units_only_alive);
-            for (int i = 0; i < alive.Count; i++)
-            {
-                Actor u = alive[i];
-                if (u != null && u.isAlive() && u.kingdom == k && u.asset != null)
-                {
-                    if (ModernIds.ArmorVehicleIds.Contains(u.asset.id) || ModernIds.AircraftIds.Contains(u.asset.id))
-                        currentVehicles++;
-                }
-            }
+            int currentVehicles = CountKingdomVehicles(index, k);
 
             if (currentVehicles >= capLimit) return;
 
@@ -404,7 +522,17 @@ namespace ModernAge
                     : (currentVehicles % 3 == 1 ? ModernIds.PropFighter : ModernIds.EarlyHeli);
             }
 
-            SpawnVehicleForKingdom(world, k, spawnId, k.capital.getTile());
+            Actor spawned = SpawnVehicleForKingdom(world, k, spawnId, k.capital.getTile());
+            if (spawned != null)
+            {
+                index.TotalVehicles++;
+                index.VehicleKingdom[spawned.id] = spawned.kingdom;
+                if (spawned.kingdom != null)
+                {
+                    index.OwnedVehicles.TryGetValue(spawned.kingdom, out int n);
+                    index.OwnedVehicles[spawned.kingdom] = n + 1;
+                }
+            }
         }
 
         public static Actor SpawnVehicleForKingdom(MapBox world, Kingdom k, string unitAssetId, WorldTile tile)
@@ -413,11 +541,22 @@ namespace ModernAge
                 return null;
 
             Actor unit = world.units.spawnNewUnit(unitAssetId, tile);
-            if (unit != null && k != null && SetKingdomMethod != null)
+            if (unit == null) return null;
+
+            if (k != null)
             {
-                SetKingdomMethod.Invoke(unit, new object[] { k });
-                VehiclesDeployed++;
+                if (SetKingdomMethod != null)
+                {
+                    SetKingdomMethod.Invoke(unit, new object[] { k });
+                }
+                if (!SpawnedVehicles.TryGetValue(k.id, out HashSet<long> ids))
+                {
+                    ids = new HashSet<long>();
+                    SpawnedVehicles[k.id] = ids;
+                }
+                ids.Add(unit.id);
             }
+            VehiclesDeployed++;
             return unit;
         }
 
@@ -440,7 +579,9 @@ namespace ModernAge
                 int x = Mathf.RoundToInt(Mathf.Lerp(ta.x, tb.x, t));
                 int y = Mathf.RoundToInt(Mathf.Lerp(ta.y, tb.y, t));
                 WorldTile tile = world.GetTile(x, y);
-                if (tile != null && tile.Type != null && !tile.Type.liquid && tile.Type.ground && tile.top_type != TopTileLibrary.road)
+                // Leave buildings, walls (WorldRelics fortifications) and farm fields alone
+                if (tile != null && tile.Type != null && !tile.Type.liquid && tile.Type.ground && tile.top_type != TopTileLibrary.road
+                    && tile.building == null && !tile.Type.wall && !tile.Type.farm_field && !tile.Type.block)
                 {
                     MapAction.terraformTop(tile, TopTileLibrary.road, false);
                     laid++;
@@ -453,11 +594,11 @@ namespace ModernAge
             }
         }
 
-        private static void TickRadarSamDefense(MapBox world, List<Kingdom> civs, ModernAgeConfig cfg)
+        private static void TickRadarSamDefense(MapBox world, List<Kingdom> civs, ModernAgeConfig cfg, TickIndex index)
         {
-            if (world?.units?.units_only_alive == null) return;
+            if (index.Aircraft.Count == 0) return;
             float rSq = cfg.RadarRangeTiles * cfg.RadarRangeTiles;
-            var alive = new List<Actor>(world.units.units_only_alive);
+            List<Actor> alive = index.Aircraft;
 
             foreach (Kingdom k in civs)
             {
@@ -517,8 +658,8 @@ namespace ModernAge
             {
                 Kingdom k = kingdomsSnapshot[i];
                 if (k == null || !k.isCiv() || !k.isAlive()) continue;
-                var st = GetOrCreateState(k);
-                if (st == null || st.TechTier < 3) continue;
+                // Read-only lookup: this runs every repaint, so no state creation or cross-mod reflection here
+                if (!States.TryGetValue(k.id, out KingdomModernState st) || st == null || st.TechTier < 3) continue;
                 WorldTile cap = k.capital?.getTile();
                 if (cap == null) continue;
 
@@ -531,6 +672,25 @@ namespace ModernAge
 
                 GUI.DrawTexture(new Rect(sx - rPx, sy - rPx, rPx * 2f, rPx * 2f), _radarTex);
                 GUI.Label(new Rect(sx - 80f, sy - rPx - 14f, 160f, 16f), $"RADAR SAM ({k.name})", _radarLabelStyle);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MapBox))]
+    public static class WorldResetPatches
+    {
+        // Loading a save and generating a world both queue MapBox.clearWorld
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.clearWorld))]
+        private static void ClearWorldPostfix()
+        {
+            try
+            {
+                GeopoliticsAndTradeSystem.ResetWorldState();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[ModernAge] World reset skipped: {e.Message}");
             }
         }
     }

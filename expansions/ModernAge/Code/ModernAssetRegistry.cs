@@ -226,6 +226,15 @@ namespace ModernAge
             Debug.Log("[ModernAge] Registered Tier 1-3 firearms, counters, tanks, helicopters, and jets.");
         }
 
+        // Subspecies traits the fairy template hands to aircraft (checked in game 0.51): intelligence that
+        // could let a kingdom-founding mod "awaken" jets, hunger and diets, gold drops, plant growth on death
+        private static readonly HashSet<string> FairyOnlySubspeciesTraits = new HashSet<string>
+        {
+            "gift_of_life", "accelerated_healing", "bioluminescence", "hyper_intelligence", "stomach",
+            "diet_frugivore", "diet_florivore", "bioproduct_gold", "egg_rainbow", "metamorphosis_butterfly",
+            "death_grow_plant", "gift_of_harmony", "gift_of_thunder"
+        };
+
         private static void CloneUnit(ActorAssetLibrary lib, string id, string tpl, Action<ActorAsset> cfg)
         {
             if (lib.has(id)) return;
@@ -243,6 +252,18 @@ namespace ModernAge
 
             a.ignore_tile_speed_multiplier = true;
             a.shadow = false;
+
+            // Machines never breed: no baby form and no reproduction_* subspecies traits from the template
+            // (without this the clones could multiply past every vehicle cap)
+            a.has_baby_form = false;
+            a.default_subspecies_traits = a.default_subspecies_traits != null
+                ? a.default_subspecies_traits.FindAll(t => t != null && !t.StartsWith("reproduction", StringComparison.Ordinal) && !FairyOnlySubspeciesTraits.Contains(t))
+                : new List<string>();
+
+            // Game 0.51 has no "ufo" asset, so aircraft clone "fairy"; drop the fairy-only traits
+            // ("peaceful" made attack jets and helicopters refuse to fight)
+            a.traits.RemoveAll(t => t == "peaceful" || t == "healing_aura" || t == "moonchild" || t == "light_lamp");
+
             cfg?.Invoke(a);
         }
     }
