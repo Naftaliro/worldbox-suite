@@ -468,7 +468,7 @@ export function worldModel(data: SaveData, slot: number, modifiedMs: number): Wo
   const inSave = new Map(getWorldLaws(data).map(l => [l.name, l.enabled]))
   const lawIds = [...WORLD_LAWS, ...[...inSave.keys()].filter(n => n.startsWith('world_law_') && !(WORLD_LAWS as readonly string[]).includes(n))]
   const laws: LawRow[] = lawIds.map(id => ({ id, label: prettyId(id), enabled: inSave.has(id) ? inSave.get(id)! : null }))
-  const ages = [...WORLD_AGES].map(id => ({ id, label: prettyId(id) }))
+  const ages: { id: string; label: string }[] = [...WORLD_AGES].map(id => ({ id, label: prettyId(id) }))
   if (summary.world_age && !ages.some(a => a.id === summary.world_age)) ages.push({ id: summary.world_age, label: prettyId(summary.world_age) })
 
   return {
