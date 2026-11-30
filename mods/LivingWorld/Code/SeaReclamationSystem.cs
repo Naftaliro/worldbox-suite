@@ -99,7 +99,30 @@ namespace LivingWorld
             if (TileKit.CountRing(world, t, TileKit.IsLand) < 4) return false;
             if (!TileKit.FillKeepsWaterConnected(world, t)) return false;
             if (TileKit.AnyUnitsAround(world, t, 1)) return false;
-            return !ForeignLandNear(world, k, t, 2);
+            if (ForeignLandNear(world, k, t, 2)) return false;
+            return OpensToSea(world, t);
+        }
+
+        private static readonly int[] RayX = { 1, 1, 0, -1, -1, -1, 0, 1 };
+        private static readonly int[] RayY = { 0, 1, 1, 1, 0, -1, -1, -1 };
+
+        /// <summary>
+        /// Building out "into the sea" means the sea: open water (close or deep ocean) within a few
+        /// tiles. Inland lakes and ponds are only shallow water, so they are left alone.
+        /// </summary>
+        private static bool OpensToSea(MapBox world, WorldTile t)
+        {
+            for (int d = 0; d < 8; d++)
+            {
+                for (int step = 2; step <= 8; step += 2)
+                {
+                    WorldTile n = world.GetTile(t.x + RayX[d] * step, t.y + RayY[d] * step);
+                    if (n == null) break;
+                    if (TileKit.IsCloseOcean(n) || TileKit.IsDeepOcean(n)) return true;
+                    if (!TileKit.IsOcean(n)) break; // the ray hit land
+                }
+            }
+            return false;
         }
 
         private static bool ForeignLandNear(MapBox world, Kingdom k, WorldTile t, int r)

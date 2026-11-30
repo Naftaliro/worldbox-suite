@@ -25,6 +25,13 @@ namespace LivingWorld
         public static void OnWorldBound()
         {
             Anchors.Clear();
+            // a reloaded world mid-era: its front is wherever the era already reached
+            WorldState s = WorldStore.Current;
+            if (s != null && (s.Phase == ClimatePhase.Advancing || s.Phase == ClimatePhase.Peak))
+            {
+                int step = Math.Max(1, s.Climate.Count / 2048);
+                for (int i = s.Climate.Count - 1; i >= 0 && Anchors.Count < 2048; i -= step) Anchors.Add(s.Climate[i].TileId);
+            }
             _workCredit = 0f;
             _recoveryCredit = 0f;
         }
