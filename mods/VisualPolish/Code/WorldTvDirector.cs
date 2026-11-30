@@ -144,7 +144,10 @@ namespace VisualPolish
             if (!Active) return "WorldBox TV is off (Alt+T turns it on).";
             if (_current != null) MarkRecent(_current.Key);
             _pausedUntil = 0f;
-            Shot next = PickBest(_current?.Key);
+            float score;
+            Shot next = PickBest(_current?.Key, out score);
+            // skipping means "show me something else": nothing seen recently, else drift for a bit
+            if (next != null && _recent.ContainsKey(next.Key)) next = null;
             Cut(next ?? MakeScenic());
             return _current != null && !string.IsNullOrEmpty(_current.Title) ? $"WorldBox TV: {_current.Title}" : "WorldBox TV: next shot";
         }
@@ -906,10 +909,21 @@ namespace VisualPolish
             if (!Cfg.WorldTvCaptions && !IsPaused) return;
             EnsureStyles();
 
-            float w = Mathf.Min(560f, Screen.width - 48f);
+            // IMGUI draws in raw pixels: scale with the screen so the caption reads the same at 1080p and 4K
+            float scale = Mathf.Max(1f, Screen.height / 1080f);
+            Matrix4x4 prevMatrix = GUI.matrix;
+            GUI.matrix = Matrix4x4.TRS(Vector3.zero, Quaternion.identity, new Vector3(scale, scale, 1f));
+            try { DrawCaptionScaled(Screen.width / scale, Screen.height / scale); }
+            finally { GUI.matrix = prevMatrix; }
+        }
+
+        private static void DrawCaptionScaled(float screenW, float screenH)
+        {
+            float w = Mathf.Min(560f, screenW - 48f);
             float h = 66f;
             float x = 24f;
-            float y = Screen.height - h - (Config.ui_main_hidden ? 26f : 118f);
+            // the game's power bar takes roughly the bottom sixth of the screen; sit just above it
+            float y = Config.ui_main_hidden ? screenH - h - 26f : screenH * 0.81f - h;
 
             if (IsPaused)
             {
