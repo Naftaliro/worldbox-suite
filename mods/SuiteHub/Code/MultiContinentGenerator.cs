@@ -160,6 +160,35 @@ namespace SuiteHub
             return _statusMsg;
         }
 
+        // Generation runs through the game's own new-map pipeline (MapBox.generateNewMap), which clears
+        // the world, resizes it, builds the stats database, ages and laws, and finishes loading over
+        // several frames. While a request is pending, the patches below swap in our size and replace the
+        // game's terrain generator with PaintContinents. (Calling clearWorld/setMapSize directly from
+        // gameplay threw inside SmoothLoader and left an empty, broken world.)
+        private class PendingGeneration
+        {
+            public int WChunks;
+            public int HChunks;
+            public float StartedAt;
+            public bool Painted;
+            public WorldTile SeedA;
+            public WorldTile SeedB;
+        }
+
+        private static PendingGeneration _pending;
+        private const float PendingTimeoutSeconds = 180f;
+
+        internal static bool HasPendingSize(out int wChunks, out int hChunks)
+        {
+            wChunks = hChunks = 0;
+            var p = _pending;
+            if (p == null || p.Painted) return false;
+            if (Time.unscaledTime - p.StartedAt > PendingTimeoutSeconds) { _pending = null; return false; }
+            wChunks = p.WChunks;
+            hChunks = p.HChunks;
+            return true;
+        }
+
         public static void GenerateNow()
         {
             var world = MapBox.instance;
@@ -168,113 +197,146 @@ namespace SuiteHub
                 _statusMsg = "No active MapBox instance.";
                 return;
             }
+            if (SmoothLoader.isLoading())
+            {
+                _statusMsg = "WorldBox is still loading a world. Try again in a moment.";
+                return;
+            }
 
             var preset = SizePresets[_sizeIdx];
             try
             {
-                world.clearWorld();
-                world.setMapSize(preset.wChunks, preset.hChunks);
-
-                int w = MapBox.width;
-                int h = MapBox.height;
-                float seedX = UnityEngine.Random.Range(10f, 999f);
-                float seedY = UnityEngine.Random.Range(10f, 999f);
-                float halfGap = _channelWidthFrac * 0.5f;
-
-                WorldTile seedTileA = null;
-                WorldTile seedTileB = null;
-
-                for (int y = 0; y < h; y++)
+                _pending = new PendingGeneration
                 {
-                    float ny = (float)y / h;
-                    for (int x = 0; x < w; x++)
-                    {
-                        float nx = (float)x / w;
-                        WorldTile tile = world.GetTile(x, y);
-                        if (tile == null) continue;
-
-                        float n1 = Mathf.PerlinNoise(seedX + nx * 5.2f, seedY + ny * 5.2f);
-                        float n2 = Mathf.PerlinNoise(seedX * 1.7f + nx * 12.5f, seedY * 1.7f + ny * 12.5f) * 0.35f;
-                        float elev = (n1 * 0.72f + n2);
-
-                        // Outer ocean falloff
-                        float edgeDist = Mathf.Min(Mathf.Min(nx, 1f - nx), Mathf.Min(ny, 1f - ny));
-                        float edgeMask = Mathf.Clamp01(edgeDist / 0.08f);
-                        elev *= (0.35f + 0.65f * edgeMask);
-
-                        bool isContinentB = false;
-                        float channelPenalty = 0f;
-
-                        if (_layout == ContinentLayout.TwinContinentsEastWest)
-                        {
-                            isContinentB = nx > 0.5f;
-                            float d = Mathf.Abs(nx - 0.5f);
-                            if (d < halfGap) channelPenalty = 1f - (d / halfGap);
-                        }
-                        else if (_layout == ContinentLayout.NorthSouthDivide)
-                        {
-                            isContinentB = ny > 0.5f;
-                            float d = Mathf.Abs(ny - 0.5f);
-                            if (d < halfGap) channelPenalty = 1f - (d / halfGap);
-                        }
-                        else if (_layout == ContinentLayout.FourQuadrants)
-                        {
-                            isContinentB = (nx > 0.5f) ^ (ny > 0.5f);
-                            float dx = Mathf.Abs(nx - 0.5f);
-                            float dy = Mathf.Abs(ny - 0.5f);
-                            float pX = dx < halfGap ? 1f - (dx / halfGap) : 0f;
-                            float pY = dy < halfGap ? 1f - (dy / halfGap) : 0f;
-                            channelPenalty = Mathf.Max(pX, pY);
-                        }
-                        else
-                        {
-                            // SuperArchipelago: raise frequency and keep more sea
-                            isContinentB = nx > 0.5f;
-                            elev *= 0.86f;
-                        }
-
-                        if (channelPenalty > 0f)
-                        {
-                            if (_steppingStoneIslands)
-                            {
-                                float isl = Mathf.PerlinNoise(seedX + 51f + nx * 16f, seedY + 29f + ny * 16f);
-                                elev = elev * (1f - channelPenalty * 0.85f) + (isl > 0.72f ? (isl - 0.72f) * 2.1f : 0f);
-                            }
-                            else
-                            {
-                                elev *= (1f - channelPenalty * 0.92f);
-                            }
-                        }
-
-                        BiomeTheme theme = isContinentB ? _biomeB : _biomeA;
-                        PaintTileByElevation(tile, elev, theme);
-
-                        if (elev > 0.54f && elev < 0.74f)
-                        {
-                            if (!isContinentB && seedTileA == null && nx > 0.16f && nx < 0.38f && ny > 0.35f && ny < 0.65f)
-                                seedTileA = tile;
-                            if (isContinentB && seedTileB == null && nx > 0.62f && nx < 0.84f && ny > 0.35f && ny < 0.65f)
-                                seedTileB = tile;
-                        }
-                    }
-                }
-
-                world.allDirty();
-                world.redrawTiles();
-
-                if (_seedCivilizations && world.units != null)
-                {
-                    SpawnSettlers(world, seedTileA, "human", 12);
-                    SpawnSettlers(world, seedTileB, "human", 12);
-                }
-
-                _statusMsg = $"Generated {preset.wChunks}x{preset.hChunks} ({w}x{h} tiles)!";
+                    WChunks = preset.wChunks,
+                    HChunks = preset.hChunks,
+                    StartedAt = Time.unscaledTime
+                };
+                world.generateNewMap();
+                _statusMsg = $"Generating {preset.wChunks}x{preset.hChunks} ({preset.wChunks * 64}x{preset.hChunks * 64} tiles)...";
                 Debug.Log($"[SuiteHub] {_statusMsg}");
             }
             catch (Exception e)
             {
+                _pending = null;
                 _statusMsg = "Gen error: " + e.Message;
                 Debug.LogError($"[SuiteHub] Multi-continent generation failed: {e}");
+            }
+        }
+
+        /// <summary>Runs as a step of the game's new-map pipeline in place of its terrain generator</summary>
+        internal static void PaintContinents()
+        {
+            var world = MapBox.instance;
+            var pending = _pending;
+            if (world == null || pending == null) return;
+
+            int w = MapBox.width;
+            int h = MapBox.height;
+            float seedX = UnityEngine.Random.Range(10f, 999f);
+            float seedY = UnityEngine.Random.Range(10f, 999f);
+            float halfGap = _channelWidthFrac * 0.5f;
+
+            for (int y = 0; y < h; y++)
+            {
+                float ny = (float)y / h;
+                for (int x = 0; x < w; x++)
+                {
+                    float nx = (float)x / w;
+                    WorldTile tile = world.GetTile(x, y);
+                    if (tile == null) continue;
+
+                    float n1 = Mathf.PerlinNoise(seedX + nx * 5.2f, seedY + ny * 5.2f);
+                    float n2 = Mathf.PerlinNoise(seedX * 1.7f + nx * 12.5f, seedY * 1.7f + ny * 12.5f) * 0.35f;
+                    float elev = (n1 * 0.72f + n2);
+
+                    // Outer ocean falloff
+                    float edgeDist = Mathf.Min(Mathf.Min(nx, 1f - nx), Mathf.Min(ny, 1f - ny));
+                    float edgeMask = Mathf.Clamp01(edgeDist / 0.08f);
+                    elev *= (0.35f + 0.65f * edgeMask);
+
+                    bool isContinentB = false;
+                    float channelPenalty = 0f;
+
+                    if (_layout == ContinentLayout.TwinContinentsEastWest)
+                    {
+                        isContinentB = nx > 0.5f;
+                        float d = Mathf.Abs(nx - 0.5f);
+                        if (d < halfGap) channelPenalty = 1f - (d / halfGap);
+                    }
+                    else if (_layout == ContinentLayout.NorthSouthDivide)
+                    {
+                        isContinentB = ny > 0.5f;
+                        float d = Mathf.Abs(ny - 0.5f);
+                        if (d < halfGap) channelPenalty = 1f - (d / halfGap);
+                    }
+                    else if (_layout == ContinentLayout.FourQuadrants)
+                    {
+                        isContinentB = (nx > 0.5f) ^ (ny > 0.5f);
+                        float dx = Mathf.Abs(nx - 0.5f);
+                        float dy = Mathf.Abs(ny - 0.5f);
+                        float pX = dx < halfGap ? 1f - (dx / halfGap) : 0f;
+                        float pY = dy < halfGap ? 1f - (dy / halfGap) : 0f;
+                        channelPenalty = Mathf.Max(pX, pY);
+                    }
+                    else
+                    {
+                        // SuperArchipelago: raise frequency and keep more sea
+                        isContinentB = nx > 0.5f;
+                        elev *= 0.86f;
+                    }
+
+                    if (channelPenalty > 0f)
+                    {
+                        if (_steppingStoneIslands)
+                        {
+                            float isl = Mathf.PerlinNoise(seedX + 51f + nx * 16f, seedY + 29f + ny * 16f);
+                            elev = elev * (1f - channelPenalty * 0.85f) + (isl > 0.72f ? (isl - 0.72f) * 2.1f : 0f);
+                        }
+                        else
+                        {
+                            elev *= (1f - channelPenalty * 0.92f);
+                        }
+                    }
+
+                    BiomeTheme theme = isContinentB ? _biomeB : _biomeA;
+                    PaintTileByElevation(tile, elev, theme);
+
+                    if (elev > 0.54f && elev < 0.74f)
+                    {
+                        if (!isContinentB && pending.SeedA == null && nx > 0.16f && nx < 0.38f && ny > 0.35f && ny < 0.65f)
+                            pending.SeedA = tile;
+                        if (isContinentB && pending.SeedB == null && nx > 0.62f && nx < 0.84f && ny > 0.35f && ny < 0.65f)
+                            pending.SeedB = tile;
+                    }
+                }
+            }
+
+            world.allDirty();
+            pending.Painted = true;
+            _statusMsg = $"Generated {pending.WChunks}x{pending.HChunks} ({w}x{h} tiles)!";
+            Debug.Log($"[SuiteHub] {_statusMsg}");
+        }
+
+        /// <summary>
+        /// Called from SuiteHub's Update: once the pipeline (which ends by removing every unit) has
+        /// finished, drop the starting settlers onto each continent.
+        /// </summary>
+        public static void Tick()
+        {
+            var pending = _pending;
+            if (pending == null || !pending.Painted || SmoothLoader.isLoading()) return;
+            _pending = null;
+            var world = MapBox.instance;
+            if (world == null || !_seedCivilizations || world.units == null) return;
+            try
+            {
+                SpawnSettlers(world, pending.SeedA, "human", 12);
+                SpawnSettlers(world, pending.SeedB, "human", 12);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[SuiteHub] Starting settlers skipped: {e.Message}");
             }
         }
 
@@ -339,6 +401,47 @@ namespace SuiteHub
                 case BiomeTheme.MysticSwamp: return high ? TopTileLibrary.swamp_high : TopTileLibrary.swamp_low;
                 default: return high ? TopTileLibrary.grass_high : TopTileLibrary.grass_low;
             }
+        }
+    }
+
+    [HarmonyLib.HarmonyPatch(typeof(MapBox))]
+    internal static class MultiContinentSizePatches
+    {
+        [HarmonyLib.HarmonyPrefix]
+        [HarmonyLib.HarmonyPatch(nameof(MapBox.addClearWorld))]
+        private static void AddClearWorldPrefix(ref int pNextWidth, ref int pNextHeight)
+        {
+            if (MultiContinentGenerator.HasPendingSize(out int w, out int h))
+            {
+                pNextWidth = w;
+                pNextHeight = h;
+            }
+        }
+
+        [HarmonyLib.HarmonyPrefix]
+        [HarmonyLib.HarmonyPatch(nameof(MapBox.setMapSize))]
+        private static void SetMapSizePrefix(ref int pWidth, ref int pHeight)
+        {
+            if (MultiContinentGenerator.HasPendingSize(out int w, out int h))
+            {
+                pWidth = w;
+                pHeight = h;
+            }
+        }
+    }
+
+    [HarmonyLib.HarmonyPatch(typeof(MapGenerator))]
+    internal static class MultiContinentTerrainPatch
+    {
+        // Replace the game's terrain generator with the continent painter for a World Builder request;
+        // the painter runs as the next pipeline step, before the game's cleanup and redraw steps
+        [HarmonyLib.HarmonyPrefix]
+        [HarmonyLib.HarmonyPatch(nameof(MapGenerator.prepare))]
+        private static bool PreparePrefix()
+        {
+            if (!MultiContinentGenerator.HasPendingSize(out _, out _)) return true;
+            SmoothLoader.add(MultiContinentGenerator.PaintContinents, "Suite: Painting Continents", false, 0.001f, false);
+            return false;
         }
     }
 }

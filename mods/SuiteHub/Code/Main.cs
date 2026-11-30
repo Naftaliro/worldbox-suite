@@ -299,6 +299,8 @@ namespace SuiteHub
                     }
                 }
 
+                MultiContinentGenerator.Tick();
+
                 _pruneTimer += Time.unscaledDeltaTime;
                 if (_pruneTimer >= 1.0f)
                 {
