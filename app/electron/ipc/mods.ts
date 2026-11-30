@@ -5,15 +5,17 @@
 import { app, ipcMain, clipboard, type BrowserWindow } from 'electron'
 import { join } from 'path'
 import os from 'os'
-import { existsSync, watchFile, unwatchFile } from 'fs'
+import { existsSync, watchFile, unwatchFile, promises as fs } from 'fs'
 import { execFile } from 'child_process'
 import {
   defaultHost, detectUserData, discoverMods, fetchLatestNmlRelease, findGameInstalls, gameInstallFromPath,
   normalizeProfilesState, saveProfileFromCurrent, deleteProfile, bindWorld, importLegacyStudioConfig,
   readNmlStatus, installNml, UNITY_KEYCODES, restoreNmlBackup, migrateLegacyDisabled, recoverInterruptedInstalls,
   appEventsScript, parseAppEvents, lastSessionEnd, describeSessionEnd, type AppEvent, type SessionEnd,
+  gameAssetIds, installedModAssets,
   type GameInstall, type NmlRelease, type ProfilesState, type UserDataPaths, type Diagnostics,
 } from '../../shared/mods'
+import type { CatalogInput } from '../../shared/wbox/repair'
 import {
   applyProfile, activeProfileName, autoUpdateSuite, bundledMods, diagnosticsReportText, friendlyError,
   installFromBundle, modRows, modsStatus, outdatedSuiteFolders, readLegacyStudioConfig, readModSettings,
@@ -560,4 +562,34 @@ export async function profileFromShare(name: string, mods: string[], worldKey: s
   } catch (e) {
     return { success: false, message: friendlyError(e) }
   }
+}
+
+// ---------- what assets this setup has (for "Check & repair" in Save Slots) ----------
+
+let gameIdsMemo: { key: string; ids: string[] } | null = null
+
+/**
+ * The game's own asset ids (string constants in the installed Assembly-CSharp.dll, cached by the
+ * file's size and date) plus every installed mod's ids and whether NeoModLoader will load it.
+ * Null when there's no game or its assembly can't be read: then worlds can't be checked.
+ */
+export async function assetCatalogInput(): Promise<CatalogInput | null> {
+  const d = await deps()
+  if (!d) return null
+  const dll = join(d.install.managedDir, 'Assembly-CSharp.dll')
+  let key: string
+  try {
+    const st = await fs.stat(dll)
+    key = `${dll}|${st.size}|${st.mtimeMs}`
+  } catch {
+    return null
+  }
+  if (gameIdsMemo?.key !== key) {
+    const ids = await gameAssetIds(d.install)
+    if (!ids) return null
+    gameIdsMemo = { key, ids: [...ids] }
+  }
+  const inv = await discoverMods(d.install)
+  const mods = await installedModAssets(inv.mods)
+  return { gameIds: gameIdsMemo.ids, mods: mods.map(m => ({ name: m.name, uid: m.uid, enabled: m.enabled, ids: [...m.ids] })) }
 }

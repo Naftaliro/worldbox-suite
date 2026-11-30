@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, FolderOpen, AlertTriangle, Loader2, X, CheckCircle, XCircle, PackageOpen } from 'lucide-react'
+import { RefreshCw, FolderOpen, AlertTriangle, Loader2, X, CheckCircle, XCircle, PackageOpen, Stethoscope } from 'lucide-react'
+import CheckWorldDialog from '../components/slots/CheckWorldDialog'
+import type { SlotCheck } from '../../electron/ipc/slotsWorker'
 import ImportShareDialog from '../components/slots/ImportShareDialog'
 import HistoryView from '../components/slots/HistoryView'
 import type { SharePreview } from '../../electron/ipc/share'
@@ -40,6 +42,8 @@ export default function SaveSlots() {
   const [notice, setNotice] = useState<Notice>(null)
   const [shareImport, setShareImport] = useState<SharePreview | null>(null)
   const [historyOf, setHistoryOf] = useState<number | null>(null)
+  // Check & repair: which worlds were checked ('all' or one slot) and what was found
+  const [check, setCheck] = useState<{ which: number | 'all'; results: SlotCheck[] | null; checking: boolean } | null>(null)
   // profiles and which world uses which live in the Mods page's store (mods:list)
   const modsList = useModsStore(s => s.list)
   const refreshModsList = useModsStore(s => s.refreshList)
@@ -60,6 +64,7 @@ export default function SaveSlots() {
   useEffect(() => {
     const t = useSlotsTarget.getState().take()
     if (t && 'slot' in t) void openSlot(t.slot, t.tab)
+    else if (t && 'checkAll' in t) void runCheck('all')
     else if (t) { setTab('autosaves'); setRescue(t.autosaveId) }
     void load()
     void loadProfiles()
@@ -123,6 +128,33 @@ export default function SaveSlots() {
     }
   }
 
+  const runCheck = async (which: number | 'all') => {
+    setCheck({ which, results: null, checking: true })
+    const res = await window.electronAPI.slots.check(which).catch(e => ({ success: false as const, message: String(e) }))
+    if (res.success) setCheck({ which, results: res.results, checking: false })
+    else { setCheck(null); say(false, res.message) }
+  }
+
+  // the friendly fix: switch the mod the world was made with back on
+  const enableMod = async (uid: string, name: string) => {
+    setBusy(true)
+    try {
+      const res = await window.electronAPI.mods.setEnabled([{ uid, enabled: true }])
+      if (res.success) { say(true, `${name} is switched on. It loads the next time WorldBox starts.`); void refreshModsList() }
+      else say(false, res.message || `${name} couldn't be switched on.`)
+    } finally {
+      setBusy(false)
+    }
+    if (check) void runCheck(check.which)
+  }
+
+  const repair = async (r: SlotCheck, target: number) => {
+    const where = target === r.slot ? `slot ${r.slot}` : `a copy in slot ${target}`
+    const ok = await doWrite('Repairing', confirm => window.electronAPI.slots.repair(r.slot, target, r.modifiedMs, confirm),
+      `Repaired ${r.name || `slot ${r.slot}`} into ${where}. The version before is kept as a snapshot.`)
+    if (ok && check) void runCheck(check.which === 'all' ? 'all' : target)
+  }
+
   const bind = async (slot: number, name: string | null) => {
     const res = await window.electronAPI.mods.bindWorld(`slot:save${slot}`, name)
     if (res.success) await refreshModsList()
@@ -142,6 +174,7 @@ export default function SaveSlots() {
         void window.electronAPI.slots.exportWorld(c.slot).then(r => { if (r.success) say(true, `Saved a copy of ${c.name} to ${r.path}.`); else if (r.code !== 'canceled') say(false, r.message) })
         break
       case 'history': setHistoryOf(c.slot); break
+      case 'check': void runCheck(c.slot); break
       case 'share':
         void window.electronAPI.share.exportWorld(c.slot).then(r => {
           if (r.success) say(true, `Shared ${r.name}: send ${r.path} to a friend. In WorldBox Studio they use "Import shared world"; without it, the readme inside says what to do.`)
@@ -243,6 +276,7 @@ export default function SaveSlots() {
         subtitle="WorldBox's 30 save slots. Every change here takes a snapshot first, so anything can be rolled back."
         actions={<>
           <button className="btn-ghost" onClick={() => void load()} aria-label="Refresh"><RefreshCw size={15} /></button>
+          <button className="btn-outline" onClick={() => void runCheck('all')} title="Find worlds that won't load (usually made with a mod that's switched off)"><Stethoscope size={14} /> Check all worlds</button>
           <button className="btn-outline" onClick={() => void pickShare()} title="Open a .wbshare file a friend sent you"><PackageOpen size={14} /> Import shared world</button>
           {listing?.savesDir && <button className="btn-outline" onClick={() => void window.electronAPI.shell.openPath(listing.savesDir).then(e => e && say(false, e))}><FolderOpen size={14} /> Open saves folder</button>}
         </>}
@@ -335,6 +369,19 @@ export default function SaveSlots() {
         onConfirm={() => { const c = clearing; setClearing(null); if (c) void doWrite('Clearing', confirm => window.electronAPI.slots.clear(c.slot, confirm), `Slot ${c.slot} is empty now. ${c.name} is kept as a snapshot.`) }}
         onCancel={() => setClearing(null)}
       />
+      {check && (
+        <CheckWorldDialog
+          results={check.results}
+          checking={check.checking}
+          slots={slots}
+          likelyOpen={listing?.likelyOpen}
+          busy={busy}
+          onEnableMod={(uid, name) => void enableMod(uid, name)}
+          onRepair={(r, t) => void repair(r, t)}
+          onRecheck={() => void runCheck(check.which)}
+          onClose={() => setCheck(null)}
+        />
+      )}
       {shareImport && listing && <ImportShareDialog share={shareImport} slots={slots} busy={busy} onImport={(n, m) => void importShare(n, m)} onCancel={() => setShareImport(null)} />}
       {write.dialog}
     </div>

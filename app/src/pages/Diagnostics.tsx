@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { Bug, RefreshCw, ClipboardCopy, Check, ChevronRight, CheckCircle2, XCircle, AlertTriangle, HelpCircle, MinusCircle, Radio, FileText, Snowflake, Scissors } from 'lucide-react'
+import { Bug, RefreshCw, ClipboardCopy, Check, ChevronRight, CheckCircle2, XCircle, AlertTriangle, HelpCircle, MinusCircle, Radio, FileText, Snowflake, Scissors, Stethoscope } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import CopyDiagnosticsButton from '../components/CopyDiagnosticsButton'
 import type { Diagnostics as Diag, ModHealth, LogIssue } from '../../shared/mods'
@@ -27,6 +27,7 @@ const KIND: Record<LogIssue['kind'], string> = {
   'no-mod-json': 'Folder without mod.json',
   exception: 'Error while playing',
   'nml-error': 'NeoModLoader problem',
+  'world-load-failed': "A world didn't load",
 }
 
 // What WorldBox's Player.log says about each mod, refreshed as the game writes it
@@ -98,6 +99,7 @@ export default function Diagnostics() {
       <div className="max-w-5xl space-y-5">
         {reportNote && <div className="card p-3 text-sm border-wb-blue/40 text-wb-subtext1" role="status">{reportNote}</div>}
         {data?.session && <SessionCard s={data.session} />}
+        {d?.issues.some(i => i.kind === 'world-load-failed') && <WorldLoadCard />}
 
         {d && !d.found && (
           <div className="card p-5 text-sm text-wb-subtext0">
@@ -186,6 +188,28 @@ function SessionCard({ s }: { s: LastSession }) {
           <Scissors size={14} /> Thin out its creatures
         </button>
       )}
+    </section>
+  )
+}
+
+// The game gave up on a save and started a fresh world: almost always a world made with a mod that's
+// switched off now (its creatures or items no longer exist). Save Slots can find which one and fix it.
+function WorldLoadCard() {
+  const navigate = useAppStore(st => st.navigate)
+  const openSlots = useSlotsTarget(st => st.open)
+  return (
+    <section className="card p-4 flex items-start gap-3 border-wb-red/50" role="status">
+      <AlertTriangle size={18} className="text-wb-red flex-shrink-0 mt-0.5" />
+      <div className="flex-1 min-w-0 text-sm">
+        <div className="text-wb-text font-medium">WorldBox couldn't load a world and started a fresh one instead</div>
+        <p className="text-xs text-wb-subtext0 mt-1">
+          That usually means the world was made with a mod that's switched off or gone now, so some of its creatures or items don't exist any more.
+          Checking your worlds shows which one, and lets you switch that mod back on or take those things out of the world.
+        </p>
+      </div>
+      <button className="btn-primary flex-shrink-0" onClick={() => { openSlots({ checkAll: true }); navigate('slots') }}>
+        <Stethoscope size={14} /> Check my worlds
+      </button>
     </section>
   )
 }
