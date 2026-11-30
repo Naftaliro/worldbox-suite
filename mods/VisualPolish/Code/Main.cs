@@ -23,6 +23,21 @@ namespace VisualPolish
         private float _cycleTime = 0f;
         private float _ageCheckTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
+        // Slider changes are saved a moment after the last drag, so dragging doesn't write the file every frame
+        private float _saveAt = -1f;
+        private const float SaveDelaySeconds = 0.75f;
+
+        private void SaveSoon() => _saveAt = Time.unscaledTime + SaveDelaySeconds;
+
+        private void FlushPendingSave()
+        {
+            if (_saveAt < 0f || Settings == null) return;
+            _saveAt = -1f;
+            try { Settings.Save(_declare.FolderPath); } catch { }
+        }
+
+        private void OnDisable() => FlushPendingSave();
+        private void OnApplicationQuit() => FlushPendingSave();
         private Rect _windowRect = new Rect(305, 86, 320, 660);
 
         private Texture2D _vignetteTex;
@@ -249,6 +264,8 @@ namespace VisualPolish
         {
             if (Settings == null) return;
 
+            if (_saveAt >= 0f && Time.unscaledTime >= _saveAt) FlushPendingSave();
+
             if (Input.GetKeyDown(Settings.PanelToggleKey))
             {
                 ToggleHud();
@@ -438,6 +455,7 @@ namespace VisualPolish
             {
                 Settings.HdZoomMultiplier = Mathf.Round(nextZoomMult * 10f) / 10f;
                 Settings.ExtendedHdZoom = true;
+                SaveSoon();
             }
 
             GUILayout.BeginHorizontal();
@@ -466,6 +484,7 @@ namespace VisualPolish
             {
                 Settings.VignetteStrength = newVig;
                 SyncRunners();
+                SaveSoon();
             }
 
             float newTint = GameUiStyle.SliderRow(
@@ -477,6 +496,7 @@ namespace VisualPolish
             if (Mathf.Abs(newTint - Settings.TintStrength) > 0.005f)
             {
                 Settings.TintStrength = newTint;
+                SaveSoon();
             }
 
             GUILayout.Space(6);
@@ -521,6 +541,7 @@ namespace VisualPolish
             if (Mathf.Abs(newShot - Settings.WorldTvShotSeconds) > 0.5f)
             {
                 Settings.WorldTvShotSeconds = Mathf.Round(newShot);
+                SaveSoon();
             }
 
             GUILayout.Space(6);
@@ -532,12 +553,7 @@ namespace VisualPolish
                 TogglePhotoMode();
             }
 
-            if (GameUiStyle.Button(
-                "Save Settings",
-                "Save Visual Config|Writes your current slider values and lighting preset to visualpolish_config.json."))
-            {
-                Settings.Save(_declare.FolderPath);
-            }
+            GameUiStyle.Subtle(_saveAt >= 0f ? "Saving…" : "Changes save automatically.");
 
             GameUiStyle.CaptureTooltip();
             GUI.DragWindow();
