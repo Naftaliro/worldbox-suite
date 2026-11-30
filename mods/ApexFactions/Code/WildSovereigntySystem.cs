@@ -117,98 +117,51 @@ namespace ApexFactions
 
         /// <summary>
         /// Scans unaligned wild animals and auto-founds literal animal kingdoms when enough
-        /// same-species animals gather on unclaimed buildable land.
+        /// same-species animals gather on unclaimed buildable land. Walks each species' own unit list
+        /// and buckets them on a grid, so a map with tens of thousands of animals stays cheap.
         /// </summary>
         public static int ScanAndAutoFoundAnimalKingdoms()
         {
             var world = MapBox.instance;
             var settings = Main.Settings;
-            if (world?.units?.units_only_alive == null || settings == null || !settings.AutoFoundAnimalKingdoms)
+            if (world == null || settings == null || !settings.AutoFoundAnimalKingdoms || AssetManager.actor_library == null)
                 return 0;
 
             int minCluster = Mathf.Clamp(settings.ClusterSizeToFound, 4, 25);
             float radius = Mathf.Clamp(settings.ClusterRadiusTiles, 8f, 40f);
-            float radSq = radius * radius;
-
-            var wildBySpecies = new Dictionary<string, List<Actor>>(StringComparer.OrdinalIgnoreCase);
-            var alive = new List<Actor>(world.units.units_only_alive);
-
-            for (int i = 0; i < alive.Count; i++)
-            {
-                Actor u = alive[i];
-                if (u == null || !u.isAlive() || u.current_tile == null || u.asset == null) continue;
-                if (u.asset.is_boat) continue;
-                if (u.city != null || (u.kingdom != null && u.kingdom.isCiv())) continue;
-
-                string sp = SpeciesPersonalityRegistry.NormalizeSpecies(u.asset.id);
-                if (!settings.IsSpeciesAllowedToFound(sp)) continue;
-
-                if (!wildBySpecies.TryGetValue(sp, out var list))
-                {
-                    list = new List<Actor>(16);
-                    wildBySpecies[sp] = list;
-                }
-                list.Add(u);
-            }
 
             int foundedCount = 0;
             const int maxFoundedPerScan = 2;
 
-            foreach (var kv in wildBySpecies)
+            for (int s = 0; s < SpeciesPersonalityRegistry.AllSpeciesIds.Count && foundedCount < maxFoundedPerScan; s++)
             {
-                if (foundedCount >= maxFoundedPerScan) break;
+                string sp = SpeciesPersonalityRegistry.AllSpeciesIds[s];
+                if (!settings.IsSpeciesAllowedToFound(sp)) continue;
+                ActorAsset asset = AssetManager.actor_library.get(sp);
+                if (asset?.units == null || asset.units.Count < minCluster || asset.is_boat) continue;
 
-                string sp = kv.Key;
-                List<Actor> beasts = kv.Value;
+                List<Actor> beasts = LivingKingdomsSystem.CollectWild(asset, 4000);
                 if (beasts.Count < minCluster) continue;
 
-                var used = new HashSet<Actor>();
-                for (int i = 0; i < beasts.Count && foundedCount < maxFoundedPerScan; i++)
+                List<Actor> cluster = PackFinder.FindCluster(beasts, minCluster, radius, IsUnclaimedBuildableLand);
+                if (cluster == null) continue;
+
+                // Leader: a member with a subspecies standing on unclaimed buildable land
+                Actor leader = null;
+                for (int c = 0; c < cluster.Count; c++)
                 {
-                    Actor seed = beasts[i];
-                    if (used.Contains(seed)) continue;
-                    if (!IsUnclaimedBuildableLand(seed.current_tile)) continue;
-
-                    var cluster = new List<Actor>(minCluster + 4) { seed };
-                    int sx = seed.current_tile.x;
-                    int sy = seed.current_tile.y;
-
-                    for (int j = 0; j < beasts.Count; j++)
+                    Actor cand = cluster[c];
+                    if (cand.subspecies != null && IsUnclaimedBuildableLand(cand.current_tile))
                     {
-                        if (j == i) continue;
-                        Actor other = beasts[j];
-                        if (used.Contains(other)) continue;
-
-                        int dx = sx - other.current_tile.x;
-                        int dy = sy - other.current_tile.y;
-                        if (dx * dx + dy * dy <= radSq)
-                        {
-                            cluster.Add(other);
-                        }
+                        leader = cand;
+                        break;
                     }
+                }
+                if (leader == null) continue;
 
-                    if (cluster.Count < minCluster) continue;
-
-                    // Choose a leader on valid unclaimed buildable land with a valid subspecies
-                    Actor leader = null;
-                    for (int c = 0; c < cluster.Count; c++)
-                    {
-                        Actor cand = cluster[c];
-                        if (cand.subspecies != null && IsUnclaimedBuildableLand(cand.current_tile))
-                        {
-                            leader = cand;
-                            break;
-                        }
-                    }
-                    if (leader == null) continue;
-
-                    for (int c = 0; c < cluster.Count; c++)
-                        used.Add(cluster[c]);
-
-                    if (TryFoundAnimalKingdomFromCluster(leader, cluster, sp))
-                    {
-                        foundedCount++;
-                    }
+                if (TryFoundAnimalKingdomFromCluster(leader, cluster, sp))
+                {
+                    foundedCount++;
                 }
             }
 
@@ -419,65 +372,69 @@ namespace ApexFactions
 
         /// <summary>
         /// Scans wild beast packs and crowns Alphas + Feral Pack Domains ("Land of the Wolves").
+        /// Grid-bucketed per species and capped, so it stays cheap on crowded maps.
         /// </summary>
         public static void ScanFeralDomains()
         {
             ActiveDomains.Clear();
             var world = MapBox.instance;
             var settings = Main.Settings;
-            if (world?.units?.units_only_alive == null || settings == null || !settings.EnableFeralDomains) return;
-
-            var wildBySpecies = new Dictionary<string, List<Actor>>(StringComparer.OrdinalIgnoreCase);
-            var alive = new List<Actor>(world.units.units_only_alive);
-
-            for (int i = 0; i < alive.Count; i++)
-            {
-                Actor u = alive[i];
-                if (u == null || !u.isAlive() || u.current_tile == null || u.asset == null) continue;
-                if (u.kingdom != null && u.kingdom.isCiv()) continue;
-                if (!IsEligibleWildAnimal(u.asset)) continue;
-
-                if (!wildBySpecies.TryGetValue(u.asset.id, out var list))
-                {
-                    list = new List<Actor>(16);
-                    wildBySpecies[u.asset.id] = list;
-                }
-                list.Add(u);
-            }
+            if (world == null || settings == null || !settings.EnableFeralDomains || AssetManager.actor_library == null) return;
 
             float radius = Mathf.Max(12f, settings.FeralDomainRadiusTiles);
             float radSq = radius * radius;
             int minPack = Math.Max(3, settings.MinPackSizeForDomain);
+            const int maxDomains = 24;
+            int cellSize = Mathf.Max(4, Mathf.CeilToInt(radius));
 
-            foreach (var kv in wildBySpecies)
+            var assets = AssetManager.actor_library.list;
+            for (int a = 0; a < assets.Count && ActiveDomains.Count < maxDomains; a++)
             {
-                string sp = kv.Key;
-                List<Actor> beasts = kv.Value;
+                ActorAsset asset = assets[a];
+                if (!IsEligibleWildAnimal(asset) || asset.units == null || asset.units.Count < minPack) continue;
+
+                List<Actor> beasts = LivingKingdomsSystem.CollectWild(asset, 3000);
                 if (beasts.Count < minPack) continue;
 
-                var used = new HashSet<Actor>();
+                var grid = new Dictionary<long, List<Actor>>();
                 for (int i = 0; i < beasts.Count; i++)
                 {
-                    Actor seed = beasts[i];
-                    if (used.Contains(seed)) continue;
+                    Actor b = beasts[i];
+                    long key = ((long)(b.current_tile.x / cellSize) << 32) | (uint)(b.current_tile.y / cellSize);
+                    if (!grid.TryGetValue(key, out var l)) { l = new List<Actor>(8); grid[key] = l; }
+                    l.Add(b);
+                }
+
+                var used = new HashSet<Actor>();
+                foreach (var kv in grid)
+                {
+                    if (ActiveDomains.Count >= maxDomains) break;
+                    int cx = (int)(kv.Key >> 32), cy = (int)(kv.Key & 0xffffffffL);
+                    Actor seed = null;
+                    for (int i = 0; i < kv.Value.Count; i++) if (!used.Contains(kv.Value[i])) { seed = kv.Value[i]; break; }
+                    if (seed == null) continue;
 
                     var cluster = new List<Actor> { seed };
-                    float sumX = seed.current_tile.x;
-                    float sumY = seed.current_tile.y;
-
-                    for (int j = i + 1; j < beasts.Count; j++)
-                    {
-                        Actor other = beasts[j];
-                        if (used.Contains(other)) continue;
-                        float dx = seed.current_tile.x - other.current_tile.x;
-                        float dy = seed.current_tile.y - other.current_tile.y;
-                        if (dx * dx + dy * dy <= radSq)
+                    float sumX = seed.current_tile.x, sumY = seed.current_tile.y;
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++)
                         {
-                            cluster.Add(other);
-                            sumX += other.current_tile.x;
-                            sumY += other.current_tile.y;
+                            long nk = ((long)(cx + dx) << 32) | (uint)(cy + dy);
+                            if (!grid.TryGetValue(nk, out var l)) continue;
+                            for (int i = 0; i < l.Count; i++)
+                            {
+                                Actor other = l[i];
+                                if (other == seed || used.Contains(other)) continue;
+                                float ddx = seed.current_tile.x - other.current_tile.x;
+                                float ddy = seed.current_tile.y - other.current_tile.y;
+                                if (ddx * ddx + ddy * ddy <= radSq)
+                                {
+                                    cluster.Add(other);
+                                    sumX += other.current_tile.x;
+                                    sumY += other.current_tile.y;
+                                }
+                            }
                         }
-                    }
 
                     if (cluster.Count < minPack) continue;
 
@@ -488,18 +445,20 @@ namespace ApexFactions
                         if (b.getHealth() > alpha.getHealth()) alpha = b;
                     }
 
-                    alpha.addTrait("giant", false);
-                    alpha.addTrait("strong", false);
-                    alpha.addTrait("tough", false);
-                    alpha.addTrait("veteran", false);
-                    alpha.setStatsDirty();
-
-                    string prettyPlural = PluralizeSpecies(sp);
+                    // Crown the Alpha once; re-adding every scan only churned its stats
+                    if (!alpha.hasTrait("veteran"))
+                    {
+                        alpha.addTrait("giant", false);
+                        alpha.addTrait("strong", false);
+                        alpha.addTrait("tough", false);
+                        alpha.addTrait("veteran", false);
+                        alpha.setStatsDirty();
+                    }
 
                     ActiveDomains.Add(new FeralPackDomain
                     {
-                        SpeciesId = sp,
-                        DomainTitle = $"Land of the {prettyPlural}",
+                        SpeciesId = asset.id,
+                        DomainTitle = $"Land of the {PluralizeSpecies(asset.id)}",
                         Alpha = alpha,
                         CenterX = sumX / cluster.Count,
                         CenterY = sumY / cluster.Count,
@@ -509,37 +468,49 @@ namespace ApexFactions
                 }
             }
 
-            DefendDomainBorders(alive);
+            DefendDomainBorders();
         }
 
-        private static void DefendDomainBorders(List<Actor> alive)
+        private static void DefendDomainBorders()
         {
-            if (ActiveDomains.Count == 0 || alive == null) return;
+            if (ActiveDomains.Count == 0) return;
+            var alive = MapBox.instance?.units?.units_only_alive;
+            if (alive == null) return;
 
             for (int d = 0; d < ActiveDomains.Count; d++)
             {
                 var domain = ActiveDomains[d];
                 if (domain.Alpha == null || !domain.Alpha.isAlive()) continue;
-                float rSq = domain.Radius * domain.Radius;
+                float rSq = domain.Radius * domain.Radius * 0.65f;
 
-                int warned = 0;
-                for (int i = 0; i < alive.Count && warned < 4; i++)
+                // a few trespassers per domain; collect first, then hurt (no changes while iterating)
+                var trespassers = new List<Actor>(4);
+                int looked = 0;
+                foreach (Actor u in alive)
                 {
-                    Actor u = alive[i];
+                    if (trespassers.Count >= 4 || ++looked > 20000) break;
                     if (u == null || !u.isAlive() || u.current_tile == null) continue;
                     if (u.kingdom == null || !u.kingdom.isCiv()) continue;
                     if (u.asset != null && u.asset.is_boat) continue;
 
                     float dx = u.current_tile.x - domain.CenterX;
                     float dy = u.current_tile.y - domain.CenterY;
-                    if (dx * dx + dy * dy <= rSq * 0.65f)
-                    {
-                        u.changeHealth(-4);
-                        u.startShake(0.2f, 0.06f, true, true);
-                        warned++;
-                    }
+                    if (dx * dx + dy * dy <= rSq) trespassers.Add(u);
+                }
+                for (int i = 0; i < trespassers.Count; i++)
+                {
+                    trespassers[i].changeHealth(-4);
+                    trespassers[i].startShake(0.2f, 0.06f, true, true);
                 }
             }
+        }
+
+        /// <summary>The actor asset id a subspecies belongs to (e.g. "wolf", "demon")</summary>
+        public static string SubspeciesAssetId(Subspecies sub)
+        {
+            if (sub == null) return "";
+            try { return SpeciesIdGetter?.Invoke(sub, null) as string ?? ""; }
+            catch { return ""; }
         }
     }
 }
