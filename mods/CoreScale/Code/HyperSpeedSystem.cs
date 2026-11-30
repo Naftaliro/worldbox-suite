@@ -42,13 +42,18 @@ namespace CoreScale
                 {
                     if (!AssetManager.time_scales.has("x60"))
                     {
+                        // The game advances fixedDeltaTime * multiplier per tick and runs `ticks` ticks
+                        // per frame, so the real speed is multiplier * ticks. Vanilla 40x is 20 * 2;
+                        // 60x keeps vanilla's largest per-tick step (20) and adds a third tick. An
+                        // earlier 60 * 3 ran the world at 180x with steps three times bigger than any
+                        // vanilla speed uses.
                         AssetManager.time_scales.add(new WorldTimeScaleAsset
                         {
                             id = "x60",
                             locale_key = "speed_x60",
-                            multiplier = 60f,
+                            multiplier = 20f,
                             ticks = 3,
-                            conway_ticks = 3,
+                            conway_ticks = 60,
                             sonic = true,
                             path_icon = "ui/Icons/iconClockXSonic"
                         });
