@@ -65,6 +65,7 @@ namespace VisualPolish
         private static float _rescoreTimer;
         private static float _citySweepTimer;
         private static float _pausedUntil;
+        private static float _activatedAt;
         private static bool _hudChangedByTv;
         private static float _lastWarnAt = -99f;
 
@@ -119,6 +120,7 @@ namespace VisualPolish
                 _rescoreTimer = 0f;
                 _citySweepTimer = 0f;
                 _pausedUntil = Now + 0.5f;
+                _activatedAt = Now;
                 if (Cfg != null && Cfg.WorldTvHideHud && !Config.ui_main_hidden)
                 {
                     Config.ui_main_hidden = true;
@@ -356,7 +358,8 @@ namespace VisualPolish
                 MoveCamera cam = Camera();
                 if (cam == null) return;
 
-                if (PlayerIsDoingSomething()) _pausedUntil = Now + Mathf.Max(0.5f, Cfg.WorldTvInputPauseSeconds);
+                // the click or key that switched TV on doesn't count as taking the camera back
+                if (Now - _activatedAt > 0.75f && PlayerIsDoingSomething()) _pausedUntil = Now + Mathf.Max(0.5f, Cfg.WorldTvInputPauseSeconds);
 
                 _rescoreTimer -= dt;
                 if (_rescoreTimer <= 0f)
