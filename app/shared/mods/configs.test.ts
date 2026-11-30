@@ -14,7 +14,7 @@ describe('config schemas from the suite source', () => {
   it('finds a config file for every suite mod', async () => {
     const expected: Record<string, string> = {
       ApexFactions: 'apexfactions_config.json', CoopHost: 'coophost_config.json', CoreScale: 'corescale_config.json',
-      EraChronicle: 'erachronicle_config.json', GrandWarfare: 'grandwarfare_config.json', LinkedContinents: 'linked_continents_config.json',
+      EraChronicle: 'erachronicle_config.json', GrandWarfare: 'grandwarfare_config.json', LinkedContinents: 'linked_continents_config.json', LivingWorld: 'livingworld_config.json',
       SuiteHub: 'suitehub_config.json', VisualPolish: 'visualpolish_config.json', WorldRelics: 'worldrelics_config.json', ModernAge: 'modernage_config.json',
     }
     for (const [folder, file] of Object.entries(expected)) {
@@ -24,6 +24,22 @@ describe('config schemas from the suite source', () => {
       expect(s.fields.length, folder).toBeGreaterThan(0)
       expect(s.fields.filter(f => f.type === 'unknown').map(f => f.csType), folder).toEqual([])
     }
+  })
+
+  it('reads LivingWorld settings with their ranges and sections', async () => {
+    const [s] = await readConfigSchemas(modDir('LivingWorld'))
+    const f = (n: string) => s.fields.find(x => x.name === n)!
+    expect(s.fileName).toBe('livingworld_config.json')
+    expect(f('EnableClimateCycles')).toMatchObject({ type: 'bool', default: true })
+    expect(f('EnableLandReclamation')).toMatchObject({ type: 'bool', default: true })
+    expect(f('EnableSeaReclamation')).toMatchObject({ type: 'bool', default: true })
+    expect(f('EnableArtificialIslands')).toMatchObject({ type: 'bool', default: true })
+    expect(f('ClimateIntensity')).toMatchObject({ type: 'float', default: 1, min: 0.25, max: 3 })
+    expect(f('MaxClimateTiles')).toMatchObject({ type: 'int', default: 40000, min: 100, max: 500000 })
+    expect(f('OverlayToggleKey')).toMatchObject({ type: 'keycode', default: 108 })
+    expect(f('ReclaimSpendShare').section).toMatch(/Land Reclamation/)
+    expect(f('IceAgeWeight').section).toMatch(/Climate Cycles/)
+    expect(s.fields.filter(x => x.type === 'unknown')).toEqual([])
   })
 
   it('reads CoreScale types and defaults', async () => {

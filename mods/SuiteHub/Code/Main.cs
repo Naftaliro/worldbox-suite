@@ -399,6 +399,7 @@ namespace SuiteHub
             if (GameUiStyle.Button("EraChronicle History (F7)", "EraChronicle Details|Inspect recent era milestones.|Hotkey: F7")) ToggleCompanionHud("EraChronicle.Main");
             if (GameUiStyle.Button("ApexFactions Species & Wardens (F12)", "ApexFactions Details|Open the Species Kingdom Manager, Sentinel Wardens, and Snake Mode controls.|Hotkey: F12")) ToggleCompanionHud("ApexFactions.Main");
             if (GameUiStyle.Button("WorldRelics Walls, Bridges & Ruins (Alt+R)", "WorldRelics Details|Browse fallen city ruin sites with Go buttons.|Hotkey: Alt+R")) ToggleCompanionHud("WorldRelics.Main");
+            if (GameUiStyle.Button("LivingWorld Climate & Reclamation (Alt+L)", "LivingWorld Details|Climate era, reclamation projects and artificial islands.|Hotkey: Alt+L")) ToggleCompanionHud("LivingWorld.Main");
             if (GameUiStyle.Button("CoopHost Shared God Mode (Alt+C)", "CoopHost Details|Inspect LAN URL, PIN, and live co-op activity feed.|Hotkey: Alt+C")) ToggleCompanionHud("CoopHost.Main");
             if (IsCompanionLoaded("ModernAge.Main"))
             {

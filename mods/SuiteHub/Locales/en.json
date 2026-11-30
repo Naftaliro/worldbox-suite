@@ -88,6 +88,10 @@
   "suite_cycle_speed_description": "Step through 1x, 5x, 10x, 20x, 40x (Sonic), and 60x (Hyper) simulation speeds. Also unlocks 10x–60x on WorldBox's native hourglass.",
   "suite_cycle_speed_tip": "Click to cycle · CoreScale: F8",
 
+  "suite_climate_era": "Advance the Climate",
+  "suite_climate_era_description": "During a climate era, start its fading; otherwise begin the next era now (Ice Age, Great Drought, Volcanic Era or Verdant Age).",
+  "suite_climate_era_tip": "LivingWorld · Details: Alt+L",
+
   "suite_modern_advance": "Advance #1 Kingdom +1 Tech Tier",
   "suite_modern_advance_description": "Promote the largest kingdom from Tier 1 blackpowder to Tier 2 armor/props or Tier 3 MBTs, jets, and SAMs.",
   "suite_modern_advance_tip": "ModernAge Expansion",
@@ -135,6 +139,10 @@
   "suite_tog_dense_cities": "Dense Cities & Imperial Infrastructure",
   "suite_tog_dense_cities_description": "Master toggle for condensed dense city housing, wide imperial highways, fortified capital citadels, perimeter walls, and strait bridges. Fine controls in Alt+R.",
   "suite_tog_dense_cities_tip": "Click to toggle · WorldRelics: Alt+R",
+
+  "suite_tog_living_world": "Living World (Climate & Reclamation)",
+  "suite_tog_living_world_description": "Master toggle for climate eras that shift biomes over the centuries, kingdoms reclaiming ruined land, crowded coastal cities building into the sea, and artificial islands. Fine controls in Alt+L.",
+  "suite_tog_living_world_tip": "Click to toggle · LivingWorld: Alt+L",
 
   "suite_tog_coop": "Co-Op God Console Host",
   "suite_tog_coop_description": "Start or stop the browser Co-Op God Console server and show your LAN URL + join PIN.",

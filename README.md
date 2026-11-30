@@ -1,6 +1,6 @@
 # worldbox-suite
 
-a 9-mod classic pack, an opt-in modern warfare & geopolitics expansion, and **WorldBox Studio**, a desktop app that installs, updates and manages all of it for WorldBox (Steam, saveVersion 17). built for giant multi-continent maps, bigger wars that stay playable, worlds that run for centuries, mossy ruins of fallen empires, co-op god mode, and messing with your worlds without hex editing anything.
+a 10-mod classic pack, an opt-in modern warfare & geopolitics expansion, and **WorldBox Studio**, a desktop app that installs, updates and manages all of it for WorldBox (Steam, saveVersion 17). built for giant multi-continent maps, bigger wars that stay playable, worlds that run for centuries, mossy ruins of fallen empires, co-op god mode, and messing with your worlds without hex editing anything.
 
 catppuccin mocha everywhere.
 
@@ -73,6 +73,7 @@ to force the old script install instead of the app: `$env:WORLDBOX_CLASSIC_INSTA
 * **EraChronicle** (`F7`): 5-tier kingdom eras (*Dawn Age* → *High Hegemony*) with milestone buffs and a history the app can chart.
 * **ApexFactions** (`F12`): the **Warden** sentinel species (34 animated sprites, 1v30 balance, sleeping-giant grudges, anti-alien coalitions & xeno reverse-engineering) and **living kingdoms**: almost anything alive can found a kingdom. animals, demons, ice spirits (cold ones), fire skulls, ghosts, skeletons, angels, fairies, bandits, aliens and more found one when enough of them gather; lone beings like evil & white mages, necromancers, druids and plague doctors found one once they're old or strong enough and gather followers; fire elementals serve demon kingdoms. 30 animal personalities live in the **Species Manager**, and every creature has its own toggle in the **Living Kingdoms** tab and the app.
 * **WorldRelics** (`Alt+R`): wide imperial highways & strait bridges, fortified citadels around capitals, city walls, dense cities, tectonic events (**Pangaea Drift**, **Empire-Safe Rift**) and centuries-long mossy ruins.
+* **LivingWorld** (`Alt+L`): a world that changes over the centuries. **climate eras** (ice ages creeping down from the poles, great droughts, volcanic eras, verdant ages) spread as moving fronts, hold, then fade and give the land back, and habitats move with them. kingdoms with spare gold **reclaim ruined land** (ash wastes, corruption, infernal ground, creep, climate damage) a few tiles a year, crowded coastal cities **build out into the shallows**, and crowded maritime kingdoms **raise new islands**. deep ocean, straits and channels are never touched, and everything a city built stays put.
 * **CoopHost** (`Alt+C`): host-authoritative co-op god mode over LAN, Tailscale or playit.gg with a join PIN (wrong guesses lock joining for 5 minutes), and a live browser **Co-Op God Console** with its own camera, brushes, spawners and disasters.
 
 ### opt-in expansion (`expansions/ModernAge/` — `Alt+M`)

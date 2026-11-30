@@ -63,7 +63,7 @@ if (-not (Test-Path $NmlDll)) {
     Write-Host "NeoModLoader.dll already present." -ForegroundColor Green
 }
 
-$SuiteMods = @("SuiteHub", "CoreScale", "VisualPolish", "GrandWarfare", "LinkedContinents", "EraChronicle", "ApexFactions", "WorldRelics", "CoopHost")
+$SuiteMods = @("SuiteHub", "CoreScale", "VisualPolish", "GrandWarfare", "LinkedContinents", "EraChronicle", "ApexFactions", "WorldRelics", "LivingWorld", "CoopHost")
 $LegacyArsenal = Join-Path $ModsDir "Arsenal"
 if (Test-Path $LegacyArsenal) { Remove-Item -Recurse -Force $LegacyArsenal }
 

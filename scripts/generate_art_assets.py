@@ -17,6 +17,7 @@ WARDEN_DIR = REPO_ROOT / "mods" / "ApexFactions" / "GameResources" / "wardens"
 HUB_RES_DIR = REPO_ROOT / "mods" / "SuiteHub" / "GameResources"
 HUB_MOD_ICON = REPO_ROOT / "mods" / "SuiteHub" / "icon.png"
 APEX_MOD_ICON = REPO_ROOT / "mods" / "ApexFactions" / "icon.png"
+LIVING_MOD_ICON = REPO_ROOT / "mods" / "LivingWorld" / "icon.png"
 DEFAULT_SHEET_PATH = Path(tempfile.gettempdir()) / "worldbox_suite_art_review_sheet.png"
 DEFAULT_ANIM_SHEET_PATH = Path(tempfile.gettempdir()) / "worldbox_warden_anim_sheet.png"
 
@@ -1128,6 +1129,54 @@ def make_btn_modern() -> Canvas:
     c.add_outline(OUTLINE_DARK)
     return c
 
+
+def make_btn_living_world() -> Canvas:
+    """LivingWorld: a little world mid-change: an icy polar cap creeping down, green land with a
+    patch of ash being reclaimed, and a sea where a new sandy island is rising."""
+    c = Canvas(32, 32)
+
+    # Ocean globe with a lighter limb
+    c.circle(15.5, 15.5, 13.0, BLU_1)
+    c.circle(15.0, 15.0, 11.5, BLU_2)
+
+    # Continent on the left: grass with a darker forest interior
+    c.poly([(4, 11), (10, 8), (16, 11), (17, 17), (12, 23), (6, 22), (3.5, 16)], GRN_2)
+    c.poly([(6, 13), (11, 11), (14, 14), (12, 19), (7, 19)], GRN_1)
+    c.line(5, 12, 10, 9, GRN_3)
+    # ash patch being reclaimed: brown, greening at its edge
+    c.fill_rect(8, 19, 11, 21, BRN_2)
+    c.px(8, 19, GRN_3)
+    c.px(11, 21, GRN_3)
+    c.px(9, 20, BRN_3)
+
+    # Icy polar cap creeping down over land and sea
+    cap = Canvas(32, 32)
+    cap.ellipse(15.5, 5.5, 12.0, 5.0, STL_3)
+    cap.ellipse(15.5, 4.8, 9.5, 3.4, STL_4)
+    cap.poly([(6, 7), (9, 7), (8, 10)], STL_3)
+    cap.poly([(20, 7), (24, 7), (22, 10)], STL_3)
+    for x in range(32):
+        for y in range(32):
+            dx, dy = x - 15.5, y - 15.5
+            if dx * dx + dy * dy > 12.6 * 12.6:
+                cap.px(x, y, TRANSPARENT)
+    c.blit(cap)
+
+    # A new sandy island rising in the sea, with its shallow ring
+    c.circle(22.0, 20.5, 3.6, BLU_3)
+    c.circle(22.0, 20.5, 2.2, PAR_2)
+    c.px(21, 19, PAR_3)
+    c.px(23, 21, PAR_1)
+    c.px(22, 20, GRN_3)
+
+    # Sprout: the land coming back to life
+    c.vline(12, 14, 17, GRN_0)
+    c.px(11, 14, GRN_4)
+    c.px(13, 13, GRN_4)
+    c.px(13, 14, GRN_3)
+
+    c.add_outline(OUTLINE_DARK)
+    return c
 
 # =============================================================================
 # 3. NEW PHASE 1 POWER & TOGGLE ICONS (32x32 transparent RGBA)
@@ -4602,6 +4651,7 @@ def main() -> None:
         ("btn_hyper_speed", make_btn_hyper_speed()),
         ("btn_hd_zoom", make_btn_hd_zoom()),
         ("btn_bless_king", make_btn_bless_king()),
+        ("btn_living_world", make_btn_living_world()),
     ]
 
     for name, img in wardens + warden_anims:
@@ -4622,6 +4672,10 @@ def main() -> None:
     apex_64 = dict(buttons)["btn_apex"].scale_nn(2)
     APEX_MOD_ICON.write_bytes(apex_64.to_png_bytes())
     print(f"Wrote {APEX_MOD_ICON.relative_to(REPO_ROOT)} (64x64 RGBA)")
+
+    living_64 = dict(buttons)["btn_living_world"].scale_nn(2)
+    LIVING_MOD_ICON.write_bytes(living_64.to_png_bytes())
+    print(f"Wrote {LIVING_MOD_ICON.relative_to(REPO_ROOT)} (64x64 RGBA)")
 
     # Generate 4x review contact sheets
     render_contact_sheet(wardens + buttons, args.sheet, zoom=4, cols=6)

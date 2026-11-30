@@ -324,7 +324,7 @@ try {
     Expand-Archive -Path $ZipPath -DestinationPath $TmpRoot -Force
 
     $Extracted = Join-Path $TmpRoot "worldbox-suite-main"
-    $SuiteMods = @("SuiteHub", "CoreScale", "VisualPolish", "GrandWarfare", "LinkedContinents", "EraChronicle", "ApexFactions", "WorldRelics", "CoopHost")
+    $SuiteMods = @("SuiteHub", "CoreScale", "VisualPolish", "GrandWarfare", "LinkedContinents", "EraChronicle", "ApexFactions", "WorldRelics", "LivingWorld", "CoopHost")
 
     # Clean up legacy standalone Arsenal folder if present (folded into ModernAge Tier 1)
     $LegacyArsenal = Join-Path $ModsDir "Arsenal"
@@ -441,9 +441,9 @@ if (Test-Path $UpdaterScript) {
 
 Write-Host ""
 if ($env:WORLDBOX_MODERN -eq "1" -or $env:WORLDBOX_MODERN -eq "true") {
-    Write-Host "Core pack (9 mods) + ModernAge Expansion + WorldBox Studio installed!" -ForegroundColor Cyan
+    Write-Host "Core pack (10 mods) + ModernAge Expansion + WorldBox Studio installed!" -ForegroundColor Cyan
 } else {
-    Write-Host "Classic Core pack (9 mods) + WorldBox Studio installed!" -ForegroundColor Cyan
+    Write-Host "Classic Core pack (10 mods) + WorldBox Studio installed!" -ForegroundColor Cyan
     Write-Host "Want Tier 1-3 firearms, tanks, jets, and modern geopolitics too? Toggle 'Modern Warfare' in WorldBox Studio, or run:" -ForegroundColor DarkGray
     Write-Host '  $env:WORLDBOX_MODERN=1; irm https://raw.githubusercontent.com/Naftaliro/worldbox-suite/main/scripts/install.ps1 | iex' -ForegroundColor Gray
 }
