@@ -34,7 +34,8 @@ namespace CoreScale
         public int PopulationGuardUnitsPer1000Tiles = 40; // Bigger maps get a bigger budget: units per 1000 tiles (range 5 to 400)
         public int WildSpeciesHardCap = 2000; // Most wild units one species may have (range 100 to 100000)
         public int WildSpeciesKeepAtLeast = 100; // Never thin a wild species below this many (range 25 to 10000)
-        public int PopulationGuardRemovalsPerFrame = 250; // How many units to remove per frame while thinning (range 10 to 5000)
+        public int PopulationGuardRemovalsPerFrame = 250; // Fewest units to remove per frame while thinning (range 10 to 5000)
+        public float PopulationGuardFrameBudgetMs = 8f; // Time per frame to spend thinning; a frozen world gets up to a quarter of its frame time (range 1 to 250)
         public float PopulationGuardIntervalSeconds = 3f; // Seconds between population checks (range 0.5 to 60)
         public float PopulationGuardGraceSeconds = 120f; // Units created in the last this-many real seconds are never removed (range 0 to 3600)
 

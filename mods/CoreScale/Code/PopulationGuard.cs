@@ -218,9 +218,15 @@ namespace CoreScale
         private static void DrainQueue(CoreScaleConfig settings)
         {
             if (_removalQueue.Count == 0) return;
-            int perFrame = Mathf.Clamp(settings.PopulationGuardRemovalsPerFrame, 10, 5000);
+            // At least the configured count, then keep going within a time budget. A world drowning in
+            // units already takes hundreds of ms per frame; it gets up to a quarter of that, so it
+            // recovers in seconds instead of minutes.
+            int atLeast = Mathf.Clamp(settings.PopulationGuardRemovalsPerFrame, 10, 5000);
+            float frameMs = Time.unscaledDeltaTime * 1000f;
+            float budgetMs = Mathf.Clamp(Mathf.Max(settings.PopulationGuardFrameBudgetMs, frameMs * 0.25f), 1f, 250f);
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             int done = 0;
-            while (done < perFrame && _removalQueue.Count > 0)
+            while (_removalQueue.Count > 0 && done < 50000 && (done < atLeast || clock.Elapsed.TotalMilliseconds < budgetMs))
             {
                 Actor a = _removalQueue.Dequeue();
                 // re-check: it may have joined a kingdom, been favorited or died since the scan
