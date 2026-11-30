@@ -62,6 +62,7 @@ namespace LivingWorld
             _islandsPending = false;
             _pendingRedraw = 0;
             ClimateSystem.OnWorldBound();
+            Companions.OnWorldLoaded();
         }
 
         /// <summary>A world was loaded or generated and its state is bound.</summary>

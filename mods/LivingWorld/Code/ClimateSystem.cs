@@ -19,11 +19,14 @@ namespace LivingWorld
     public static class ClimateSystem
     {
         private static readonly List<int> Anchors = new List<int>(256);
+        // A new era's camera shot waits for the first tile its front changes, so WorldBox TV looks somewhere real
+        private static bool _eraShotPending;
         private static float _workCredit;
         private static float _recoveryCredit;
 
         public static void OnWorldBound()
         {
+            _eraShotPending = false;
             Anchors.Clear();
             // a reloaded world mid-era: its front is wherever the era already reached
             WorldState s = WorldStore.Current;
@@ -148,6 +151,8 @@ namespace LivingWorld
             Anchors.Clear();
             _workCredit = 0f;
             Engine.Announce(StartMessage(era), force: true);
+            _eraShotPending = true;
+            Companions.Legend("climate_era", EraName(era), "", StartMessage(era));
             Debug.Log($"[LivingWorld] Year {year}: {EraName(era)} begins (target {s.EraTargetTiles} tiles over {s.PhaseEndYear - year}y).");
         }
 
@@ -159,6 +164,13 @@ namespace LivingWorld
             s.PhaseEndYear = year + cfg.RecoveryYears;
             _recoveryCredit = 0f;
             Engine.Announce(EndMessage(s.Era), force: true);
+            _eraShotPending = false;
+            if (s.Climate.Count > 0)
+            {
+                Companions.TvEvent(EndMessage(s.Era), $"{CountMarks(s, s.Era)} tiles begin to recover",
+                    TileKit.TileById(MapBox.instance, s.Climate[s.Climate.Count - 1].TileId), 55);
+            }
+            Companions.Legend("climate_era_end", EraName(s.Era), "", EndMessage(s.Era));
             Debug.Log($"[LivingWorld] Year {year}: {EraName(s.Era)} ends; {CountMarks(s, s.Era)} tiles recover over {cfg.RecoveryYears}y.");
         }
 
@@ -262,6 +274,12 @@ namespace LivingWorld
                         changed++;
                         _workCredit -= 1f;
                         s.EraChanged++;
+                        if (_eraShotPending && s.Climate.Count > 0)
+                        {
+                            _eraShotPending = false;
+                            Companions.TvEvent(StartMessage(s.Era), $"Year {Engine.YearNow}",
+                                TileKit.TileById(world, s.Climate[s.Climate.Count - 1].TileId), 70);
+                        }
                         if (s.EraChanged >= s.EraTargetTiles) break;
                     }
                 }
