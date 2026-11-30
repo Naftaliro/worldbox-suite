@@ -16,7 +16,22 @@ namespace EraChronicle
         public bool EnableEraProgression = true;
         public bool EnableAutoSnapshots = true;
         public int SnapshotIntervalYears = 5;
+        // Hall of Legends: heroes, kingdoms founded and fallen, great wars (written next to the snapshots)
+        public bool EnableLegends = true;
+        public int LegendHeroKills = 25; // range 5..500
+        public int LegendHeroRenown = 100; // range 10..5000
+        public int LegendGreatWarDeaths = 100; // range 10..100000
+        public int MaxLegends = 500; // range 50..5000
         public KeyCode ChronicleHudKey = KeyCode.F7;
+
+        public void EnsureDefaults()
+        {
+            SnapshotIntervalYears = Mathf.Clamp(SnapshotIntervalYears, 1, 500);
+            LegendHeroKills = Mathf.Clamp(LegendHeroKills, 5, 500);
+            LegendHeroRenown = Mathf.Clamp(LegendHeroRenown, 10, 5000);
+            LegendGreatWarDeaths = Mathf.Clamp(LegendGreatWarDeaths, 10, 100000);
+            MaxLegends = Mathf.Clamp(MaxLegends, 50, 5000);
+        }
 
         public static EraChronicleConfig LoadOrCreate(string modFolder)
         {
@@ -26,7 +41,7 @@ namespace EraChronicle
                 if (File.Exists(path))
                 {
                     var loaded = JsonConvert.DeserializeObject<EraChronicleConfig>(File.ReadAllText(path));
-                    if (loaded != null) return loaded;
+                    if (loaded != null) { loaded.EnsureDefaults(); return loaded; }
                 }
             }
             catch (Exception e)
@@ -78,6 +93,7 @@ namespace EraChronicle
     public class ChronicleEntry
     {
         public int Year;
+        public double WorldTime;
         public string WorldAge;
         public int TotalPopulation;
         public List<KingdomSnapshot> Kingdoms = new List<KingdomSnapshot>();
@@ -89,7 +105,16 @@ namespace EraChronicle
     public class WorldChronicleFile
     {
         public string WorldName;
+        // the world's own id (kept in its save), so worlds that share a name keep separate chronicles
+        public string WorldId;
+        // set when this world is an older save of another one, played on: its history up to
+        // BranchedAtYear came from the parent's chronicle
+        public string ParentId;
+        public int BranchedAtYear = -1;
+        // the old one-file-per-name chronicle this world's early history was copied from
+        public string MigratedFrom;
         public List<ChronicleEntry> Entries = new List<ChronicleEntry>();
+        public List<LegendEntry> Legends = new List<LegendEntry>();
     }
 
     public class Main : MonoBehaviour, IMod
@@ -98,18 +123,7 @@ namespace EraChronicle
         public static EraChronicleConfig Settings { get; private set; }
 
         private static readonly FieldInfo MapStatsField = AccessTools.Field(typeof(MapBox), "map_stats");
-        private static readonly object ChronicleWriteLock = new object();
-
-        // A chronicle keeps at most this many entries. Past that the older half is thinned (every other
-        // entry dropped), so a world run for thousands of years keeps its whole timeline at a coarser
-        // grain instead of a file that grows, and is rewritten, forever.
-        private const int MaxChronicleEntries = 720;
-
-        // Entries wait here for the one background writer; it takes them all at once, so a slow disk
-        // never stacks up one write task per snapshot
-        private static readonly List<(string dir, string path, string world, ChronicleEntry entry)> PendingWrites =
-            new List<(string, string, string, ChronicleEntry)>();
-        private static bool _writerRunning = false;
+        private Harmony _harmony;
         private static readonly string[] EraNames =
         {
             "Dawn Age",
@@ -142,7 +156,7 @@ namespace EraChronicle
         // A world loads over several frames, and a pass in the middle of it sees kingdoms without
         // their cities, so it would seed low eras and then "advance" them a moment later.
         private bool _worldLoadSeen = false;
-        private Rect _windowRect = new Rect(360, 320, 330, 315);
+        private Rect _windowRect = new Rect(360, 320, 330, 370);
 
         public ModDeclare GetDeclaration() => _declare;
         public GameObject GetGameObject() => _gameObject;
@@ -159,12 +173,24 @@ namespace EraChronicle
 
             _chroniclesDir = Path.Combine(_declare.FolderPath, "chronicles");
             Directory.CreateDirectory(_chroniclesDir);
+            ChronicleStore.Init(_chroniclesDir);
+            try
+            {
+                _harmony = new Harmony(_declare.UID);
+                _harmony.PatchAll(Assembly.GetExecutingAssembly());
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[EraChronicle] Legends hooks unavailable: {e.Message}");
+            }
 
             Debug.Log($"[EraChronicle] Loaded v{_declare.Version} (chronicles={_chroniclesDir})");
         }
 
         public void OnUnload()
         {
+            try { ChronicleStore.Flush(true, Settings?.MaxLegends ?? 500); } catch { }
+            _harmony?.UnpatchSelf();
             Debug.Log("[EraChronicle] Unloaded.");
         }
 
@@ -246,6 +272,8 @@ namespace EraChronicle
                 // Before a world finishes loading the year reads -1: nothing to record yet
                 if (year < 0) return;
                 TrackWorld(stats, year);
+                LegendsSystem.Poll(MapBox.instance, year, stats.world_time);
+                ChronicleStore.Flush(false, Settings.MaxLegends, stats);
 
                 if (Settings.EnableEraProgression)
                 {
@@ -287,6 +315,8 @@ namespace EraChronicle
                 _recentEvents.Clear();
                 _lastSnapshotYear = -1;
                 _seedErasSilently = true;
+                LegendsSystem.ResetWorld();
+                ChronicleStore.IdentifyWorld(stats);
             }
             _lastSeenYear = year;
         }
@@ -381,15 +411,15 @@ namespace EraChronicle
             var world = MapBox.instance;
             if (world == null || stats == null || stats.history_current_year < 0) return;
 
-            string worldName = string.IsNullOrEmpty(stats.name) ? "Untitled_World" : stats.name;
-            string safeName = SanitizeFileName(worldName);
-            string chroniclesDir = _chroniclesDir;
-            string filePath = Path.Combine(chroniclesDir, $"{safeName}_chronicle.json");
+            // the snapshot button can run before the first poll after a load has picked the chronicle
+            if (ChronicleStore.CurrentPath == null || !ReferenceEquals(stats, _trackedStats)) TrackWorld(stats, stats.history_current_year);
+            if (ChronicleStore.CurrentPath == null) return;
 
             // Gather plain C# snapshot DTOs on the main thread, then offload JSON merge & disk I/O to a worker core
             var entry = new ChronicleEntry
             {
                 Year = stats.history_current_year,
+                WorldTime = stats.world_time,
                 WorldAge = stats.world_age_id ?? "",
                 TotalPopulation = world.units?.units_only_alive?.Count ?? 0,
                 Events = new List<string>(_recentEvents)
@@ -436,118 +466,16 @@ namespace EraChronicle
                 }
             }
 
-            lock (ChronicleWriteLock)
-            {
-                PendingWrites.Add((chroniclesDir, filePath, worldName, entry));
-                if (_writerRunning) return;
-                _writerRunning = true;
-            }
-            Task.Run(DrainPendingWrites);
+            ChronicleStore.EnqueueSnapshot(entry, stats, Settings.MaxLegends);
         }
 
-        private static void DrainPendingWrites()
+        /// <summary>
+        /// For other mods: add a line to the current world's Hall of Legends (ApexFactions uses it for
+        /// dragon protectors). Found by reflection, so nobody needs EraChronicle to load. Main thread.
+        /// </summary>
+        public static void RecordLegendEvent(string kind, string name, string species, string kingdom, string text)
         {
-            while (true)
-            {
-                List<(string dir, string path, string world, ChronicleEntry entry)> batch;
-                lock (ChronicleWriteLock)
-                {
-                    if (PendingWrites.Count == 0)
-                    {
-                        _writerRunning = false;
-                        return;
-                    }
-                    batch = new List<(string, string, string, ChronicleEntry)>(PendingWrites);
-                    PendingWrites.Clear();
-                }
-
-                // One read and one write per chronicle file, however many entries piled up
-                var byFile = new Dictionary<string, List<(string dir, string path, string world, ChronicleEntry entry)>>();
-                foreach (var item in batch)
-                {
-                    if (!byFile.TryGetValue(item.path, out var list)) byFile[item.path] = list = new List<(string, string, string, ChronicleEntry)>();
-                    list.Add(item);
-                }
-                foreach (var kv in byFile)
-                {
-                    WriteChronicleEntries(kv.Value);
-                }
-            }
-        }
-
-        private static void WriteChronicleEntries(List<(string dir, string path, string world, ChronicleEntry entry)> items)
-        {
-            string chroniclesDir = items[0].dir;
-            string filePath = items[0].path;
-            try
-            {
-                Directory.CreateDirectory(chroniclesDir);
-                WorldChronicleFile doc = null;
-                if (File.Exists(filePath))
-                {
-                    try
-                    {
-                        doc = JsonConvert.DeserializeObject<WorldChronicleFile>(File.ReadAllText(filePath));
-                    }
-                    catch
-                    {
-                        // Don't overwrite history that can't be read: keep it next to the new file
-                        try { File.Move(filePath, filePath + $".corrupt-{DateTime.Now:yyyyMMdd-HHmmss}"); } catch { }
-                    }
-                }
-                if (doc == null) doc = new WorldChronicleFile();
-                if (doc.Entries == null) doc.Entries = new List<ChronicleEntry>();
-
-                foreach (var item in items)
-                {
-                    doc.WorldName = item.world;
-                    doc.Entries.Add(item.entry);
-                }
-                ThinOldEntries(doc.Entries);
-
-                // Temp file + swap, so quitting mid-write can't leave a half-written chronicle
-                string tmp = filePath + ".tmp";
-                File.WriteAllText(tmp, JsonConvert.SerializeObject(doc, Formatting.None));
-                if (!File.Exists(filePath))
-                {
-                    File.Move(tmp, filePath);
-                }
-                else
-                {
-                    try { File.Replace(tmp, filePath, null); }
-                    catch
-                    {
-                        File.Copy(tmp, filePath, true);
-                        File.Delete(tmp);
-                    }
-                }
-            }
-            catch (Exception e)
-            {
-                Debug.LogWarning($"[EraChronicle] Failed to write chronicle: {e.Message}");
-            }
-        }
-
-        private static void ThinOldEntries(List<ChronicleEntry> entries)
-        {
-            if (entries.Count <= MaxChronicleEntries) return;
-            // Keep the newest half as is; in the older half keep every other entry
-            int keepRecent = MaxChronicleEntries / 2;
-            int olderCount = entries.Count - keepRecent;
-            var thinned = new List<ChronicleEntry>(MaxChronicleEntries);
-            for (int i = 0; i < olderCount; i += 2) thinned.Add(entries[i]);
-            for (int i = olderCount; i < entries.Count; i++) thinned.Add(entries[i]);
-            entries.Clear();
-            entries.AddRange(thinned);
-        }
-
-        private static string SanitizeFileName(string name)
-        {
-            foreach (char c in Path.GetInvalidFileNameChars())
-            {
-                name = name.Replace(c, '_');
-            }
-            return name.Replace(' ', '_');
+            try { LegendsSystem.RecordExternal(kind, name, species, kingdom, text); } catch { }
         }
 
         private void DrawPanelGui()
@@ -566,6 +494,7 @@ namespace EraChronicle
 
             GameUiStyle.Label($"Year {year}  |  Tracked Kingdoms: {_kingdomEraTier.Count}", "Chronicle Status|Current world year and how many kingdoms have unlocked era milestones so far.", isHeader: true);
             GameUiStyle.Label($"Last Snapshot Year: {(_lastSnapshotYear < 0 ? "None" : _lastSnapshotYear.ToString())}", "Snapshot History|Most recent year saved to JSON for population and war charts in WorldBox Studio.");
+            GameUiStyle.Subtle(ChronicleStore.CurrentPath != null ? $"Chronicle: {Path.GetFileName(ChronicleStore.CurrentPath)}" : "Chronicle: (load a world)");
             GUILayout.Space(6);
 
             if (GameUiStyle.ToggleButton(
@@ -583,6 +512,15 @@ namespace EraChronicle
                 "Automated World Chronicle|Periodically writes kingdom populations, eras, and war casualties to JSON files readable in WorldBox Studio."))
             {
                 Settings.EnableAutoSnapshots = !Settings.EnableAutoSnapshots;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Hall of Legends: {(Settings.EnableLegends ? "ON" : "OFF")}",
+                Settings.EnableLegends,
+                "Hall of Legends|Writes heroes who rise and fall, kingdoms founded and fallen, and great wars into this world's chronicle, for the History view in WorldBox Studio."))
+            {
+                Settings.EnableLegends = !Settings.EnableLegends;
                 Settings.Save(_declare.FolderPath);
             }
 
