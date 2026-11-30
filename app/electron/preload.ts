@@ -3,6 +3,8 @@ import type { AppSettings } from './ipc/appSettings'
 import type { UpdaterState } from './ipc/updateCore'
 import type { GameStatus } from './ipc/game'
 import type { LegacyFinding } from './ipc/legacy'
+import type { MapDocument, MapSource, OpenChoices, PickedFile, SaveRequest, SaveResult, SaveTarget, StitchPreview, StitchRequest } from './ipc/mapEditorTypes'
+import type { Catalog } from './ipc/mapEditorCore'
 
 type FileFilter = { name: string; extensions: string[] }
 
@@ -66,6 +68,18 @@ const api = {
     detect: (removeCode?: boolean): Promise<{ finding: LegacyFinding; steps: string[]; handled: string | null } | null> => ipcRenderer.invoke('legacy:detect', removeCode),
     cleanup: (removeCode?: boolean): Promise<{ success: boolean; message?: string; done?: string[]; failed?: string[] }> => ipcRenderer.invoke('legacy:cleanup', removeCode),
     dismiss: (): Promise<boolean> => ipcRenderer.invoke('legacy:dismiss'),
+  },
+
+  map: {
+    catalog: (): Promise<Catalog> => ipcRenderer.invoke('map:catalog'),
+    choices: (): Promise<OpenChoices> => ipcRenderer.invoke('map:choices'),
+    pickFile: (): Promise<PickedFile | null> => ipcRenderer.invoke('map:pickFile'),
+    open: (source: MapSource): Promise<MapDocument> => ipcRenderer.invoke('map:open', source),
+    close: (): Promise<void> => ipcRenderer.invoke('map:close'),
+    save: (req: SaveRequest): Promise<SaveResult> => ipcRenderer.invoke('map:save', req),
+    stitch: (req: StitchRequest): Promise<StitchPreview> => ipcRenderer.invoke('map:stitch', req),
+    openStitched: (): Promise<MapDocument> => ipcRenderer.invoke('map:openStitched'),
+    saveStitched: (target: SaveTarget, name: string): Promise<SaveResult> => ipcRenderer.invoke('map:saveStitched', target, name),
   },
 
   diagnostics: {

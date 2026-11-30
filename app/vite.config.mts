@@ -56,6 +56,12 @@ export default defineConfig({
         },
       },
       {
+        // the Map Editor's worker thread (opening/saving giant worlds off the main process)
+        entry: 'electron/ipc/mapEditorWorker.ts',
+        vite: { build: { outDir: 'dist-electron', sourcemap: true } },
+        onstart() { /* not an app to start; the main process loads it when needed */ },
+      },
+      {
         entry: 'electron/preload.ts',
         vite: { build: { outDir: 'dist-electron', sourcemap: true } },
         onstart(options) { options.reload() },

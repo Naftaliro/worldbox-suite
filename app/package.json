@@ -156,7 +156,10 @@
       "artifactName": "WorldBox-Studio-${version}-linux-${arch}.${ext}",
       "synopsis": "Mod manager, map editor and save-slot editor for WorldBox",
       "maintainer": "Naftaliro <266143704+Naftaliro@users.noreply.github.com>"
-    }
+    },
+    "asarUnpack": [
+      "dist-electron/mapEditorWorker.js"
+    ]
   },
   "homepage": "https://github.com/Naftaliro/worldbox-suite"
 }
