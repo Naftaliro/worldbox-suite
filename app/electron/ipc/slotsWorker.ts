@@ -21,6 +21,7 @@ import {
   type SaveData,
   type SnapshotInfo,
 } from '../../shared/wbox'
+import { catalogFromInput, checkWorld as checkWorldAssets, repairWorld, type CatalogInput, type RepairResult, type WorldCheck } from '../../shared/wbox/repair'
 import { AUTOSAVE_FILE, applyEdits, autosaveDir, creatureCensus, findSnapshot, pruneSnapshots, restoreAutosave, snapshotId, worldModel, type WorldEdit } from './slotsCore'
 import { findColorLibrary } from './gameColors'
 import { worldHistory } from './historyCore'
@@ -38,6 +39,8 @@ export type WorkerRequest =
   | { op: 'colors'; resourcesAssets: string }
   | { op: 'census'; autosavesDir: string; id: string }
   | { op: 'history'; savesDir: string; autosavesDir: string; snapshotsRoot: string; slot: number; chronicleDirs?: string[] }
+  | { op: 'check'; savesDir: string; slots: number[]; catalog: CatalogInput }
+  | { op: 'repair'; savesDir: string; slot: number; target: number; catalog: CatalogInput; expectModifiedMs: number; snapshotsRoot: string; keep: number }
 
 export type WorkerReply = { id: number; ok: true; result: unknown } | { id: number; ok: false; message: string; code?: string }
 
@@ -70,8 +73,59 @@ function checkWorld(data: SaveData): void {
   if (!Array.isArray(data.tileMap) || !Array.isArray(data.tileArray)) throw new Error("That file isn't a WorldBox world (no tiles)")
 }
 
+export interface SlotCheck {
+  slot: number
+  name: string
+  modifiedMs: number
+  check: WorldCheck | null
+  /** Set when the world couldn't even be read */
+  error?: string
+}
+
+export interface RepairReply {
+  result: RepairResult
+  check: WorldCheck
+  snapshot: string | null
+  modifiedMs: number
+}
+
 function handle(req: WorkerRequest): unknown {
   switch (req.op) {
+    case 'check': {
+      const catalog = catalogFromInput(req.catalog)
+      const out: SlotCheck[] = []
+      for (const slot of req.slots) {
+        const file = mapPath(req.savesDir, slot)
+        if (!existsSync(file)) continue
+        try {
+          const data = readWboxFile(file)
+          out.push({ slot, name: String(data.mapStats?.name ?? ''), modifiedMs: modifiedMs(req.savesDir, slot), check: checkWorldAssets(data, catalog) })
+        } catch (err) {
+          out.push({ slot, name: '', modifiedMs: 0, check: null, error: (err as Error).message })
+        }
+      }
+      return out
+    }
+    case 'repair': {
+      if (!existsSync(mapPath(req.savesDir, req.slot))) throw new SlotError(`Slot ${req.slot} is empty`, 'empty')
+      if (Math.abs(modifiedMs(req.savesDir, req.slot) - req.expectModifiedMs) > 1) throw new SlotError('This world was saved again (by WorldBox?) after it was checked. Check it again first.', 'changed')
+      // repairing into another slot: copy the world (history database and all) first, then fix the copy
+      if (req.target !== req.slot) {
+        copySlot(req.savesDir, req.slot, req.target, req.snapshotsRoot)
+        pruneSnapshots(req.snapshotsRoot, req.target, req.keep)
+      }
+      const catalog = catalogFromInput(req.catalog)
+      const data = readWboxFile(mapPath(req.savesDir, req.target))
+      const before = new Set(verifySave(data))
+      const result = repairWorld(data, catalog)
+      const added = verifySave(data).filter(p => !before.has(p))
+      if (added.length) throw new SlotError(`The repair would damage the world, so nothing was saved: ${added.slice(0, 3).join('; ')}`, 'invalid')
+      // the same world minus what can't load: its history database still fits
+      const res = writeSlot(req.savesDir, req.target, data, { snapshotsRoot: req.snapshotsRoot, statsDb: 'keep', meta: { modsActive: oldMods(req.savesDir, req.target) }, reason: 'before repairing the world' })
+      pruneSnapshots(req.snapshotsRoot, req.target, req.keep)
+      const reply: RepairReply = { result, check: checkWorldAssets(data, catalog), snapshot: sid(req.snapshotsRoot, res.snapshot), modifiedMs: modifiedMs(req.savesDir, req.target) }
+      return reply
+    }
     case 'open': {
       if (!existsSync(mapPath(req.savesDir, req.slot))) throw new SlotError(`Slot ${req.slot} is empty`, 'empty')
       const ms = modifiedMs(req.savesDir, req.slot)

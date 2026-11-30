@@ -30,7 +30,7 @@ export type ModHealth = 'ok' | 'failed' | 'runtime-errors' | 'warning' | 'not-lo
 
 export type IssueKind =
   | 'compile-error' | 'load-error' | 'missing-dependency' | 'incompatible' | 'disabled-by-error'
-  | 'duplicate' | 'no-mod-json' | 'exception' | 'nml-error'
+  | 'duplicate' | 'no-mod-json' | 'exception' | 'nml-error' | 'world-load-failed'
 
 export interface LogIssue {
   kind: IssueKind
@@ -205,7 +205,20 @@ function scanPlayerLog(lines: string[], mods: KnownMod[], state: ScanState, sour
   }
 }
 
+/** Stack frames of the game reading a save: an exception here means it gave up on that world */
+const WORLD_LOAD_FRAME = /\b(?:CoreSystemManager`?\d*\S*\.loadFromSave|SaveManager\.(?:loadWorld|loadData|startLoad)|MapBox\.loadWorld|SaveManager\.loadMapFromResources)\b|\.loadFromSave\s*\(/
+
 function reportException(state: ScanState, mods: KnownMod[], type: string, message: string, stack: string[], source: string, line: number): void {
+  if (stack.some(f => WORLD_LOAD_FRAME.test(f))) {
+    const where = stack[0]?.trim().replace(/^at\s+/, '').replace(/\s*\(at .*\)$/, '').replace(/\s*\[0x[0-9a-f]+\].*$/i, '')
+    addIssue(state, {
+      kind: 'world-load-failed',
+      title: 'A world failed to load, so WorldBox started a fresh one',
+      detail: [`${type}${message ? `: ${message}` : ''}${where ? ` in ${where}` : ''}`, ...stack.map(s => `  ${s.trim()}`)].join('\n'),
+      source, line,
+    })
+    return
+  }
   let mod: KnownMod | undefined
   for (const f of stack) { mod = blameFrame(f, mods); if (mod) break }
   const where = stack[0]?.trim().replace(/^at\s+/, '').replace(/\s*\(at .*\)$/, '').replace(/\s*\[0x[0-9a-f]+\].*$/i, '')

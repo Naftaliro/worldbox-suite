@@ -9,6 +9,7 @@ import type { SlotCard, AutosaveInfo, WorldModel, WorldEdit, SnapshotEntry, Snap
 import type { GameColor } from './ipc/gameColors'
 import type { SharePreview } from './ipc/share'
 import type { WorldHistory } from './ipc/historyCore'
+import type { RepairReply, SlotCheck } from './ipc/slotsWorker'
 import type { InstallInfo, LastSession } from './ipc/mods'
 import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
 import type { PresetInfo, PresetPreview, PresetBackupInfo } from './ipc/presetsCore'
@@ -66,6 +67,11 @@ const slotsApi = {
   chronicle: (worldName: string, worldId = ''): Promise<Res<{ chronicle: Chronicle | null }>> => ipcRenderer.invoke('slots:chronicle', worldName, worldId),
   colors: (): Promise<Res<{ colors: GameColor[] | null }>> => ipcRenderer.invoke('slots:colors'),
   history: (slot: number): Promise<Res<{ history: WorldHistory }>> => ipcRenderer.invoke('slots:history', slot),
+  /** What one world (or every slot, with 'all') names that this setup doesn't have */
+  check: (slot: number | 'all'): Promise<Res<{ results: SlotCheck[] }>> => ipcRenderer.invoke('slots:check', slot),
+  /** Remove that content: in place, or into `target` (a copy) - snapshot first either way */
+  repair: (slot: number, target: number, expectModifiedMs: number, confirmRunning = false): Promise<Res<RepairReply>> =>
+    ipcRenderer.invoke('slots:repair', slot, target, expectModifiedMs, confirmRunning),
 }
 
 // Everything the window can ask the main process for. Each call is a fixed channel with

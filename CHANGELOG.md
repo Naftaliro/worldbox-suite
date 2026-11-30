@@ -4,6 +4,10 @@ all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod i
 
 ## unreleased
 
+### WorldBox Studio (the app)
+
+* **check & repair worlds that won't load:** a world played with a mod that's switched off (or gone) names creatures or items the game no longer has, and WorldBox gives up and starts a fresh world. Save Slots now checks every world against your game and the mods that are on (read from your own game files, nothing shipped), tells you which mod each one needs with a button to switch it back on, or takes that mod's units, species and items out of the world (in place or into a copy, snapshot first). Diagnostics points there when the log shows a failed load.
+
 ### mods
 
 * **new core mod: LivingWorld** (`Alt+L`), a world that keeps changing over the centuries:

@@ -80,6 +80,28 @@ describe('problems', () => {
     expect(health).toMatchObject({ CoreScale: 'failed', GrandWarfare: 'failed', VisualPolish: 'runtime-errors', 'Some Addon': 'failed', SuiteHub: 'not-loaded' })
   })
 
+  it('recognises a world the game gave up loading (a save naming an asset that no longer exists)', async () => {
+    const dir = tempDir()
+    write(path.join(dir, 'Player.log'), [
+      '060: Loading Conway                      = 0.0000',
+      'System.NullReferenceException: Object reference not set to an instance of an object',
+      '  at Subspecies.recalcBaseStats () [0x00021] in /github/workspace/Assets/Scripts/base/species/Subspecies.cs:388 ',
+      '  at MetaObjectWithTraits`2[TData,TBaseTrait].fillTraitAssetsFromStringList (System.Collections.Generic.List`1[T] pList) [0x00054] in /github/workspace/Assets/Scripts/base/base_system/MetaObjectWithTraits.cs:147 ',
+      '  at Subspecies.loadData (SubspeciesData pData) [0x00000] in /github/workspace/Assets/Scripts/base/species/Subspecies.cs:829 ',
+      '  at CoreSystemManager`2[TObject,TData].loadFromSave (System.Collections.Generic.List`1[T] pList) [0x00000] in /github/workspace/Assets/Scripts/base/base_system/CoreSystemManager.cs:41 ',
+      '  at SaveManager.loadSubspecies () [0x0000e] in /github/workspace/Assets/Scripts/tools/saves/SaveManager.cs:1424 ',
+      '  at SmoothLoader.doActions () [0x00052] in /github/workspace/Assets/Scripts/assets/SmoothLoader.cs:202 ',
+      'Experimental mode is enabled',
+      '',
+    ].join('\n'))
+    const d = await analyzePlayerLog({ playerLog: path.join(dir, 'Player.log'), mods: MODS })
+    const load = d.issues.filter(i => i.kind === 'world-load-failed')
+    expect(load).toHaveLength(1)
+    expect(load[0].modUid).toBeUndefined()
+    expect(load[0].detail).toContain('Subspecies.recalcBaseStats')
+    expect(d.issues.some(i => i.kind === 'exception')).toBe(false)
+  })
+
   it('reads crash reports from this session only', async () => {
     const dir = tempDir()
     write(path.join(dir, 'Player.log'), '[NeoModLoader] Loading NeoModLoader.dll\n')

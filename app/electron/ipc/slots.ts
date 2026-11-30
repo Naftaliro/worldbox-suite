@@ -27,9 +27,9 @@ import {
   type SlotsSettings,
 } from './slotsCore'
 import type { GameColor } from './gameColors'
-import type { WorkerReply, WorkerRequest } from './slotsWorker'
+import type { RepairReply, SlotCheck, WorkerReply, WorkerRequest } from './slotsWorker'
 import { isGameRunning } from './game'
-import { resolveInstall } from './mods'
+import { assetCatalogInput, resolveInstall } from './mods'
 import { withSlotWrite } from './slotLock'
 
 // ── folders ──────────────────────────────────────────────────────────────────────────────────
@@ -99,7 +99,7 @@ function startWorker(): UtilityProcess {
 }
 
 // requests that write slot folders wait their turn with the Map Editor's writes (slotLock.ts)
-const WRITE_OPS = new Set(['save', 'copy', 'clear', 'import', 'restoreAutosave', 'restoreSnapshot', 'snapshotNow'])
+const WRITE_OPS = new Set(['save', 'copy', 'clear', 'import', 'restoreAutosave', 'restoreSnapshot', 'snapshotNow', 'repair'])
 
 function run<T>(req: WorkerRequest): Promise<T> {
   if (!WRITE_OPS.has(req.op)) return send<T>(req)
@@ -429,6 +429,31 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
 
   ipcMain.handle('slots:colors', () => guarded(async () => ({ success: true as const, colors: await gameColors() })))
   ipcMain.handle('slots:history', (_e, slot: unknown) => guarded(async () => ({ success: true as const, history: await worldHistoryOf(cleanSlot(slot)) })))
+
+  // Check & repair: which worlds name creatures, items or buildings this setup doesn't have
+  // (usually from a mod that's off), and remove that content when turning the mod on isn't wanted
+  const NO_CATALOG = "WorldBox Studio couldn't read the game's own files to check against. Make sure the game folder is found on the Mods page."
+  ipcMain.handle('slots:check', (_e, which: unknown) => guarded(async () => {
+    const catalog = await assetCatalogInput()
+    if (!catalog) return fail(NO_CATALOG, 'no-catalog')
+    const { savesDir } = await dirs()
+    const slots = which === 'all' ? slotCards(savesDir, {}, null).filter(c => c.occupied).map(c => c.slot) : [cleanSlot(which)]
+    const results = await run<SlotCheck[]>({ op: 'check', savesDir, slots, catalog })
+    return { success: true as const, results }
+  }))
+
+  ipcMain.handle('slots:repair', (_e, slot: unknown, target: unknown, expectModifiedMs: unknown, confirmRunning: unknown) => guarded(async () => {
+    const s = cleanSlot(slot)
+    const t = cleanSlot(target)
+    if (typeof expectModifiedMs !== 'number') return fail('Check the world again first.')
+    const block = await writeGuard(t === s ? [s] : [t], confirmRunning)
+    if (block) return block
+    const catalog = await assetCatalogInput()
+    if (!catalog) return fail(NO_CATALOG, 'no-catalog')
+    const { savesDir } = await dirs()
+    const res = await run<RepairReply>({ op: 'repair', savesDir, slot: s, target: t, catalog, expectModifiedMs, snapshotsRoot: snapshotsRoot(), keep: keep() })
+    return { success: true as const, ...res }
+  }))
 }
 
 
