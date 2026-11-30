@@ -1,0 +1,55 @@
+# balance lab
+
+runs WorldBox worlds with the suite at speed and measures how they play: how many kingdoms rise and fall (and of what species), how long wars last and who wins, how often spies merge realms, how fast ModernAge tiers climb, whether creature kingdoms take over, and what it all costs in frame time. it's how the suite's defaults and the app's difficulty & pace presets get tuned with numbers instead of vibes.
+
+pure python (no pip installs) plus a small temporary harness mod, `BalanceLabQA`, that the lab drops into the game's `Mods/` for one session and removes again.
+
+## what a session does
+
+1. takes the **game lock** (a folder; only one session at a time on a PC), waiting if someone else has it. with the lock free, a running WorldBox means you're playing, so the session refuses to start.
+2. **backs up** everything a session can touch, with a sha256 manifest: `saves/`, `autosaves/`, `Player.log`, `Player-prev.log`, the game's `Mods/`, NeoModLoader's `mod_compile_records.json` and its `CompiledMods/` cache.
+3. pauses the old PowerShell install's scheduled updater, if there is one.
+4. copies each run's world into the lab's own folder (or generates a fresh one from a template and seeds it with life). **save slots are never written.**
+5. deploys the repo's suite mods, switches ModernAge on or off with NeoModLoader's own flag (the profile), writes the preset's settings, and drops in the harness with its request.
+6. starts WorldBox through Steam. the harness blocks autosaves, loads each world copy by path, runs it at the requested speed for N minutes (or N game years), samples it every few seconds, writes `lab_result.json` + one `lab_<run>.csv` per world, and quits the game.
+7. collects the results, **restores everything exactly** and verifies it against the manifest. if anything still differs, the lab keeps the lock and says where the backup is, so nobody starts the game on top of a mess. a clean restore deletes the backup (autosaves are big).
+
+## running it
+
+```bash
+python -m tools.balancelab presets                 # list the presets
+python -m tools.balancelab --lock-dir <dir> run tools/balancelab/sessions/example.json --out local/balancelab --wait-lock 60
+python -m tools.balancelab report local/balancelab/2026*-* --html report.html --md report.md
+```
+
+`--game-dir` and `--user-dir` override where WorldBox and its data folder are (found through Steam by default). the lock folder defaults to `$WB_GAME_LOCK` or `local/GAME_LOCK`. `--no-deploy` tests the mods that are installed instead of the repo's.
+
+emergency only: `python -m tools.balancelab restore <backup-folder>` puts the game files back from a backup, `verify <backup-folder>` just compares.
+
+## session files
+
+```json
+{
+  "label": "classic-baseline",
+  "profile": "classic",            // "classic" = ModernAge off, "modern" = on
+  "preset": "classic",             // any id from app/shared/mods/presets.json
+  "overrides": {},                 // extra settings on top: { "GrandWarfare": { "grandwarfare_config.json": { ... } } }
+  "sampleSeconds": 20,
+  "runs": [
+    { "name": "old-world", "world": "C:/copies/save3", "minutes": 8, "speed": "x60" },
+    { "name": "fresh", "template": "template:continents", "minutes": 6, "speed": "x40", "seed": "default" }
+  ]
+}
+```
+
+`world` is a folder holding `map.wbox` (a slot) or `map.wbax` (an autosave); the lab copies it first. `template` makes a fresh world with `tools.wbox`, and `"seed": "default"` drops in humans, elves, orcs, dwarves, demon/ice-spirit/skeleton/bandit packs, lone mages, animals, fire elementals and a Warden colony so every system has something to do. `years` stops a run early once that many game years have passed.
+
+the presets come from `app/shared/mods/presets.json`, the same file the app's Mods page uses, so every preset the app offers can be measured here.
+
+## what gets measured
+
+per sample (`lab_<run>.csv`): year, units (in kingdoms / wild), fps and worst frame, kingdoms (classic / creature / Warden), creature share of all people, the largest kingdom's share, active wars, wars started/ended, alliances, spy missions, coups and peaceful takeovers, living kingdoms founded, ModernAge tiers and vehicles, EraChronicle eras, governments, and the CoreScale guard's counters.
+
+per run (`lab_result.json`): every war (start, end, attacker/defender and their species, winner, deaths, Warden or creature involvement), every kingdom (species, birth, fall, peak size), and the mods' own counters.
+
+`report` turns result folders into one table and a card per run with small charts, plus flags for things worth a look: one kingdom holding most people (**dominance**), **creature takeover**, **collapse**, long stretches with **no war at all**, **war spam**, espionage merging too many realms, a **tier 3 sweep**, Wardens losing most of their wars, low fps and logged errors.
