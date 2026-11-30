@@ -26,6 +26,7 @@ CORE_MOD_NAMES = [
     "EraChronicle",
     "ApexFactions",
     "WorldRelics",
+    "LivingWorld",
     "CoopHost",
 ]
 

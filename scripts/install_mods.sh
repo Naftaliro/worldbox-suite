@@ -46,7 +46,7 @@ else
 fi
 
 rm -rf "$MODS_DIR/Arsenal"
-for mod in SuiteHub CoreScale VisualPolish GrandWarfare LinkedContinents EraChronicle ApexFactions WorldRelics CoopHost; do
+for mod in SuiteHub CoreScale VisualPolish GrandWarfare LinkedContinents EraChronicle ApexFactions WorldRelics LivingWorld CoopHost; do
   SRC="$ROOT_DIR/mods/$mod"
   DST="$MODS_DIR/$mod"
   rm -rf "$DST"

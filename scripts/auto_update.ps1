@@ -84,7 +84,7 @@ try {
     Expand-Archive -Path $ZipPath -DestinationPath $TmpRoot -Force
     $Extracted = Join-Path $TmpRoot "worldbox-suite-main"
 
-    $SuiteMods = @("SuiteHub", "CoreScale", "VisualPolish", "GrandWarfare", "LinkedContinents", "EraChronicle", "ApexFactions", "WorldRelics", "CoopHost")
+    $SuiteMods = @("SuiteHub", "CoreScale", "VisualPolish", "GrandWarfare", "LinkedContinents", "EraChronicle", "ApexFactions", "WorldRelics", "LivingWorld", "CoopHost")
     foreach ($mod in $SuiteMods) {
         $Src = Join-Path $Extracted "mods\$mod"
         if (-not (Test-Path $Src)) { continue }

@@ -21,6 +21,7 @@ SUITE_MOD_TAGS = [
     "EraChronicle",
     "ApexFactions",
     "WorldRelics",
+    "LivingWorld",
     "CoopHost",
     "ModernAge",
 ]
