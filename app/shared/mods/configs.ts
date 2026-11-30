@@ -5,6 +5,7 @@
 // Newtonsoft writes floats with a decimal point (180.0) and enums/KeyCodes as numbers. We keep
 // that: a float stays a float literal and unknown keys are written back untouched.
 
+import { randomBytes } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
 import { parseLenientJson } from './modJson'
@@ -268,11 +269,14 @@ function formatFloat(n: number): string {
 /** Serialize like Newtonsoft Formatting.Indented; float fields keep a decimal point. */
 export function serializeConfigJson(values: Record<string, unknown>, floatKeys: Iterable<string>): string {
   const floats = new Set(floatKeys)
+  // a marker no text value can contain (a fixed one could be typed into a text setting, and
+  // its quotes would then be stripped out of the file)
+  const tag = `__float_${randomBytes(8).toString('hex')}:`
   const marked: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(values)) {
-    marked[k] = typeof v === 'number' && floats.has(k) ? `__float:${formatFloat(v)}` : v
+    marked[k] = typeof v === 'number' && floats.has(k) ? `${tag}${formatFloat(v)}` : v
   }
-  return JSON.stringify(marked, null, 2).replace(/"__float:([^"]+)"/g, '$1')
+  return JSON.stringify(marked, null, 2).replace(new RegExp(`"${tag}([-+.0-9eE]+)"`, 'g'), '$1')
 }
 
 export interface ConfigValidation {

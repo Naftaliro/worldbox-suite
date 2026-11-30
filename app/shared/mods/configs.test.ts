@@ -119,3 +119,11 @@ describe('config JSON', () => {
     expect(r.values.BattalionPopThreshold).toBe(12000)
   })
 })
+
+describe('serializeConfigJson with odd text values', () => {
+  it('keeps a text value that looks like the float marker as text', () => {
+    const text = serializeConfigJson({ Speed: 2, Note: '__float:1, "x": 2' }, ['Speed'])
+    expect(JSON.parse(text)).toEqual({ Speed: 2, Note: '__float:1, "x": 2' })
+    expect(text).toMatch(/"Speed": 2\.0/)
+  })
+})
