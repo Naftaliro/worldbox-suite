@@ -571,7 +571,9 @@ namespace ModernAge
                 int x = Mathf.RoundToInt(Mathf.Lerp(ta.x, tb.x, t));
                 int y = Mathf.RoundToInt(Mathf.Lerp(ta.y, tb.y, t));
                 WorldTile tile = world.GetTile(x, y);
-                if (tile != null && tile.Type != null && !tile.Type.liquid && tile.Type.ground && tile.top_type != TopTileLibrary.road)
+                // Leave buildings, walls (WorldRelics fortifications) and farm fields alone
+                if (tile != null && tile.Type != null && !tile.Type.liquid && tile.Type.ground && tile.top_type != TopTileLibrary.road
+                    && tile.building == null && !tile.Type.wall && !tile.Type.farm_field && !tile.Type.block)
                 {
                     MapAction.terraformTop(tile, TopTileLibrary.road, false);
                     laid++;
