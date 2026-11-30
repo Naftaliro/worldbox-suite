@@ -15,7 +15,7 @@ namespace ApexFactions
     {
         // Dragons can't become a people of their own, so instead one can adopt a kingdom as its protector
         public bool EnableDragonProtectors = true;
-        public int BondAfterYears = 15; // range 1..300: years a wild dragon must keep living near the same kingdom
+        public int BondAfterYears = 5; // range 1..300: years a wild dragon must spend resting near the same kingdom, left in peace, before it adopts it
         public float BondRadiusTiles = 30f; // range 10..80: how close to one of that kingdom's cities counts as "near"
         public int MaxProtectorsPerKingdom = 1; // range 1..5
         public float DefendRadiusTiles = 24f; // range 8..60: enemies this close to the kingdom's cities draw the dragon
@@ -65,8 +65,10 @@ namespace ApexFactions
     }
 
     /// <summary>
-    /// Dragon protectors. A wild dragon that lives near one kingdom long enough (or that the player blesses)
-    /// bonds with it: it joins that kingdom, so its people stop fighting it and its enemies become its
+    /// Dragon protectors. A wild dragon that settles near one kingdom picks it: while it courts that kingdom it
+    /// spares it, and every year it spends resting nearby (asleep or idle) with that kingdom leaving it in peace
+    /// counts. Attack it and it holds a grudge for a while instead. After enough peaceful years (or when the
+    /// player blesses it) it bonds with the kingdom: it joins that kingdom, so its people stop fighting it and its enemies become its
     /// enemies; it never burns its own kingdom's land or buildings; it hunts enemies that come near its
     /// kingdom's cities; other kingdoms think twice before crossing it. When it dies its kingdom mourns.
     /// The bond is kept in the dragon's own save data (apex_protector_of), so a world saved with a bond
@@ -83,13 +85,16 @@ namespace ApexFactions
         private static string _folder;
 
         private class Bond { public Actor Dragon; public Kingdom Kingdom; public string DragonName; }
-        private class Courtship { public long KingdomId; public double Since; }
+        private class Courtship { public Kingdom Kingdom; public long KingdomId; public double LastCheck; public double Peaceful; }
 
         // dragon actor id -> its bond; a handful of entries at most, looked up from the dragon's hooks
         private static readonly Dictionary<long, Bond> Bonds = new Dictionary<long, Bond>();
         private static readonly Dictionary<long, Courtship> Near = new Dictionary<long, Courtship>();
         // kingdom id -> how many dragons protect it (for the opinion, which the game asks for often)
         private static readonly Dictionary<long, int> ProtectedKingdoms = new Dictionary<long, int>();
+        // "dragon:kingdom" -> world time until which that dragon won't court that kingdom (it was attacked by it)
+        private static readonly Dictionary<string, double> Grudges = new Dictionary<string, double>();
+        private const double GrudgeYears = 10;
         private static bool _restored;
         private static bool _opinionRegistered;
         private static bool _localesRegistered;
@@ -112,6 +117,7 @@ namespace ApexFactions
             Bonds.Clear();
             Near.Clear();
             ProtectedKingdoms.Clear();
+            Grudges.Clear();
             _restored = false;
         }
 
@@ -148,31 +154,40 @@ namespace ApexFactions
 
             UpkeepBonds(world);
 
-            // wild dragons courting a kingdom
+            // wild dragons courting a kingdom: peaceful years resting near it count toward the bond
+            var alive = new HashSet<long>();
             foreach (Actor d in new List<Actor>(dragons))
             {
                 if (!IsWildDragon(d)) continue;
                 long id = d.data.id;
+                alive.Add(id);
                 City city = NearestCity(world, d.current_tile, Config.BondRadiusTiles);
                 Kingdom k = city?.kingdom;
-                if (k == null || !k.isAlive() || !k.isCiv() || CountProtectors(k) >= Config.MaxProtectorsPerKingdom)
+                if (k == null || !k.isAlive() || !k.isCiv() || CountProtectors(k) >= Config.MaxProtectorsPerKingdom || HoldsGrudge(id, k.id, now))
                 {
                     Near.Remove(id);
                     continue;
                 }
                 if (!Near.TryGetValue(id, out var c) || c.KingdomId != k.id)
                 {
-                    Near[id] = new Courtship { KingdomId = k.id, Since = now };
+                    Near[id] = new Courtship { Kingdom = k, KingdomId = k.id, LastCheck = now };
+                    ForgetGrudgesAgainst(d, k);
                     continue;
                 }
-                if (now - c.Since >= Config.BondAfterYears * SecondsPerYear)
+                if (IsResting(d)) c.Peaceful += Math.Max(0, now - c.LastCheck);
+                c.LastCheck = now;
+                if (c.Peaceful >= Config.BondAfterYears * SecondsPerYear)
                 {
                     Near.Remove(id);
                     MakeBond(d, k, announce: true);
                 }
             }
-            // forget dragons that died while courting
-            if (Near.Count > 64) Near.Clear();
+            // forget dragons that died or flew away while courting
+            if (Near.Count > 0)
+            {
+                foreach (long gone in Near.Keys.Where(x => !alive.Contains(x)).ToList()) Near.Remove(gone);
+            }
+            if (Grudges.Count > 256) Grudges.Clear();
         }
 
         private static void UpkeepBonds(MapBox world)
@@ -411,6 +426,24 @@ namespace ApexFactions
             return Bonds.TryGetValue(a.data.id, out var b) ? b : null;
         }
 
+        /// <summary>The kingdom this dragon spares: the one it protects, or the one it's courting</summary>
+        private static Kingdom SparedKingdom(Actor a)
+        {
+            if (a?.data == null) return null;
+            if (Bonds.Count > 0 && Bonds.TryGetValue(a.data.id, out var b)) return b.Kingdom;
+            if (Near.Count > 0 && Near.TryGetValue(a.data.id, out var c) && c.Kingdom != null && c.Kingdom.isAlive()) return c.Kingdom;
+            return null;
+        }
+
+        private static bool HoldsGrudge(long dragonId, long kingdomId, double now)
+            => Grudges.TryGetValue(dragonId + ":" + kingdomId, out double until) && now < until;
+
+        private static bool IsResting(Actor d)
+        {
+            var st = DragonOf(d)?.state;
+            return st == DragonState.SleepStart || st == DragonState.SleepLoop || st == DragonState.SleepUp || st == DragonState.Idle;
+        }
+
         private static bool OwnedBy(WorldTile t, Kingdom k)
         {
             if (t == null || k == null) return false;
@@ -423,8 +456,8 @@ namespace ApexFactions
         [HarmonyPatch(typeof(Dragon), nameof(Dragon.getIgnoredKingdom))]
         private static void IgnoreOwnKingdom(Actor pActor, ref Kingdom __result)
         {
-            var b = BondOf(pActor);
-            if (b?.Kingdom != null && b.Kingdom.isAlive()) __result = b.Kingdom;
+            Kingdom k = SparedKingdom(pActor);
+            if (k != null && k.isAlive()) __result = k;
         }
 
         // Its own kingdom's land and buildings aren't targets
@@ -432,8 +465,8 @@ namespace ApexFactions
         [HarmonyPatch(typeof(Dragon), nameof(Dragon.hasTarget))]
         private static bool NoTargetsAtHome(WorldTile tTile, Actor pActor, ref bool __result)
         {
-            var b = BondOf(pActor);
-            if (b == null || !OwnedBy(tTile, b.Kingdom)) return true;
+            Kingdom k = SparedKingdom(pActor);
+            if (k == null || !OwnedBy(tTile, k)) return true;
             __result = false;
             return false;
         }
@@ -443,19 +476,32 @@ namespace ApexFactions
         [HarmonyPatch(typeof(Dragon), nameof(Dragon.attackTile))]
         private static bool DontBurnHome(Dragon __instance, WorldTile pTile)
         {
-            var b = BondOf(__instance?.actor);
-            return b == null || !OwnedBy(pTile, b.Kingdom);
+            Kingdom k = SparedKingdom(__instance?.actor);
+            return k == null || !OwnedBy(pTile, k);
         }
 
-        // A stray hit from its own kingdom doesn't turn it against them
+        // A stray hit from its own kingdom doesn't turn it against them. A kingdom it was courting that attacks
+        // it ends the courtship: the dragon holds a grudge for a while and answers as dragons do.
         [HarmonyPrefix]
         [HarmonyPatch(typeof(Dragon), nameof(Dragon.getHit))]
         private static bool ShrugOffFriendlyHits(BaseSimObject pSelf, BaseSimObject pAttackedBy, ref bool __result)
         {
-            var b = BondOf(pSelf?.a);
-            if (b == null || pAttackedBy == null || pAttackedBy.kingdom != b.Kingdom) return true;
-            __result = true;
-            return false;
+            Actor d = pSelf?.a;
+            if (d?.data == null || pAttackedBy == null) return true;
+            var b = BondOf(d);
+            if (b != null)
+            {
+                if (pAttackedBy.kingdom != b.Kingdom) return true;
+                __result = true;
+                return false;
+            }
+            if (Near.Count > 0 && Near.TryGetValue(d.data.id, out var c) && pAttackedBy.kingdom != null && pAttackedBy.kingdom.id == c.KingdomId)
+            {
+                Near.Remove(d.data.id);
+                double now = MapBox.instance != null ? MapBox.instance.getCurWorldTime() : 0;
+                Grudges[d.data.id + ":" + c.KingdomId] = now + GrudgeYears * SecondsPerYear;
+            }
+            return true;
         }
 
         // ── Opinion: kingdoms think twice before crossing a dragon's kingdom ───────────────────
@@ -512,7 +558,7 @@ namespace ApexFactions
             if (GameUiStyle.ToggleButton(
                 $"Dragons Adopt Kingdoms: {(Config.EnableDragonProtectors ? "ON" : "OFF")}",
                 Config.EnableDragonProtectors,
-                $"Dragon Protectors|A wild dragon that stays within {Config.BondRadiusTiles:0} tiles of one kingdom's cities for {Config.BondAfterYears} years bonds with it (at most {Config.MaxProtectorsPerKingdom} per kingdom)."))
+                $"Dragon Protectors|A wild dragon that settles within {Config.BondRadiusTiles:0} tiles of a kingdom's cities spares it, and after {Config.BondAfterYears} peaceful years resting there adopts it (at most {Config.MaxProtectorsPerKingdom} per kingdom). Attacking a courting dragon ends it."))
             {
                 Config.EnableDragonProtectors = !Config.EnableDragonProtectors;
                 SaveConfig();

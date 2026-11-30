@@ -75,7 +75,7 @@ describe('config schemas from the suite source', () => {
     const apex = await readConfigSchemas(modDir('ApexFactions'))
     const dragons = apex.find(s => s.fileName === 'apexfactions_dragons_config.json')!
     expect(dragons.fields.find(x => x.name === 'EnableDragonProtectors')).toMatchObject({ type: 'bool', default: true })
-    expect(dragons.fields.find(x => x.name === 'BondAfterYears')).toMatchObject({ min: 1, max: 300, default: 15 })
+    expect(dragons.fields.find(x => x.name === 'BondAfterYears')).toMatchObject({ min: 1, max: 300, default: 5 })
     expect(dragons.fields.find(x => x.name === 'RaidEnemyCities')).toMatchObject({ type: 'bool', default: false })
     const [era] = await readConfigSchemas(modDir('EraChronicle'))
     expect(era.fields.find(x => x.name === 'EnableLegends')).toMatchObject({ type: 'bool', default: true })
