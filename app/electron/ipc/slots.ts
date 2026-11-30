@@ -21,6 +21,8 @@ import {
   slotCards,
   snapshotEntries,
   snapshotUsage,
+  type AutosaveInfo,
+  type CreatureRow,
   type SlotCard,
   type SlotsSettings,
 } from './slotsCore'
@@ -138,6 +140,32 @@ function send<T>(req: WorkerRequest): Promise<T> {
     pending.set(id, { resolve: v => resolve(v as T), reject })
     w.postMessage({ id, req })
   })
+}
+
+// ── for Diagnostics: the newest autosave, and what's in it ──────────────────────────────────
+
+export async function newestAutosave(): Promise<AutosaveInfo | null> {
+  const d = await dirs()
+  const list = listAutosaves(d.autosavesDir)
+  return list.length ? list.reduce((a, b) => (b.timestamp > a.timestamp ? b : a)) : null
+}
+
+const censusCache = new Map<string, { units: number; creatures: CreatureRow[] }>()
+
+/** Units per species in an autosave (parsed in the worker; a crowded one can be 100+ MB). Cached. */
+export async function autosaveCensus(a: AutosaveInfo): Promise<{ units: number; creatures: CreatureRow[] } | null> {
+  const key = `${a.id}|${a.bytes}|${a.timestamp}`
+  const hit = censusCache.get(key)
+  if (hit) return hit
+  try {
+    const d = await dirs()
+    const res = await send<{ units: number; creatures: CreatureRow[] }>({ op: 'census', autosavesDir: d.autosavesDir, id: a.id })
+    censusCache.clear()
+    censusCache.set(key, res)
+    return res
+  } catch {
+    return null
+  }
 }
 
 export function stopSlotsWorker(): void {

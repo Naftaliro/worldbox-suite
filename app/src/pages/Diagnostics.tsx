@@ -1,8 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCw, ClipboardCopy, Check, ChevronRight, CheckCircle2, XCircle, AlertTriangle, HelpCircle, MinusCircle, Radio, FileText } from 'lucide-react'
+import { RefreshCw, ClipboardCopy, Check, ChevronRight, CheckCircle2, XCircle, AlertTriangle, HelpCircle, MinusCircle, Radio, FileText, Snowflake, Scissors } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import CopyDiagnosticsButton from '../components/CopyDiagnosticsButton'
 import type { Diagnostics as Diag, ModHealth, LogIssue } from '../../shared/mods'
+import type { LastSession } from '../../electron/ipc/mods'
+import { useAppStore } from '../store/useAppStore'
+import { useSlotsTarget } from '../lib/slotsTarget'
 
 const HEALTH: Record<ModHealth, { label: string; icon: React.ReactNode; cls: string }> = {
   ok: { label: 'Loaded', icon: <CheckCircle2 size={14} />, cls: 'text-wb-green' },
@@ -27,7 +30,7 @@ const KIND: Record<LogIssue['kind'], string> = {
 
 // What WorldBox's Player.log says about each mod, refreshed as the game writes it
 export default function Diagnostics() {
-  const [data, setData] = useState<{ diag: Diag; report: string; logExists: boolean } | null>(null)
+  const [data, setData] = useState<{ diag: Diag; report: string; logExists: boolean; session: LastSession | null } | null>(null)
   const [loading, setLoading] = useState(false)
   const [live, setLive] = useState(true)
   const [copied, setCopied] = useState(false)
@@ -78,6 +81,8 @@ export default function Diagnostics() {
       />
 
       <div className="max-w-5xl space-y-5">
+        {data?.session && <SessionCard s={data.session} />}
+
         {d && !d.found && (
           <div className="card p-5 text-sm text-wb-subtext0">
             No Player.log yet. It appears after WorldBox has been started once.
@@ -115,7 +120,7 @@ export default function Diagnostics() {
           <section>
             <h2 className="label px-1 mb-2">Problems {d.issues.length > 0 && `(${d.issues.length})`}</h2>
             {d.issues.length === 0
-              ? <div className="card p-4 text-sm text-wb-green flex items-center gap-2"><CheckCircle2 size={15} /> Nothing went wrong in the last session.</div>
+              ? <div className="card p-4 text-sm text-wb-green flex items-center gap-2"><CheckCircle2 size={15} /> {data?.session ? 'No mod errors in the log.' : 'Nothing went wrong in the last session.'}</div>
               : <div className="space-y-2">{[...d.issues].reverse().map((i, n) => <IssueItem key={`${i.source}:${i.line}:${n}`} issue={i} modName={d.mods.find(m => m.uid === i.modUid)?.name} />)}</div>}
           </section>
         )}
@@ -133,6 +138,39 @@ export default function Diagnostics() {
         </section>
       </div>
     </div>
+  )
+}
+
+// The last session didn't end normally: say how, and when the newest autosave is crowded enough to
+// explain it, what's in it and where to thin it out
+function SessionCard({ s }: { s: LastSession }) {
+  const navigate = useAppStore(st => st.navigate)
+  const openSlots = useSlotsTarget(st => st.open)
+  const c = s.crowded
+  const wild = c ? c.creatures.filter(x => x.wild > 0).slice(0, 5) : []
+  return (
+    <section className={`card p-4 flex items-start gap-3 ${s.end.kind === 'closed' ? 'border-wb-yellow/40' : 'border-wb-red/50'}`} role="status">
+      {s.end.kind === 'froze' ? <Snowflake size={18} className="text-wb-red flex-shrink-0 mt-0.5" /> : <AlertTriangle size={18} className={`${s.end.kind === 'closed' ? 'text-wb-yellow' : 'text-wb-red'} flex-shrink-0 mt-0.5`} />}
+      <div className="flex-1 min-w-0 text-sm">
+        <div className="text-wb-text font-medium">{s.text}</div>
+        {c ? (
+          <div className="text-xs text-wb-subtext0 mt-1 space-y-1">
+            <p>
+              The newest autosave, <span className="text-wb-text">{c.name}</span>{c.year !== undefined && <> (year {c.year})</>}, has <span className="text-wb-red font-medium">{c.units.toLocaleString()} units</span>. That's far more than WorldBox can keep up with, which is the most likely reason it stopped.
+            </p>
+            {wild.length > 0 && <p>Most of them are wild: {wild.map(x => `${x.species.replace(/_/g, ' ')} ${x.wild.toLocaleString()}`).join(', ')}. Demons and fire elementals breed every time they attack, and nothing caps them when they're wild.</p>}
+            <p>CoreScale's Population Guard keeps this from happening again. To rescue this world, put the autosave into a free slot and thin out its wild creatures.</p>
+          </div>
+        ) : (
+          <p className="text-xs text-wb-subtext0 mt-1">Nothing in the log explains it. If it keeps happening, copy the report below and include it when you ask for help.</p>
+        )}
+      </div>
+      {c && (
+        <button className="btn-primary flex-shrink-0" onClick={() => { openSlots({ autosaveId: c.id }); navigate('slots') }}>
+          <Scissors size={14} /> Thin out its creatures
+        </button>
+      )}
+    </section>
   )
 }
 

@@ -14,6 +14,7 @@
 //   "[NML]: No mod.json file for folder <path> in Mods"
 //   "[<Folder>] Loaded v<version>"                         suite mods' own startup line
 
+import { logEndedCleanly } from './sessionEnd'
 import { promises as fs } from 'fs'
 import path from 'path'
 
@@ -61,6 +62,8 @@ export interface Diagnostics {
   mods: ModDiagnostics[]
   issues: LogIssue[]
   tail: string[]
+  /** Unity's shutdown block is in the log: the game closed normally (false while it's still running) */
+  endedCleanly: boolean
 }
 
 const NML_CLASS_LIST_LINE = /^\[NeoModLoader\] [\w.`+<>[\],]+$/
@@ -300,6 +303,7 @@ export async function analyzePlayerLog(input: DiagnosticsInput): Promise<Diagnos
     mods,
     issues: state.issues.slice(-100),
     tail: lines.slice(-80),
+    endedCleanly: logEndedCleanly(lines),
   }
 }
 

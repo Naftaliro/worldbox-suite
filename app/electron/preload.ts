@@ -7,7 +7,7 @@ import type { MapDocument, MapSource, OpenChoices, PickedFile, SaveRequest, Save
 import type { Catalog } from './ipc/mapEditorCore'
 import type { SlotCard, AutosaveInfo, WorldModel, WorldEdit, SnapshotEntry, SnapshotUsage, SlotsSettings, Chronicle } from './ipc/slotsCore'
 import type { GameColor } from './ipc/gameColors'
-import type { InstallInfo } from './ipc/mods'
+import type { InstallInfo, LastSession } from './ipc/mods'
 import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
 import type { Diagnostics, ProfilesState } from '../shared/mods'
 
@@ -151,7 +151,7 @@ const api = {
     importLegacyProfiles: (): Promise<Result & { profiles?: string[]; worlds?: number; unresolved?: string[] }> => ipcRenderer.invoke('mods:profiles:importLegacy'),
     getSettings: (uid: string): Promise<{ files: ModSettingsFile[]; keyCodes: { name: string; value: number }[] } | null> => ipcRenderer.invoke('mods:settings:get', uid),
     saveSettings: (uid: string, fileName: string, values: Record<string, unknown>, reset?: boolean): Promise<Result & { errors?: Record<string, string>; values?: Record<string, unknown> }> => ipcRenderer.invoke('mods:settings:save', uid, fileName, values, reset),
-    diagnostics: (): Promise<{ diag: Diagnostics; report: string; logExists: boolean }> => ipcRenderer.invoke('mods:diagnostics'),
+    diagnostics: (): Promise<{ diag: Diagnostics; report: string; logExists: boolean; session: LastSession | null }> => ipcRenderer.invoke('mods:diagnostics'),
     copyDiagnostics: (): Promise<boolean> => ipcRenderer.invoke('mods:diagnostics:copy'),
     watchLog: (on: boolean): Promise<boolean> => ipcRenderer.invoke('mods:diagnostics:watch', on),
     experimentalSeen: (): Promise<boolean> => ipcRenderer.invoke('mods:experimentalSeen'),

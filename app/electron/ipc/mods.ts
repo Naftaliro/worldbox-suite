@@ -6,10 +6,12 @@ import { app, ipcMain, clipboard, type BrowserWindow } from 'electron'
 import { join } from 'path'
 import os from 'os'
 import { existsSync, watchFile, unwatchFile } from 'fs'
+import { execFile } from 'child_process'
 import {
   defaultHost, detectUserData, discoverMods, fetchLatestNmlRelease, findGameInstalls, gameInstallFromPath,
   normalizeProfilesState, saveProfileFromCurrent, deleteProfile, bindWorld, importLegacyStudioConfig,
   readNmlStatus, installNml, UNITY_KEYCODES, restoreNmlBackup, migrateLegacyDisabled, recoverInterruptedInstalls,
+  appEventsScript, parseAppEvents, lastSessionEnd, describeSessionEnd, type AppEvent, type SessionEnd,
   type GameInstall, type NmlRelease, type ProfilesState, type UserDataPaths, type Diagnostics,
 } from '../../shared/mods'
 import {
@@ -22,6 +24,10 @@ import { loadSettings, saveSettings } from './appSettings'
 import { isGameRunning, onGameRunningChange, setDetectedGameProvider } from './game'
 import { httpsGetBuffer, httpsGetJson } from './https'
 import { legacyPreview } from './legacyIpc'
+import { autosaveCensus, newestAutosave } from './slots'
+import { psJson } from './winScripts'
+import { CROWDED_UNITS } from '../../shared/wbox/constants'
+import type { CreatureRow } from './slotsCore'
 
 const host = defaultHost()
 
@@ -139,19 +145,81 @@ async function loadProfiles(): Promise<ProfilesState> {
 
 // ---------- diagnostics ----------
 
-async function diagnostics(): Promise<{ diag: Diagnostics; report: string; userData: UserDataPaths }> {
+export interface CrowdedAutosave {
+  id: string
+  name: string
+  year?: number
+  /** unix ms */
+  savedAt: number
+  units: number
+  creatures: CreatureRow[]
+}
+
+export interface LastSession {
+  end: SessionEnd
+  text: string
+  /** The newest autosave, when it holds enough units to explain a freeze */
+  crowded: CrowdedAutosave | null
+}
+
+// Windows' hang/crash events for worldbox.exe; read once per finished session, not on every log change
+let eventsCache: { key: string; events: AppEvent[] } | null = null
+function windowsAppEvents(key: string): Promise<AppEvent[]> {
+  if (process.platform !== 'win32') return Promise.resolve([])
+  if (eventsCache?.key === key) return Promise.resolve(eventsCache.events)
+  return new Promise(resolve => {
+    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-Command', appEventsScript(72)], { windowsHide: true, timeout: 30000, maxBuffer: 1024 * 1024 }, (err, stdout) => {
+      let events: AppEvent[] = []
+      if (!err) { try { events = parseAppEvents(psJson(stdout)) } catch { /* unreadable: say nothing */ } }
+      eventsCache = { key, events }
+      resolve(events)
+    })
+  })
+}
+
+const clock = (ms: number) => new Date(ms).toLocaleString([], { weekday: 'short', hour: 'numeric', minute: '2-digit' })
+
+async function lastSession(diag: Diagnostics): Promise<LastSession | null> {
+  if (!diag.found || diag.endedCleanly) return null
+  const running = await isGameRunning()
+  if (running) return null
+  const events = await windowsAppEvents(`${diag.logPath}|${diag.modifiedAt ?? 0}`)
+  const end = lastSessionEnd({ endedCleanly: diag.endedCleanly, totalLines: diag.totalLines, logModifiedAt: diag.modifiedAt, gameRunning: running, events })
+  if (!end) return null
+  let crowded: CrowdedAutosave | null = null
+  const a = await newestAutosave().catch(() => null)
+  if (a && a.units !== undefined && a.units >= CROWDED_UNITS) {
+    const census = await autosaveCensus(a)
+    crowded = { id: a.id, name: a.name, year: a.year, savedAt: a.timestamp * 1000, units: census?.units ?? a.units, creatures: census?.creatures ?? [] }
+  }
+  return { end, text: describeSessionEnd(end, clock), crowded }
+}
+
+function lastSessionLines(s: LastSession | null): string[] {
+  if (!s) return []
+  const out = [`Last session: ${s.text}`]
+  if (s.crowded) {
+    const top = s.crowded.creatures.slice(0, 5).map(c => `${c.species} ${c.total.toLocaleString('en-US')}`).join(', ')
+    out.push(`Newest autosave: ${s.crowded.name}${s.crowded.year !== undefined ? ` (year ${s.crowded.year})` : ''}, ${s.crowded.units.toLocaleString('en-US')} units${top ? ` (most: ${top})` : ''}`)
+  }
+  return out
+}
+
+async function diagnostics(): Promise<{ diag: Diagnostics; report: string; userData: UserDataPaths; session: LastSession | null }> {
   await resolveInstall()
   const ud = await userDataPaths()
   const diag = await runDiagnostics(cached?.install ?? null, ud)
   const nml = cached ? await readNmlStatus(cached.install).catch(() => null) : null
+  const session = await lastSession(diag).catch(() => null)
   const report = diagnosticsReportText(diag, {
     appVersion: app.getVersion(),
     home: os.homedir(),
     platform: `${process.platform} ${os.release()} ${process.arch}`,
     gameBuild: cached?.install.manifest?.buildId,
     nml,
+    extra: lastSessionLines(session),
   })
-  return { diag, report, userData: ud }
+  return { diag, report, userData: ud, session }
 }
 
 let watching: string | null = null
@@ -410,8 +478,8 @@ export function setupModsHandlers(getWindow: () => BrowserWindow | null) {
   // ----- diagnostics -----
 
   ipcMain.handle('mods:diagnostics', async () => {
-    const { diag, report, userData } = await diagnostics()
-    return { diag, report, logExists: existsSync(userData.playerLog) }
+    const { diag, report, userData, session } = await diagnostics()
+    return { diag, report, logExists: existsSync(userData.playerLog), session }
   })
 
   ipcMain.handle('mods:diagnostics:copy', async () => {

@@ -21,7 +21,7 @@ import {
   type SaveData,
   type SnapshotInfo,
 } from '../../shared/wbox'
-import { applyEdits, findSnapshot, pruneSnapshots, restoreAutosave, snapshotId, worldModel, type WorldEdit } from './slotsCore'
+import { AUTOSAVE_FILE, applyEdits, autosaveDir, creatureCensus, findSnapshot, pruneSnapshots, restoreAutosave, snapshotId, worldModel, type WorldEdit } from './slotsCore'
 import { findColorLibrary } from './gameColors'
 
 export type WorkerRequest =
@@ -35,6 +35,7 @@ export type WorkerRequest =
   | { op: 'verifySnapshot'; snapshotsRoot: string; id: string }
   | { op: 'snapshotNow'; savesDir: string; slot: number; snapshotsRoot: string; keep: number }
   | { op: 'colors'; resourcesAssets: string }
+  | { op: 'census'; autosavesDir: string; id: string }
 
 export type WorkerReply = { id: number; ok: true; result: unknown } | { id: number; ok: false; message: string; code?: string }
 
@@ -136,6 +137,11 @@ function handle(req: WorkerRequest): unknown {
       if (!s) throw new SlotError(`Slot ${req.slot} is empty`, 'empty')
       pruneSnapshots(req.snapshotsRoot, req.slot, req.keep)
       return { snapshot: sid(req.snapshotsRoot, s) }
+    }
+    case 'census': {
+      // read only: how many units of each species an autosave holds (Diagnostics, after a freeze)
+      const data = parseWbox(readFileSync(join(autosaveDir(req.autosavesDir, req.id), AUTOSAVE_FILE)))
+      return { units: (data.actors_data ?? []).length, creatures: creatureCensus(data).slice(0, 8) }
     }
     case 'colors': {
       if (!existsSync(req.resourcesAssets)) return null
