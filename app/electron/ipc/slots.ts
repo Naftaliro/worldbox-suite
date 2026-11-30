@@ -343,7 +343,11 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
 
   ipcMain.handle('slots:getSettings', () => loadSlotsSettings())
   ipcMain.handle('slots:setSettings', (_e, patch: unknown) => {
-    const next = { ...loadSlotsSettings(), ...cleanSlotsSettings(patch) }
+    const clean = cleanSlotsSettings(patch)
+    // a data folder only ever comes from the folder picker (slots:pickDataDir), which checks it;
+    // from here it can only be cleared, back to detection. Every slot write goes under it
+    if (clean.worldboxDataDir !== undefined) delete clean.worldboxDataDir
+    const next = { ...loadSlotsSettings(), ...clean }
     writeJson(settingsFile(), next)
     return next
   })
