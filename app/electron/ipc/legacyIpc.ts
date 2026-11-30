@@ -8,10 +8,16 @@ import { join } from 'path'
 import { detectLegacy, planCleanup, applyCleanup, describeAction, type LegacyDeps } from './legacy'
 import { loadSettings, saveSettings } from './appSettings'
 
+// Electron throws when Windows can't say where the Desktop is (a broken OneDrive redirect, a
+// profile without one); detection must still work, so fall back to the usual place
+function desktopDir(): string {
+  try { return app.getPath('desktop') } catch { return join(process.env.USERPROFILE || app.getPath('home'), 'Desktop') }
+}
+
 function realDeps(): LegacyDeps {
   return {
     env: process.env,
-    desktopDir: app.getPath('desktop'),
+    desktopDir: desktopDir(),
     programsDir: join(process.env.APPDATA || '', 'Microsoft', 'Windows', 'Start Menu', 'Programs'),
     exists: existsSync,
     readText: p => { try { return readFileSync(p, 'utf-8') } catch { return null } },
