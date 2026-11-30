@@ -60,6 +60,7 @@ namespace ApexFactions
             AlienThreatSystem.EnsureOpinionRegistered();
             // creature kingdom assets must exist before a world with creature kingdoms loads
             LivingKingdomsSystem.EnsureCatalog();
+            CreatureCrafting.EnsureGuarded();
             try { MapBox.on_world_loaded = (Action)Delegate.Combine(MapBox.on_world_loaded, new Action(ResetWorldState)); }
             catch (Exception e) { Debug.LogWarning($"[ApexFactions] Could not watch world loads: {e.Message}"); }
 
