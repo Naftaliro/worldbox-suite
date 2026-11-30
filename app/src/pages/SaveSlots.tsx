@@ -11,6 +11,7 @@ import { useWriteAction } from '../components/slots/useWriteAction'
 import { formatBytes } from '../components/slots/format'
 import { useAppStore } from '../store/useAppStore'
 import { useMapTarget } from '../lib/mapTarget'
+import { useModsStore } from '../store/useModsStore'
 import type { SlotsListing } from '../../electron/preload'
 import type { AutosaveInfo, SlotCard, WorldModel } from '../../electron/ipc/slotsCore'
 import type { GameColor } from '../../electron/ipc/gameColors'
@@ -30,8 +31,11 @@ export default function SaveSlots() {
   const [clearing, setClearing] = useState<SlotCard | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
-  const [profiles, setProfiles] = useState<Profile[]>([])
-  const [bindings, setBindings] = useState<Record<string, string>>({})
+  // profiles and which world uses which live in the Mods page's store (mods:list)
+  const modsList = useModsStore(s => s.list)
+  const refreshModsList = useModsStore(s => s.refreshList)
+  const profiles: Profile[] = (modsList?.profiles.profiles ?? []).map(p => ({ name: p.name, description: p.description ?? '', builtIn: !!p.builtIn }))
+  const bindings: Record<string, string> = modsList?.profiles.worldProfiles ?? {}
   const [colors, setColors] = useState<GameColor[] | null>(null)
   const gameRunning = useAppStore(s => s.game?.running ?? false)
   const navigate = useAppStore(s => s.navigate)
@@ -42,10 +46,7 @@ export default function SaveSlots() {
     const res = await window.electronAPI.slots.list().catch(e => ({ success: false as const, message: String(e) }))
     if (res.success) { setListing(res); setLoadError('') } else setLoadError(res.message)
   }, [])
-  const loadProfiles = useCallback(async () => {
-    const p = await window.electronAPI.slots.profiles().catch(() => null)
-    if (p?.success) { setProfiles(p.profiles); setBindings(p.bindings) }
-  }, [])
+  const loadProfiles = useCallback(async () => { await refreshModsList().catch(() => undefined) }, [])
 
   useEffect(() => {
     void load()
@@ -59,7 +60,7 @@ export default function SaveSlots() {
   useEffect(() => { void load() }, [gameRunning])
 
   const say = (ok: boolean, text: string) => setNotice(text ? { ok, text } : null)
-  const slots = listing?.slots ?? []
+  const slots = (listing?.slots ?? []).map(c => ({ ...c, profile: bindings[`slot:save${c.slot}`] }))
   const card = (n: number) => slots.find(s => s.slot === n)
 
   // runs a write; reports, reloads. Returns whether it worked
@@ -91,22 +92,29 @@ export default function SaveSlots() {
     if (gameRunning) { say(false, 'WorldBox is already running.'); return }
     setBusy(true)
     try {
-      const prof = await window.electronAPI.slots.applyProfile(slot)
-      if (!prof.success) { say(false, prof.message); return }
+      // the world's mod profile first (the Mods page's own switcher), then the game
+      const profile = bindings[`slot:save${slot}`]
+      let mods = ''
+      if (profile) {
+        const prof = await window.electronAPI.mods.applyProfile(profile)
+        if (!prof.success) { say(false, prof.message || `Mods couldn't be switched to "${profile}".`); return }
+        const n = (prof.enabled?.length ?? 0) + (prof.disabled?.length ?? 0) + (prof.installed?.length ?? 0)
+        mods = ` Mods were set to "${profile}"${n ? ` (${n} changed)` : ''}.${prof.missing?.length ? ` Not installed: ${prof.missing.join(', ')}.` : ''}`
+        void refreshModsList()
+      }
       const launched = await window.electronAPI.game.launch()
       if (!launched.success) { say(false, launched.message || "WorldBox didn't start."); return }
       const name = card(slot)?.name ?? `slot ${slot}`
-      const mods = prof.profile ? ` Mods were set to "${prof.profile}"${prof.changed || prof.installed ? ` (${prof.changed + prof.installed} changed)` : ''}.` : ''
-      const missing = prof.missing.length ? ` Not installed: ${prof.missing.join(', ')}.` : ''
-      say(true, `WorldBox is starting. Open "${name}" from slot ${slot} in the game's Load World menu.${mods}${missing}`)
+      say(true, `WorldBox is starting. Open "${name}" from slot ${slot} in the game's Load World menu.${mods}`)
     } finally {
       setBusy(false)
     }
   }
 
   const bind = async (slot: number, name: string | null) => {
-    const res = await window.electronAPI.slots.bindProfile(slot, name)
-    if (res.success) { setBindings(res.bindings); void load() } else say(false, res.message)
+    const res = await window.electronAPI.mods.bindWorld(`slot:save${slot}`, name)
+    if (res.success) await refreshModsList()
+    else say(false, res.message || "The profile couldn't be set.")
   }
 
   const onAction = (c: SlotCard, a: SlotAction) => {
@@ -133,8 +141,15 @@ export default function SaveSlots() {
     if (!p) return
     if (p.mode === 'copy' || p.mode === 'move') {
       const from = card(p.from)
-      await doWrite(p.mode === 'copy' ? 'Copying' : 'Moving', confirm => window.electronAPI.slots.copy(p.from, target, p.mode === 'move', confirm),
+      const ok = await doWrite(p.mode === 'copy' ? 'Copying' : 'Moving', confirm => window.electronAPI.slots.copy(p.from, target, p.mode === 'move', confirm),
         `${p.mode === 'copy' ? 'Copied' : 'Moved'} ${from?.name ?? `slot ${p.from}`} to slot ${target}.`)
+      // the world's mod profile goes with it
+      const prof = bindings[`slot:save${p.from}`] ?? null
+      if (ok && (prof || bindings[`slot:save${target}`])) {
+        await window.electronAPI.mods.bindWorld(`slot:save${target}`, prof)
+        if (p.mode === 'move') await window.electronAPI.mods.bindWorld(`slot:save${p.from}`, null)
+        await refreshModsList()
+      }
     } else {
       const a = p.mode === 'autosave' ? p.autosave : null
       const id = a?.id

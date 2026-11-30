@@ -5,21 +5,7 @@
 import { app, BrowserWindow, dialog, ipcMain, utilityProcess, type UtilityProcess } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import {
-  defaultHost,
-  detectUserData,
-  discoverMods,
-  findGameInstalls,
-  gameInstallFromPath,
-  installSuiteMod,
-  listBundledMods,
-  normalizeProfilesState,
-  planProfile,
-  setModsEnabled,
-  bindWorld,
-  type GameInstall,
-  type ProfilesState,
-} from '../../shared/mods'
+import { defaultHost, detectUserData, type GameInstall } from '../../shared/mods'
 import { SLOT_FILES, readMeta, slotDir } from '../../shared/wbox'
 import {
   DEFAULT_SLOTS_SETTINGS,
@@ -33,22 +19,20 @@ import {
   listAutosaves,
   readChronicles,
   slotCards,
-  slotWorldKey,
   snapshotEntries,
   snapshotUsage,
   type SlotsSettings,
 } from './slotsCore'
 import type { GameColor } from './gameColors'
 import type { WorkerReply, WorkerRequest } from './slotsWorker'
-import { currentGameDir, isGameRunning } from './game'
+import { isGameRunning } from './game'
+import { resolveInstall } from './mods'
 
 // ── folders ──────────────────────────────────────────────────────────────────────────────────
 
 const userData = () => app.getPath('userData')
 const snapshotsRoot = () => join(userData(), 'slot-snapshots')
 const settingsFile = () => join(userData(), 'slots.json')
-// Same file and shape (shared/mods ProfilesState) the Mods page keeps its profiles in
-const profilesFile = () => join(userData(), 'profiles.json')
 
 function readJson<T>(path: string): T | null {
   try {
@@ -79,18 +63,11 @@ async function dirs(): Promise<Dirs> {
   return { dataDir: found.dir, savesDir: found.saves, autosavesDir: found.autosaves, detected: true }
 }
 
+// the same game folder the Mods page uses (Settings, or found through Steam)
 async function gameInstall(): Promise<GameInstall | null> {
-  const picked = currentGameDir()
-  const platform = defaultHost().platform
-  if (picked) {
-    const inst = await gameInstallFromPath(platform, picked)
-    if (inst) return inst
-  }
-  return (await findGameInstalls(defaultHost()))[0] ?? null
+  return (await resolveInstall())?.install ?? null
 }
 
-// The suite's mod packs: shipped in resources/mod-packs, or the repo itself when running from source
-const modPacksDir = () => (app.isPackaged ? join(process.resourcesPath, 'mod-packs') : join(app.getAppPath(), '..'))
 
 // ── the worker ───────────────────────────────────────────────────────────────────────────────
 
@@ -190,39 +167,6 @@ function previewDataUrl(file: string): string | null {
   return url
 }
 
-// ── profiles ─────────────────────────────────────────────────────────────────────────────────
-
-async function profilesState(): Promise<ProfilesState> {
-  const bundled = await listBundledMods(modPacksDir()).catch(() => [])
-  return normalizeProfilesState(readJson<ProfilesState>(profilesFile()), bundled)
-}
-
-async function applyBoundProfile(slot: number): Promise<SlotResult<{ profile: string | null; changed: number; installed: number; missing: string[] }>> {
-  const state = await profilesState()
-  const name = state.worldProfiles[slotWorldKey(slot)]
-  if (!name) return { success: true, profile: null, changed: 0, installed: 0, missing: [] }
-  const profile = state.profiles.find(p => p.name === name)
-  if (!profile) return fail(`This world uses the profile "${name}", which doesn't exist any more. Pick another one.`)
-  if (await isGameRunning()) return fail(`Close WorldBox first: mods can only be switched to "${name}" while the game is closed.`, 'game-running')
-  const install = await gameInstall()
-  if (!install) return fail("WorldBox wasn't found. Pick its folder in Settings.")
-  const bundled = await listBundledMods(modPacksDir())
-  let inv = await discoverMods(install)
-  const plan = planProfile(profile, inv.mods, bundled)
-  let installed = 0
-  for (const uid of plan.installFromBundle) {
-    const b = bundled.find(x => x.decl.uid === uid)
-    if (!b) continue
-    await installSuiteMod({ install, bundled: b, isGameRunning, enable: true })
-    installed++
-  }
-  if (installed) inv = await discoverMods(install)
-  const again = installed ? planProfile(profile, inv.mods, bundled) : plan
-  const changes = [...again.enable.map(uid => ({ uid, enabled: true })), ...again.disable.map(uid => ({ uid, enabled: false }))]
-  const res = changes.length ? await setModsEnabled(install, changes, isGameRunning) : { changed: [] as string[] }
-  return { success: true, profile: name, changed: res.changed.length, installed, missing: plan.missing }
-}
-
 // ── colors (read from the player's own game, cached by the file's size and date) ─────────────
 
 let colorsMemo: { key: string; colors: GameColor[] | null } | null = null
@@ -257,8 +201,8 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
   ipcMain.handle('slots:list', () => guarded(async () => {
     const d = await dirs()
     const g = await gameState()
-    const state = await profilesState()
-    const slots = slotCards(d.savesDir, state.worldProfiles, g.since)
+    // which profile each world uses comes from the Mods page's store (window side)
+    const slots = slotCards(d.savesDir, {}, g.since)
     return {
       success: true as const,
       ...d,
@@ -304,14 +248,6 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
     if (block) return block
     const { savesDir } = await dirs()
     const res = await run<Record<string, unknown>>({ op: 'copy', savesDir, from: f, to: t, move: move === true, snapshotsRoot: snapshotsRoot(), keep: keep() })
-    // the binding goes with the world on a move
-    if (move === true) {
-      const state = await profilesState()
-      const prof = state.worldProfiles[slotWorldKey(f)]
-      let next = bindWorld(state, slotWorldKey(f), null)
-      if (prof) next = bindWorld(next, slotWorldKey(t), prof)
-      writeJson(profilesFile(), next)
-    }
     return { success: true as const, ...res }
   }))
 
@@ -414,24 +350,6 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
     return { success: true as const, dir }
   })
 
-  ipcMain.handle('slots:profiles', () => guarded(async () => {
-    const state = await profilesState()
-    return {
-      success: true as const,
-      profiles: state.profiles.map(p => ({ name: p.name, description: p.description ?? '', builtIn: !!p.builtIn })),
-      bindings: state.worldProfiles,
-    }
-  }))
-
-  ipcMain.handle('slots:bindProfile', (_e, slot: unknown, name: unknown) => guarded(async () => {
-    const s = cleanSlot(slot)
-    if (name !== null && typeof name !== 'string') return fail('Pick a profile.')
-    const next = bindWorld(await profilesState(), slotWorldKey(s), name)
-    writeJson(profilesFile(), next)
-    return { success: true as const, bindings: next.worldProfiles }
-  }))
-
-  ipcMain.handle('slots:applyProfile', (_e, slot: unknown) => guarded(() => applyBoundProfile(cleanSlot(slot))))
 
   ipcMain.handle('slots:chronicle', (_e, worldName: unknown) => guarded(async () => {
     if (typeof worldName !== 'string') return fail('No world name.')

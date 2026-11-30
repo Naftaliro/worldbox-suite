@@ -7,6 +7,7 @@ import { setupUpdaterHandlers } from './ipc/updater'
 import { setupGameHandlers, currentGameDir } from './ipc/game'
 import { setupLegacyHandlers } from './ipc/legacyIpc'
 import { setupDiagnosticsHandlers } from './ipc/diagnostics'
+import { setupModsHandlers } from './ipc/mods'
 import { allowedFolder, PickedPaths } from './ipc/allowedPaths'
 import { worldboxDataDir } from './ipc/appFolders'
 import { lockDownSession } from './ipc/session'
@@ -14,6 +15,10 @@ import { setupSlotsHandlers } from './ipc/slots'
 
 // vite-plugin-electron passes the dev server address when running `npm run dev`
 const devServerUrl = process.env.VITE_DEV_SERVER_URL
+
+// Development and testing only: keep the app's settings somewhere else (a throwaway folder),
+// so a test run never touches a real profile. Ignored by the packaged app
+if (!app.isPackaged && process.env.WORLDBOX_STUDIO_USER_DATA) app.setPath('userData', process.env.WORLDBOX_STUDIO_USER_DATA)
 
 let mainWindow: BrowserWindow | null = null
 
@@ -117,6 +122,7 @@ app.whenReady().then(() => {
   setupGameHandlers(() => mainWindow)
   setupLegacyHandlers()
   setupSlotsHandlers(() => mainWindow)
+  setupModsHandlers(() => mainWindow)
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize())
   ipcMain.on('window:maximize', () => {

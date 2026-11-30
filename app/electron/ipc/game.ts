@@ -1,6 +1,5 @@
 // Play button and "is WorldBox running" for the window.
-// Finding the game folder by itself (Steam libraries on every platform) comes from
-// shared/mods; until that's wired in, the game folder is the one picked in Settings.
+// The game folder is the one picked in Settings, otherwise the one mods.ts found through Steam.
 
 import { ipcMain, shell, dialog, BrowserWindow } from 'electron'
 import { execFile, spawn } from 'child_process'
@@ -8,16 +7,25 @@ import { existsSync } from 'fs'
 import { loadSettings, saveSettings } from './appSettings'
 import { STEAM_RUN_URL, looksLikeGameDir, gameExeCandidates, processListCommand, gameRunningIn } from './gameCore'
 import { localPath } from './allowedPaths'
+import { gameRootFromPicked, type Platform as ModsPlatform } from '../../shared/mods'
 
 export interface GameStatus {
   // the game folder in use, null when none is known yet
   gameDir: string | null
   // where it came from
-  source: 'settings' | 'none'
+  source: 'settings' | 'steam' | 'none'
   running: boolean
 }
 
 let running = false
+
+// mods.ts tells us what it found through Steam (set up once at startup)
+let detected: () => { root: string; source: 'settings' | 'steam' } | null = () => null
+export function setDetectedGameProvider(fn: typeof detected) { detected = fn }
+
+// mods.ts waits for the game to close before updating the suite
+const runningListeners: ((running: boolean) => void)[] = []
+export function onGameRunningChange(cb: (running: boolean) => void) { runningListeners.push(cb) }
 
 export function isGameRunning(): Promise<boolean> {
   const { file, args } = processListCommand(process.platform)
@@ -28,13 +36,17 @@ export function isGameRunning(): Promise<boolean> {
 
 export function currentGameDir(): string | null {
   const dir = loadSettings().gameDir
-  return dir && looksLikeGameDir(dir, process.platform, existsSync) ? dir : null
+  if (dir && looksLikeGameDir(dir, process.platform, existsSync)) return dir
+  const found = detected()
+  return found && looksLikeGameDir(found.root, process.platform, existsSync) ? found.root : null
 }
 
 async function status(): Promise<GameStatus> {
   const gameDir = currentGameDir()
-  running = await isGameRunning()
-  return { gameDir, source: gameDir ? 'settings' : 'none', running }
+  // the 4-second poll below owns `running`, so its listeners never miss a change
+  const now = await isGameRunning()
+  const s = loadSettings().gameDir
+  return { gameDir, source: !gameDir ? 'none' : s && gameDir === s ? 'settings' : 'steam', running: now }
 }
 
 async function launch(): Promise<{ success: boolean; message?: string }> {
@@ -71,7 +83,9 @@ export function setupGameHandlers(getWindow: () => BrowserWindow | null) {
     const win = getWindow()
     const result = win ? await dialog.showOpenDialog(win, { properties: ['openDirectory'], title: 'Pick the WorldBox folder' }) : null
     if (!result || result.canceled || !result.filePaths[0]) return { success: false, canceled: true }
-    const dir = localPath(result.filePaths[0])
+    const pickedDir = localPath(result.filePaths[0])
+    // they may pick worldbox_Data, StreamingAssets or Mods instead of the game folder itself
+    const dir = pickedDir ? gameRootFromPicked(process.platform as ModsPlatform, pickedDir) : null
     if (!dir || !looksLikeGameDir(dir, process.platform, existsSync)) {
       return { success: false, message: "That folder doesn't look like WorldBox (worldbox_Data isn't in it)." }
     }
@@ -84,6 +98,7 @@ export function setupGameHandlers(getWindow: () => BrowserWindow | null) {
     const now = await isGameRunning()
     if (now === running) return
     running = now
+    for (const cb of runningListeners) { try { cb(now) } catch { /* a listener's problem */ } }
     const win = getWindow()
     if (win && !win.isDestroyed()) win.webContents.send('game:running', now)
   }, 4000)
