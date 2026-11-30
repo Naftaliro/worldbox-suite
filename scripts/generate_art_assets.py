@@ -1322,6 +1322,57 @@ def make_btn_living_kingdoms() -> Canvas:
     return c
 
 
+def make_btn_bless_dragon() -> Canvas:
+    """Bless Dragon: a crimson dragon head in profile, jaws open, under a golden halo with a gold
+    spark: a wild dragon bonds with the nearest kingdom as its protector."""
+    c = Canvas(32, 32)
+
+    # Neck rising from the lower left
+    c.poly([(3, 31), (7, 22), (12, 18), (15, 22), (11, 27), (8, 31)], RED_1)
+    # Skull
+    c.poly([(9, 19), (12, 14), (17, 12), (21, 13), (22, 17), (17, 20), (12, 21)], RED_2)
+    # Upper snout reaching right
+    c.poly([(19, 13), (27, 14), (30, 16), (29, 18), (21, 18)], RED_2)
+    # Lower jaw, opened downward
+    c.poly([(15, 20), (21, 19.5), (28, 22), (27, 24), (19, 23.5), (14, 23)], RED_1)
+    # Mouth gap and teeth
+    c.poly([(21, 18.2), (29, 18.2), (27.5, 21.5), (21, 19.6)], OUTLINE_WARM)
+    c.px(24, 19, STL_4)
+    c.px(27, 19, STL_4)
+    c.px(23, 21, STL_4)
+    c.px(26, 21, STL_4)
+    # Highlights: brow ridge, snout top, nostril
+    c.hline(13, 20, 13, RED_3)
+    c.hline(21, 27, 14, RED_3)
+    c.px(29, 16, RED_0)
+    # Eye
+    c.px(17, 15, GOLD_3)
+    c.px(18, 15, GOLD_4)
+    c.px(18, 16, GOLD_2)
+    # Swept-back horns
+    c.poly([(12, 15), (4, 10), (6, 9.5), (14, 13.5)], STN_3)
+    c.poly([(15, 13), (9, 6.5), (11, 6.5), (17, 12.5)], STN_2)
+    # Spine frill down the neck
+    c.px(6, 22, ORG_2)
+    c.px(5, 25, ORG_2)
+    c.px(4, 28, ORG_2)
+    c.px(9, 24, RED_3)
+    c.px(7, 28, RED_3)
+    c.add_outline(OUTLINE_DARK)
+
+    # Golden halo above the head, and a blessing spark
+    halo = Canvas(32, 32)
+    halo.ellipse(20, 5, 7, 2.4, GOLD_2)
+    halo.ellipse(20, 5, 4.8, 1.1, TRANSPARENT)
+    halo.hline(15, 25, 3, GOLD_3)
+    halo.px(28, 7, GOLD_4)
+    halo.px(27, 8, GOLD_3)
+    halo.px(29, 8, GOLD_3)
+    halo.px(28, 9, GOLD_3)
+    halo.add_outline(OUTLINE_WARM)
+    c.blit(halo)
+    return c
+
 def make_btn_snake_mode() -> Canvas:
     """Snake Mode: Coiled emerald serpent with lighter jade belly scales, forked red tongue & golden eye."""
     c = Canvas(32, 32)
@@ -4752,6 +4803,7 @@ def main() -> None:
         ("btn_bless_king", make_btn_bless_king()),
         ("btn_living_world", make_btn_living_world()),
         ("btn_world_tv", make_btn_world_tv()),
+        ("btn_bless_dragon", make_btn_bless_dragon()),
     ]
 
     for name, img in wardens + warden_anims:

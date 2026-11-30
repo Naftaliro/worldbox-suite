@@ -41,6 +41,7 @@ namespace SuiteHub
                 Sprite iconWardenDrop     = LoadButtonSprite(Path.Combine(resDir, "btn_warden_drop.png")) ?? iconApex;
                 Sprite iconAnimalKingdoms = LoadButtonSprite(Path.Combine(resDir, "btn_animal_kingdoms.png")) ?? iconApex;
                 Sprite iconLivingKingdoms = LoadButtonSprite(Path.Combine(resDir, "btn_living_kingdoms.png")) ?? iconAnimalKingdoms;
+                Sprite iconBlessDragon    = LoadButtonSprite(Path.Combine(resDir, "btn_bless_dragon.png")) ?? iconApex;
                 Sprite iconAlwaysDay      = LoadButtonSprite(Path.Combine(resDir, "btn_always_day.png")) ?? tabIcon;
                 Sprite iconDistinctColors = LoadButtonSprite(Path.Combine(resDir, "btn_distinct_colors.png")) ?? iconAlwaysDay;
                 Sprite iconHdZoom         = LoadButtonSprite(Path.Combine(resDir, "btn_hd_zoom.png")) ?? iconAlwaysDay;
@@ -96,6 +97,17 @@ namespace SuiteHub
                             return false;
                         }
                         Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "SpawnWolfkinAtTile", tile));
+                        return true;
+                    });
+
+                    AddDropPower(powersTab, "p_factions", "suite_bless_dragon", iconBlessDragon, (tile, _) =>
+                    {
+                        if (tile == null)
+                        {
+                            Main.ShowToast("Click near a wild dragon.");
+                            return false;
+                        }
+                        Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "BlessDragonAtTile", tile));
                         return true;
                     });
 

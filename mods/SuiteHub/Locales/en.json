@@ -12,6 +12,10 @@
   "suite_drop_wolfkin_description": "Click anywhere on land to drop 12 sapient Wolfkin ready to found their own wolf civilization.",
   "suite_drop_wolfkin_tip": "Click on map to place",
 
+  "suite_bless_dragon": "Bless Dragon",
+  "suite_bless_dragon_description": "Click near a wild dragon to bond it with the nearest kingdom as its protector. It defends that kingdom, never burns it, and the kingdom mourns when it falls.",
+  "suite_bless_dragon_tip": "Click near a dragon",
+
   "suite_open_species": "Species Kingdom Manager",
   "suite_open_species_description": "Open the ApexFactions panel to configure all 30 animal species, Sentinel Wardens, and Snake Mode.",
   "suite_open_species_tip": "Hotkey: F12",
