@@ -34,6 +34,13 @@ export interface FoundMod {
   isSuite: boolean
   hasCode: boolean
   iconPath?: string
+  /**
+   * The mod's folder (or the folder holding its mod.json) is a symlink or junction to somewhere
+   * else, usually a developer pointing Mods/<Folder> at their own checkout. NML loads it like any
+   * other folder; the app never installs into, updates or deletes it (that would change files
+   * outside the game).
+   */
+  linked?: boolean
 }
 
 export interface BundledMod {
@@ -63,13 +70,36 @@ async function isDir(p: string): Promise<boolean> {
   try { return (await fs.stat(p)).isDirectory() } catch { return false }
 }
 
+// Folders in a directory, including symlinks and junctions that point at folders (NML's
+// Directory.GetDirectories lists those too; a Dirent only says "symbolic link" for them)
 async function listDirs(dir: string): Promise<string[]> {
-  try {
-    return (await fs.readdir(dir, { withFileTypes: true }))
-      .filter(e => e.isDirectory() && !e.name.startsWith('.'))
-      .map(e => e.name)
-      .sort((a, b) => a.localeCompare(b))
-  } catch { return [] }
+  let entries: import('fs').Dirent[]
+  try { entries = await fs.readdir(dir, { withFileTypes: true }) } catch { return [] }
+  const out: string[] = []
+  for (const e of entries) {
+    if (e.name.startsWith('.')) continue
+    if (e.isDirectory() || (e.isSymbolicLink() && await isDir(path.join(dir, e.name)))) out.push(e.name)
+  }
+  return out.sort((a, b) => a.localeCompare(b))
+}
+
+async function isLink(p: string): Promise<boolean> {
+  try { return (await fs.lstat(p)).isSymbolicLink() } catch { return false }
+}
+
+/**
+ * Is `p`, or any folder between `root` and `p`, a symlink or junction? Then writing under `p`
+ * would really write somewhere outside `root`.
+ */
+export async function linkedUnder(root: string, p: string): Promise<boolean> {
+  const rel = path.relative(root, p)
+  if (!rel || rel.startsWith('..') || path.isAbsolute(rel)) return isLink(p)
+  let cur = root
+  for (const part of rel.split(path.sep)) {
+    cur = path.join(cur, part)
+    if (await isLink(cur)) return true
+  }
+  return false
 }
 
 /** mod.json at the top of the folder, else the first one found below it (NML does the same) */
@@ -103,6 +133,7 @@ export async function readModFolder(dir: string, source: ModSource): Promise<Omi
   } catch (e) {
     base.error = `mod.json can't be read: ${(e as Error).message}`
   }
+  if ((await isLink(dir)) || (await linkedUnder(dir, base.declDir))) base.linked = true
   base.hasCode = (await isDir(path.join(base.declDir, 'Code'))) ||
     (await fs.readdir(base.declDir).catch(() => [] as string[])).some(f => f.endsWith('.dll') || f.endsWith('.cs'))
   return base

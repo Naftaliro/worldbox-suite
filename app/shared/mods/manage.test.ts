@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs'
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'fs'
 import path from 'path'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -210,5 +210,29 @@ describe('installSuiteMod', () => {
     expect(await removeSuiteModFiles(g, b.decl.uid, closed)).toBe(true)
     expect(existsSync(path.join(g.modsDir, 'WorldRelics', 'mod.json'))).toBe(false)
     expect(existsSync(path.join(g.modsDir, 'WorldRelics', 'worldrelics_config.json'))).toBe(true)
+  })
+})
+
+describe('linked (symlink / junction) mod folders', () => {
+  it('are found, marked, and never written into or deleted', async () => {
+    const g = makeGame(tempDir())
+    const devCheckout = tempDir('wbmods-dev-')
+    const src = path.join(devCheckout, 'SuiteHub')
+    addMod(src, 'SuiteHub', { GUID: 'dev.3hz.worldbox.suitehub' })
+    write(path.join(src, 'Code', 'Mine.cs'), '// work in progress')
+    symlinkSync(src, path.join(g.modsDir, 'SuiteHub'), 'junction')
+
+    const inv = await discoverMods(g)
+    const hub = inv.mods.find(m => m.uid === 'DEV_3HZ_WORLDBOX_SUITEHUB')!
+    expect(hub).toMatchObject({ source: 'mods', linked: true })
+
+    await expect(installSuiteMod({ install: g, bundled: bundle('SuiteHub'), isGameRunning: closed })).rejects.toThrow(/link to another folder/)
+    await expect(removeSuiteModFiles(g, hub.uid, closed)).rejects.toThrow(/link to another folder/)
+    // the developer's files are untouched
+    expect(readFileSync(path.join(src, 'Code', 'Mine.cs'), 'utf8')).toBe('// work in progress')
+    expect(existsSync(path.join(src, 'mod.json'))).toBe(true)
+    // switching it on and off only touches NML's records, so that still works
+    const res = await setModsEnabled(g, [{ uid: hub.uid, enabled: false }], closed)
+    expect(res.changed).toEqual([hub.uid])
   })
 })

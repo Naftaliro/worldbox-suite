@@ -5,7 +5,7 @@ import { promises as fs } from 'fs'
 import path from 'path'
 import {
   analyzePlayerLog, dependencyProblems, dependents, discoverMods, fetchLatestNmlRelease,
-  formatDiagnosticReport, GameRunningError, installNml, installSuiteMod, listBundledMods,
+  formatDiagnosticReport, GameRunningError, LinkedModError, installNml, installSuiteMod, listBundledMods,
   migrateLegacyDisabled, MANAGED_ITEMS, nmlUpdateState, parseConfigJson, parseLenientJson,
   planProfile, readConfigSchemas, readModConfig, readNmlStatus, recoverInterruptedInstalls,
   removeSuiteModFiles, serializeConfigJson, setModsEnabled, suiteState, writeModConfig,
@@ -64,6 +64,8 @@ export interface SuiteRow {
   outdated: boolean
   /** still in the old Mods_Disabled folder */
   legacyDisabled: boolean
+  /** a symlink/junction to another folder: the app never updates it */
+  linked: boolean
 }
 
 export type ExperimentalState = 'on' | 'off' | 'unknown'
@@ -91,6 +93,7 @@ export function suiteRows(states: SuiteModState[]): SuiteRow[] {
     enabled: !!s.installed?.enabled,
     outdated: s.outdated,
     legacyDisabled: s.installed?.source === 'legacy-disabled',
+    linked: !!s.installed?.linked,
   }))
 }
 
@@ -128,7 +131,7 @@ export async function modsStatus(deps: ModsDeps, opts: { release: NmlRelease | n
     suite: rows,
     coreInstalled: core.length - missingCore,
     coreTotal: core.length,
-    outdated: rows.filter(r => r.installed && r.outdated).length,
+    outdated: rows.filter(r => r.installed && r.outdated && !r.linked).length,
     missingCore,
     legacyDisabled,
     experimental: opts.diag ? experimentalState(opts.diag, nml, nmlInstalledAt) : 'unknown',
@@ -194,6 +197,7 @@ export async function modRows(inv: ModInventory, bundled: BundledMod[], withIcon
           : `Can't run together with ${nameOf(p.other)}`)
     if (m.shadowedBy) mine.push('Another copy of this mod is loaded instead (duplicate)')
     if (m.source === 'legacy-disabled') mine.push('Switched off the old way (Mods_Disabled). Setup moves it back.')
+    if (m.linked) mine.push('Linked to a folder outside the game (a developer setup). The app switches it on and off but never updates or removes it.')
     rows.push({
       uid: m.uid,
       name: m.decl?.name || m.folder,
@@ -206,7 +210,7 @@ export async function modRows(inv: ModInventory, bundled: BundledMod[], withIcon
       enabled: m.enabled,
       isSuite: m.isSuite || !!b,
       tier: b?.tier,
-      outdated: !!state?.outdated,
+      outdated: !!state?.outdated && !m.linked,
       shadowedBy: m.shadowedBy,
       error: m.error,
       workshopId: m.workshopId,
@@ -299,7 +303,7 @@ export async function installFromBundle(deps: ModsDeps, folders: string[], opts:
 export async function outdatedSuiteFolders(deps: ModsDeps): Promise<string[]> {
   const bundled = await bundledMods(deps.resourcesDir)
   const rows = suiteRows(await suiteState(await discoverMods(deps.install), bundled))
-  return rows.filter(r => r.installed && r.outdated).map(r => r.folder)
+  return rows.filter(r => r.installed && r.outdated && !r.linked).map(r => r.folder)
 }
 
 // ---------- first-run setup ----------
@@ -392,7 +396,7 @@ export async function autoUpdateSuite(deps: ModsDeps, opts: { uninstalled: strin
   const rows = suiteRows(await suiteState(await discoverMods(deps.install), bundled))
   const hub = rows.find(r => /SUITEHUB$/.test(r.uid))
   if (!hub?.installed || hub.legacyDisabled) return { ...res, skipped: 'suite not set up' }
-  const update = rows.filter(r => r.installed && !r.legacyDisabled && r.outdated).map(r => r.folder)
+  const update = rows.filter(r => r.installed && !r.legacyDisabled && !r.linked && r.outdated).map(r => r.folder)
   const add = rows.filter(r => r.tier === 'core' && !r.installed && !opts.uninstalled.includes(r.uid)).map(r => r.folder)
   if (!update.length && !add.length) return res
   const out = await installFromBundle(deps, [...update, ...add])
@@ -423,6 +427,7 @@ export async function uninstallSuiteMod(deps: ModsDeps, uid: string): Promise<Op
     const mod = inv.mods.find(m => m.uid === uid && (m.source === 'mods' || m.source === 'legacy-disabled'))
     if (!mod) return { success: false, message: "That mod isn't installed." }
     if (!mod.isSuite && !bundled.some(b => b.decl.uid === uid)) return { success: false, message: 'Only WorldBox Suite mods can be removed here.' }
+    if (mod.linked) throw new LinkedModError(mod.folder)
 
     const managed = new Set<string>(MANAGED_ITEMS.map(i => i.toLowerCase()))
     const mine = (await fs.readdir(mod.declDir)).filter(n => !managed.has(n.toLowerCase()))

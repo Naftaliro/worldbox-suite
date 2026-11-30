@@ -7,7 +7,7 @@ import { randomBytes } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
 import type { GameInstall } from './detect'
-import { discoverMods, MANAGED_ITEMS, type BundledMod } from './discovery'
+import { discoverMods, linkedUnder, MANAGED_ITEMS, type BundledMod, type FoundMod } from './discovery'
 import { clearCompileTimestamp, readRecordsFile, setDisabled, writeRecordsFile } from './nmlRecords'
 
 export class GameRunningError extends Error {
@@ -33,6 +33,18 @@ async function renameRetry(from: string, to: string, tries = 5): Promise<void> {
       await new Promise(r => setTimeout(r, 150 * (i + 1)))
     }
   }
+}
+
+export class LinkedModError extends Error {
+  constructor(folder: string) {
+    super(`Mods/${folder} is a link to another folder (a developer setup), so the app leaves it alone. Update it where it really lives.`)
+  }
+}
+
+/** Refuse to write into (or delete) a mod folder that is really somewhere else */
+async function refuseLinked(install: GameInstall, mod: Pick<FoundMod, 'folder' | 'path' | 'declDir' | 'linked'> | undefined, target?: string): Promise<void> {
+  if (mod?.linked) throw new LinkedModError(mod.folder)
+  if (target && await linkedUnder(install.modsDir, target)) throw new LinkedModError(path.basename(target))
 }
 
 function sameFolderName(a: string, b: string): boolean {
@@ -213,6 +225,7 @@ export async function installSuiteMod(opts: {
   }
   // Nested layouts (mod.json in a subfolder) are replaced at the mod.json level
   const target = existing?.declDir ?? path.join(install.modsDir, bundled.folder)
+  await refuseLinked(install, existing, target)
   const fresh = !existing
   if (!existing) {
     const clash = inv.mods.find(m => m.source === 'mods' && sameFolderName(m.folder, bundled.folder) && m.uid !== uid)
@@ -278,6 +291,7 @@ export async function removeSuiteModFiles(install: GameInstall, uid: string, isG
   const inv = await discoverMods(install)
   const mod = inv.mods.find(m => m.uid === uid && (m.source === 'mods' || m.source === 'legacy-disabled'))
   if (!mod) return false
+  await refuseLinked(install, mod, mod.source === 'mods' ? mod.declDir : undefined)
   for (const item of MANAGED_ITEMS) await fs.rm(path.join(mod.declDir, item), { recursive: true, force: true })
   // Leave the folder if the player's files are still in it; NML skips folders without mod.json
   await fs.rmdir(mod.path).catch(() => {})
