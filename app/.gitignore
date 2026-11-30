@@ -5,3 +5,4 @@ release/
 *.tsbuildinfo
 .qa/
 *.log
+!shared/mods/__fixtures__/*.log
