@@ -13,14 +13,31 @@ the first desktop release. WorldBox Studio is now a real app for Windows, macOS 
 * **save slots:** all 30 slots with previews, autosave restore, copy/move/import/export, and a snapshot before every change so anything can be rolled back from a Knox-style rollback dialog.
 * **world editor:** world name, age and laws, kingdoms (rename, motto, color from the game's own palette, remove), cities, wars (make peace, end all, start one), per-world mod profiles with "play this world", the EraChronicle history view, and a **creatures** tab to thin out runaway wild species.
 * **map editor:** paint terrain on worlds up to 24×24 chunks with brush, rectangle, fill, replace and eyedropper, undo/redo, overlays and a minimap, plus the world **stitcher** and continent templates. saving to a slot always snapshots it first.
+* **paint with life:** place kingdoms (with a capital, king and founders), cities, scattered creatures and lairs right on the map, or clear units from an area.
+* **worlds from a picture:** turn a heightmap or color image into a world, or roll a procedural earth-like planet, with sea level, mountain and biome sliders and a live preview.
+* **share with a friend:** export a slot as a `.wbshare` file with its mod profile, and import one into any slot (snapshot first) with a mod comparison and one-click profile.
+* **history & legends:** replay a world's borders over time from its snapshots and autosaves, with a population chart, a hall of legends (longest reigns, heroes, fallen kingdoms, deadliest wars) and a readable chronicle.
+* **report a problem:** opens a prefilled GitHub issue with the scrubbed diagnostic report.
 * **diagnostics:** per-mod health from `Player.log`, compile and load errors with stack traces, a live log, a copyable report with your name and paths hidden, and **freeze detection** (a game that stopped responding is shown with the world and the creatures that were taking over).
 * **updates:** the installed app updates itself in the background and keeps the suite mods up to date while the game is closed. this release isn't code-signed yet: updates are checked against the sha512 published with each GitHub release, and once a signed build is installed it only ever accepts signed updates.
 * **old install cleanup:** finds the previous PowerShell install (its scheduled updater, shortcuts and Studio profiles), imports your profiles and cleans up only after you confirm.
 
 ### mods
 
-* **CoreScale Population Guard:** wild creatures that breed without any limit (demons and fire elementals, for example) get the game's own population cap, and a world that's already overrun is thinned back to a playable size gradually, without freezing. kingdoms, leaders, favorites and boats are never touched. on by default, tunable in the app.
-* mod fixes: <!-- filled in after the mod reviews are merged -->
+* **ApexFactions living kingdoms:** almost anything alive can found a kingdom now. demons, ice spirits, fire skulls, ghosts, skeletons, angels, fairies, bandits, aliens, insects and more found one when enough gather; lone mages, necromancers, druids and plague doctors found one once they're old or strong enough and gather followers; fire elementals serve demon kingdoms. every creature has its own toggle.
+* **CoreScale carrying capacity:** wild species now level off on their own. births slow as a species fills its habitat (its biomes, or a share of the land for demons and fire elementals) instead of exploding, so long worlds stay playable for centuries. the **population guard** stays as an emergency backstop and thins a runaway species gradually without freezing; kingdoms, leaders, favorites and boats are never touched.
+* **CoreScale performance safety:** if the game struggles for 20 seconds straight it steps hyper speed down and tells you, instead of locking up.
+* **fixes:**
+  * CoreScale's 60× hyper speed actually ran at 180×; it's real 60× now. battalion compression no longer counts wild monsters, so it stops merging real armies on crowded worlds.
+  * GrandWarfare, WorldRelics and ModernAge no longer carry state into the next world you load (spy missions, pacts, grudges, ruin weathering, tectonic events and tier-3 vehicles used to hit unrelated kingdoms).
+  * ModernAge: vehicles are capped properly (4 per kingdom, 96 per world), aircraft actually fight, research and lend-lease only go to allies, and highways no longer pave over buildings and farms.
+  * WorldRelics: sea bridges only join major allied cities and never raise land under boats; walls and citadels leave farmland alone.
+  * ApexFactions: big worlds no longer freeze in the animal-kingdom scan, a settled alien kingdom no longer blocks every war forever, Warden status no longer leaks between worlds, and UFO kills earn salvage.
+  * CoopHost: 6-digit PINs with a 5-minute lockout after 10 wrong guesses, a PIN is always required, and the web console is hardened (no cross-site API access, escaped names, capped connections, nothing sensitive in the log).
+  * LinkedContinents: automatic edge transfers are opt-in (they used to remove boats and their passengers by default).
+  * SuiteHub: the multi-continent world builder works again and asks before replacing your world; the in-game updater is retired (the app keeps mods current).
+  * EraChronicle: chronicles stop growing forever, eras aren't re-announced on every load, and no more year −1 entries.
+  * lots of per-frame work in big worlds is now proportional to the units that matter instead of every unit in the world.
 
 ### under the hood
 
