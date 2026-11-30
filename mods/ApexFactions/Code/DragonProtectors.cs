@@ -318,8 +318,6 @@ namespace ApexFactions
         {
             Dragon comp = DragonOf(dragon);
             if (comp == null || k.cities == null || k.cities.Count == 0) return;
-            var enemies = EnemiesOf(world, k);
-            if (enemies.Count == 0) return;
 
             // city centers of the kingdom (a few are plenty: the dragon can only be in one place)
             var centers = new List<WorldTile>();
@@ -330,6 +328,9 @@ namespace ApexFactions
                 if (centers.Count >= 16) break;
             }
             float r2 = Config.DefendRadiusTiles * Config.DefendRadiusTiles;
+            var enemies = EnemiesOf(world, k);
+            PruneStaleTargets(comp, enemies, centers, r2 * 4f);
+            if (enemies.Count == 0) return;
             var threats = new List<(Actor a, float d)>();
             int checkedUnits = 0;
             foreach (Kingdom e in enemies)
@@ -366,6 +367,29 @@ namespace ApexFactions
                     WakeUp(dragon);
                 }
             }
+        }
+
+        /// <summary>
+        /// A protector only chases what threatens its kingdom: targets that died, made peace or wandered
+        /// far from its cities are dropped, or it hovers over them for good (seen in-game: after the
+        /// raiders were gone it hung in the air over three unreachable leftovers for a minute).
+        /// </summary>
+        private static void PruneStaleTargets(Dragon comp, List<Kingdom> enemies, List<WorldTile> centers, float maxDist2)
+        {
+            var targets = comp?.aggroTargets;
+            if (targets == null || targets.Count == 0) return;
+            targets.RemoveWhere(t =>
+            {
+                if (t == null || !t.isAlive() || t.current_tile == null) return true;
+                // other kingdoms only while at war with it; wild monsters near its cities stay fair game
+                if (t.kingdom != null && t.kingdom.isCiv() && !enemies.Contains(t.kingdom)) return true;
+                foreach (WorldTile ct in centers)
+                {
+                    float dx = t.current_tile.x - ct.x, dy = t.current_tile.y - ct.y;
+                    if (dx * dx + dy * dy <= maxDist2) return false;
+                }
+                return true;
+            });
         }
 
         /// <summary>A sleeping dragon doesn't look at its targets: the game's own wake-up (it only acts when asleep)</summary>
