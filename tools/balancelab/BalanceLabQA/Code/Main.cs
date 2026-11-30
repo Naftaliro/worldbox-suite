@@ -365,12 +365,13 @@ namespace BalanceLabQA
             // wars
             int active = 0;
             var seen = new HashSet<long>();
-            foreach (War w in world.wars.ToList())
+            // the game's own list of running wars (the manager also keeps finished ones for history)
+            List<War> running;
+            try { running = new List<War>(world.wars.getActiveWars()); }
+            catch { running = world.wars.ToList().Where(x => { try { return x != null && x.isAlive(); } catch { return false; } }).ToList(); }
+            foreach (War w in running)
             {
                 if (w == null) continue;
-                bool isAlive;
-                try { isAlive = w.isAlive(); } catch { isAlive = false; }
-                if (!isAlive) continue;
                 active++;
                 seen.Add(w.id);
                 if (!_wars.TryGetValue(w.id, out var wr))
