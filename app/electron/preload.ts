@@ -11,6 +11,7 @@ import type { SharePreview } from './ipc/share'
 import type { WorldHistory } from './ipc/historyCore'
 import type { InstallInfo, LastSession } from './ipc/mods'
 import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
+import type { PresetInfo, PresetPreview, PresetBackupInfo } from './ipc/presetsCore'
 import type { Diagnostics, ProfilesState } from '../shared/mods'
 
 type Result = { success: boolean; message?: string }
@@ -165,6 +166,10 @@ const api = {
     copyDiagnostics: (): Promise<boolean> => ipcRenderer.invoke('mods:diagnostics:copy'),
     watchLog: (on: boolean): Promise<boolean> => ipcRenderer.invoke('mods:diagnostics:watch', on),
     experimentalSeen: (): Promise<boolean> => ipcRenderer.invoke('mods:experimentalSeen'),
+    listPresets: (): Promise<{ presets: PresetInfo[]; lastApplied: PresetBackupInfo | null }> => ipcRenderer.invoke('mods:presets:list'),
+    previewPreset: (id: string): Promise<PresetPreview | null> => ipcRenderer.invoke('mods:presets:preview', id),
+    applyPreset: (id: string): Promise<Result & { changed?: number; skipped?: string[] }> => ipcRenderer.invoke('mods:presets:apply', id),
+    undoPreset: (): Promise<Result> => ipcRenderer.invoke('mods:presets:undo'),
     onBusy: (cb: (label: string | null) => void) => on('mods:busy', cb),
     onChanged: (cb: () => void) => on('mods:changed', cb),
     onProgress: (cb: (label: string) => void) => on('mods:progress', cb),
