@@ -66,6 +66,12 @@ export default defineConfig({
         vite: { build: { outDir: 'dist-electron', sourcemap: true } },
         onstart(options) { options.reload() },
       },
+      {
+        // Save Slots worker (an Electron utility process); slots.ts starts it on demand
+        entry: 'electron/ipc/slotsWorker.ts',
+        vite: { build: { outDir: 'dist-electron', sourcemap: true } },
+        onstart() {},
+      },
     ]),
   ],
   resolve: {

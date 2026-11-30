@@ -46,6 +46,8 @@ export type Material =
 export interface KingdomInfo {
   id: number
   name: string
+  /** The kingdom's color_id: an index into the game's own color library */
+  colorId: number
   /** 0xRRGGBB */
   color: number
 }
@@ -103,11 +105,15 @@ export interface SaveRequest {
   name: string
   palette: string[]
   cells: Uint16Array
+  /** The user saw the "WorldBox is running" warning and saves anyway */
+  confirmRunning?: boolean
 }
 
 export interface SaveResult {
   success: boolean
   message?: string
+  /** 'game-running' / 'open-in-game' (from the slot write guard), 'changed' (the slot was saved by something else since it was opened) */
+  code?: string
   canceled?: boolean
   /** Where it went, for the message */
   where?: string

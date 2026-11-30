@@ -164,6 +164,22 @@ describe('saving', () => {
     expect(res2.removedStats).toBe(false)
   })
 
+  it('refuses to write back over a slot that was saved by something else since it was opened', () => {
+    seedSlot(2)
+    const s = new MapEditorSession(paths)
+    const doc = s.open({ kind: 'slot', slot: 2 })
+    const file = join(paths.savesDir, 'save2', SLOT_FILES.map)
+    const later = new Date(statSync(file).mtimeMs + 5000)
+    utimesSync(file, later, later)
+    const res = s.save({ docId: doc.docId, target: { kind: 'slot', slot: 2 }, name: '', palette: doc.palette, cells: doc.cells })
+    expect(res.success).toBe(false)
+    expect(res.code).toBe('changed')
+    // another slot is fine, and after reopening the same slot is too
+    expect(s.save({ docId: doc.docId, target: { kind: 'slot', slot: 5 }, name: '', palette: doc.palette, cells: doc.cells }).success).toBe(true)
+    const again = s.open({ kind: 'slot', slot: 2 })
+    expect(s.save({ docId: again.docId, target: { kind: 'slot', slot: 2 }, name: '', palette: again.palette, cells: again.cells }).success).toBe(true)
+  })
+
   it('fixes fire and frost on repainted tiles', () => {
     const data = generateTemplateWorld('template:continents')
     const w = data.width * 64
@@ -229,6 +245,23 @@ describe('stitching', () => {
     const s = new MapEditorSession(paths)
     expect(s.stitch({ ...STITCH, sources: [] }, [{ kind: 'template', id: 'template:pangaea' }]).success).toBe(false)
     expect(() => s.openStitched()).toThrow()
+  })
+})
+
+describe('slot write lock', () => {
+  it('runs slot writes one at a time, even when one fails', async () => {
+    const { withSlotWrite } = await import('./slotLock')
+    const log: string[] = []
+    const job = (name: string, ms: number, fail = false) => withSlotWrite(async () => {
+      log.push(`${name} start`)
+      await new Promise(r => setTimeout(r, ms))
+      log.push(`${name} end`)
+      if (fail) throw new Error(name)
+      return name
+    })
+    const results = await Promise.allSettled([job('a', 30, true), job('b', 5), job('c', 1)])
+    expect(log).toEqual(['a start', 'a end', 'b start', 'b end', 'c start', 'c end'])
+    expect(results.map(r => r.status)).toEqual(['rejected', 'fulfilled', 'fulfilled'])
   })
 })
 

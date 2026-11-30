@@ -82,7 +82,7 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
     ctx.setTransform(1, 0, 0, 1, 0, 0)
     const toScreen = (ix: number, iy: number) => [ix * z + tx, iy * z + ty] as const
     if (v.zoom >= 3) {
-      ctx.strokeStyle = 'rgba(17,17,27,0.35)'
+      ctx.strokeStyle = 'rgba(17,17,27,0.22)'
       ctx.lineWidth = 1
       ctx.beginPath()
       for (let x = 0; x <= mw; x += 64) { const [sx] = toScreen(x, 0); ctx.moveTo(Math.round(sx) + 0.5, ty); ctx.lineTo(Math.round(sx) + 0.5, ty + mh * z) }
@@ -174,7 +174,7 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
     drawOverlays(o.px, doc.width, doc.height, doc.overlays, overlays)
     o.ctx.putImageData(o.img, 0, 0)
     schedule()
-  }, [doc?.docId, overlays.territory, overlays.buildings, overlays.units])
+  }, [doc?.docId, doc?.overlays.kingdoms, overlays.territory, overlays.buildings, overlays.units])
 
   // redraw cells after paint / undo / redo
   useEffect(() => {

@@ -1,10 +1,10 @@
 // What the main process asks the Map Editor worker, and how. The same dispatch runs in-process
 // when a worker can't be started, so both paths behave the same. No Electron here.
 
-import type { MapEditorSession, CoreSource, CoreTarget, CoreSaveRequest, Catalog } from './mapEditorCore'
+import type { MapEditorSession, CoreSource, CoreTarget, CoreSaveRequest, Catalog, CorePaths } from './mapEditorCore'
 import type { StitchRequest } from './mapEditorTypes'
 
-export type WorkerMethod = 'catalog' | 'choices' | 'open' | 'close' | 'save' | 'stitch' | 'openStitched' | 'saveStitched'
+export type WorkerMethod = 'setPaths' | 'catalog' | 'choices' | 'open' | 'close' | 'save' | 'stitch' | 'openStitched' | 'saveStitched'
 
 export interface WorkerRequest {
   id: number
@@ -16,6 +16,7 @@ export type WorkerReply = { id: number; ok: true; value: unknown } | { id: numbe
 
 export function workerCall(session: MapEditorSession, catalog: () => Catalog, method: WorkerMethod, args: unknown[]): unknown {
   switch (method) {
+    case 'setPaths': session.setPaths(args[0] as CorePaths); return null
     case 'catalog': return catalog()
     case 'choices': return session.choices()
     case 'open': return session.open(args[0] as CoreSource)

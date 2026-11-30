@@ -3,13 +3,13 @@
 // is checked here first: slots are whole numbers, files are only ones picked in a dialog this
 // session (the page gets a token, never a path), and saving to a file always asks where.
 
-import { app, dialog, ipcMain, type BrowserWindow } from 'electron'
+import { dialog, ipcMain, type BrowserWindow } from 'electron'
 import { Worker } from 'worker_threads'
 import { existsSync, statSync } from 'fs'
 import { join, basename } from 'path'
 import { randomUUID } from 'crypto'
-import os from 'os'
-import { worldboxDataDir } from './appFolders'
+import { dirs as slotDirs, snapshotsRoot as slotSnapshotsRoot, writeGuard } from './slots'
+import { withSlotWrite } from './slotLock'
 import { MapEditorSession, buildCatalog, AUTOSAVE_ID, type CorePaths, type CoreSource, type CoreTarget } from './mapEditorCore'
 import { workerCall, type WorkerMethod, type WorkerReply } from './mapEditorProtocol'
 import { BLANK_FILLS, MAX_BLANK_CHUNKS, type MapSource, type PickedFile, type SaveRequest, type SaveResult, type StitchRequest, type StitchSource } from './mapEditorTypes'
@@ -18,13 +18,11 @@ import { MAX_SLOT_NUMBER } from '../../shared/wbox/slots'
 /** Biggest world file the editor will read (the largest real 24x24 save is ~3 MB compressed) */
 const MAX_FILE_BYTES = 512 * 1024 * 1024
 
-export function mapPaths(): CorePaths {
-  const data = worldboxDataDir(process.platform, process.env, os.homedir())
-  return {
-    savesDir: join(data, 'saves'),
-    autosavesDir: join(data, 'autosaves'),
-    snapshotsRoot: join(app.getPath('userData'), 'snapshots'),
-  }
+// The same folders the Save Slots page uses (its settings can point somewhere else), and its
+// snapshot folder, so Map Editor saves show up there and can be put back from there
+export async function mapPaths(): Promise<CorePaths> {
+  const d = await slotDirs()
+  return { savesDir: d.savesDir, autosavesDir: d.autosavesDir, snapshotsRoot: slotSnapshotsRoot() }
 }
 
 // ── Worker plumbing ─────────────────────────────────────────────────────────────────────────
@@ -38,7 +36,14 @@ class MapBackend {
   private pending = new Map<number, Pending>()
   private nextId = 1
 
-  constructor(private paths: CorePaths) {}
+  private paths: CorePaths | null = null
+
+  /** Point the worker at the current folders (cheap; only sent when they changed) */
+  async usePaths(p: CorePaths): Promise<void> {
+    if (this.paths && JSON.stringify(this.paths) === JSON.stringify(p)) return
+    this.paths = p
+    await this.call('setPaths', p)
+  }
 
   private workerFile(): string | null {
     // a packaged app can't start a worker from inside app.asar on every Electron, so the
@@ -55,6 +60,8 @@ class MapBackend {
     if (!file) { this.failed = true; return null }
     try {
       const w = new Worker(file, { workerData: this.paths })
+      // a restarted worker starts empty; it gets the folders again with the next call
+      w.on('exit', () => { this.paths = null })
       w.on('message', (reply: WorkerReply) => {
         const p = this.pending.get(reply.id)
         if (!p) return
@@ -81,7 +88,7 @@ class MapBackend {
     const w = this.start()
     if (!w) {
       // no worker: same calls, in this process
-      this.fallback ??= new MapEditorSession(this.paths)
+      this.fallback ??= new MapEditorSession(this.paths ?? { savesDir: '', autosavesDir: '', snapshotsRoot: '' })
       try {
         return Promise.resolve(workerCall(this.fallback, buildCatalog, method, args) as T)
       } catch (err) {
@@ -198,13 +205,26 @@ const failure = (err: unknown): SaveResult => ({ success: false, message: (err a
 // ── Handlers ────────────────────────────────────────────────────────────────────────────────
 
 export function setupMapEditorHandlers(getWindow: () => BrowserWindow | null) {
-  let backend: MapBackend | null = null
-  const be = () => (backend ??= new MapBackend(mapPaths()))
+  const backend = new MapBackend()
+  const be = async () => {
+    await backend.usePaths(await mapPaths())
+    return backend
+  }
+  /** Slot writes: refused while the game has that world open, and one writer at a time with Save Slots */
+  const slotWrite = async (t: CoreTarget, confirmRunning: unknown, fn: () => Promise<SaveResult>): Promise<SaveResult> => {
+    if (t.kind !== 'slot') return fn()
+    const block = await writeGuard([t.slot], confirmRunning)
+    if (block) return { success: false, message: block.message, code: block.code }
+    return withSlotWrite(fn)
+  }
 
-  ipcMain.handle('map:catalog', () => be().call('catalog'))
-  ipcMain.handle('map:choices', () => be().call('choices'))
-  ipcMain.handle('map:open', (_e, src: unknown) => be().call('open', checkSource(src)))
-  ipcMain.handle('map:close', () => be().call('close'))
+  ipcMain.handle('map:catalog', async () => (await be()).call('catalog'))
+  ipcMain.handle('map:choices', async () => (await be()).call('choices'))
+  ipcMain.handle('map:open', async (_e, src: unknown) => {
+    const s = checkSource(src)
+    return (await be()).call('open', s)
+  })
+  ipcMain.handle('map:close', async () => (await be()).call('close'))
 
   ipcMain.handle('map:pickFile', async (): Promise<PickedFile | null> => {
     const win = getWindow()
@@ -228,7 +248,8 @@ export function setupMapEditorHandlers(getWindow: () => BrowserWindow | null) {
       const name = typeof r.name === 'string' ? r.name.slice(0, 80) : ''
       const t = await target(getWindow(), r.target, name)
       if (!t) return { success: false, canceled: true }
-      return await be().call<SaveResult>('save', { docId: Number(r.docId), target: t, name, palette: r.palette, cells: r.cells })
+      const b = await be()
+      return await slotWrite(t, r.confirmRunning, () => b.call<SaveResult>('save', { docId: Number(r.docId), target: t, name, palette: r.palette, cells: r.cells }))
     } catch (err) {
       return failure(err)
     }
@@ -238,17 +259,18 @@ export function setupMapEditorHandlers(getWindow: () => BrowserWindow | null) {
     try {
       const r = checkStitch(req)
       const sources = r.sources.map(checkStitchSource)
-      return await be().call('stitch', r, sources)
+      return await (await be()).call('stitch', r, sources)
     } catch (err) {
       return { success: false, message: (err as Error).message }
     }
   })
-  ipcMain.handle('map:openStitched', () => be().call('openStitched'))
-  ipcMain.handle('map:saveStitched', async (_e, t: unknown, name: unknown): Promise<SaveResult> => {
+  ipcMain.handle('map:openStitched', async () => (await be()).call('openStitched'))
+  ipcMain.handle('map:saveStitched', async (_e, t: unknown, name: unknown, confirmRunning: unknown): Promise<SaveResult> => {
     try {
       const tt = await target(getWindow(), t, typeof name === 'string' ? name : 'Stitched World')
       if (!tt) return { success: false, canceled: true }
-      return await be().call<SaveResult>('saveStitched', tt)
+      const b = await be()
+      return await slotWrite(tt, confirmRunning, () => b.call<SaveResult>('saveStitched', tt))
     } catch (err) {
       return failure(err)
     }

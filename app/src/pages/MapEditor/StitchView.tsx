@@ -4,6 +4,7 @@ import type { OpenChoices, SaveResult, SaveTarget, StitchPreview, StitchRequest,
 import SaveDialog from './SaveDialog'
 import { errorText } from './OpenDialog'
 import { useMapStore } from './useMapStore'
+import { useAppStore } from '../../store/useAppStore'
 
 interface Pick {
   key: string
@@ -98,7 +99,7 @@ export default function StitchView({ active, onOpened }: { active: boolean; onOp
   }
 
   const save = async (t: SaveTarget): Promise<SaveResult> => {
-    const res = await window.electronAPI.map.saveStitched(t, opts.name)
+    const res = await window.electronAPI.map.saveStitched(t, opts.name, useAppStore.getState().game?.running ?? false)
     if (res.success) {
       setShowSave(false)
       setNote(res.slot ? `Written to slot ${res.slot}.${res.snapshot ? ' The old files were kept as a snapshot.' : ''}` : `Saved ${res.where}.`)

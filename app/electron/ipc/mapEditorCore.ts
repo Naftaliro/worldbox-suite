@@ -159,7 +159,7 @@ export function buildOverlays(data: SaveData, width: number, height: number) {
     const id = num(rec.id, -1)
     if (id <= 0 || kIndex.has(id) || kingdoms.length >= 0x7fff) return
     kIndex.set(id, kingdoms.length)
-    kingdoms.push({ id, name: String(rec.name ?? `Kingdom ${id}`), color: kingdomColor(rec, i) })
+    kingdoms.push({ id, name: String(rec.name ?? `Kingdom ${id}`), colorId: num('color_id' in rec ? rec.color_id : i), color: kingdomColor(rec, i) })
   })
   for (const city of data.cities ?? []) {
     const rec = city as Record<string, unknown>
@@ -383,6 +383,8 @@ interface OpenWorld {
   label: SourceLabel
   baseline: string[]
   modsActive?: string[]
+  /** map.wbox's modified time when this world was read from (or last written to) its slot */
+  slotMtime?: number
 }
 
 export class MapEditorSession {
@@ -391,6 +393,19 @@ export class MapEditorSession {
   private nextDocId = 1
 
   constructor(private paths: CorePaths) {}
+
+  /** The saves folder can change (Save Slots settings); the open world stays open */
+  setPaths(paths: CorePaths): void {
+    this.paths = { ...paths }
+  }
+
+  private slotMtime(slot: number): number | undefined {
+    try {
+      return statSync(join(slotDir(this.paths.savesDir, slot), SLOT_FILES.map)).mtimeMs
+    } catch {
+      return undefined
+    }
+  }
 
   choices(): OpenChoices {
     return listOpenChoices(this.paths)
@@ -404,7 +419,8 @@ export class MapEditorSession {
   private adopt(data: SaveData, source: OpenWorld['source'], label: SourceLabel, modsActive?: string[]): MapDocument {
     const grid = decodeTiles(data)
     const docId = this.nextDocId++
-    this.current = { docId, data, grid, source, label, baseline: verifySave(data), modsActive }
+    const slotMtime = source.kind === 'slot' ? this.slotMtime(source.slot) : undefined
+    this.current = { docId, data, grid, source, label, baseline: verifySave(data), modsActive, slotMtime }
     return buildDocument(docId, data, grid, label)
   }
 
@@ -436,6 +452,15 @@ export class MapEditorSession {
     // the history database belongs to the world that was in the slot: keep it only when this is
     // that same world going back where it came from
     const sameWorld = cur.source.kind === 'slot' && cur.source.slot === slot
+    // the game (or the Save Slots page) saved this slot after it was opened here: writing now
+    // would throw that away without anyone noticing
+    if (sameWorld && cur.slotMtime !== undefined && this.slotMtime(slot) !== cur.slotMtime) {
+      return {
+        success: false,
+        code: 'changed',
+        message: `Slot ${slot} was saved by something else (the game, or Save Slots) after you opened it here. Save to another slot, or open slot ${slot} again to see its new version.`,
+      }
+    }
     const res = writeSlot(this.paths.savesDir, slot, data, {
       snapshotsRoot: this.paths.snapshotsRoot,
       statsDb: sameWorld ? 'keep' : 'remove',
@@ -447,6 +472,7 @@ export class MapEditorSession {
     cur.grid = grid
     cur.source = { kind: 'slot', slot }
     cur.label = { kind: 'slot', slot, label: `Slot ${slot}` }
+    cur.slotMtime = this.slotMtime(slot)
     return {
       success: true,
       where: `slot ${slot}`,

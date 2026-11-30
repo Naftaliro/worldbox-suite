@@ -6,6 +6,7 @@ import { resolveMaterial } from '../../../electron/ipc/mapMaterial'
 import { fit, screenToTile, zoomAt, imageToScreen, screenToImage } from './viewport'
 import { drawAll, drawCells, PaletteColors, rgbToAbgr, drawOverlays, entityMask } from './raster'
 import type { MapOverlays } from '../../../electron/ipc/mapEditorTypes'
+import { recolorKingdoms } from './gameColors'
 
 const tile = (t: string) => ({ kind: 'tile' as const, tile: t })
 
@@ -199,7 +200,7 @@ describe('raster', () => {
   it('draws territory edges stronger than the inside', () => {
     const o: MapOverlays = {
       zoneOwner: Int16Array.from([0, 0, -1, -1]), zonesW: 2, zonesH: 2,
-      kingdoms: [{ id: 1, name: 'A', color: 0xff0000 }], buildings: new Uint32Array(0), units: new Uint32Array(0),
+      kingdoms: [{ id: 1, name: 'A', colorId: 0, color: 0xff0000 }], buildings: new Uint32Array(0), units: new Uint32Array(0),
     }
     const px = new Uint32Array(16 * 16)
     drawOverlays(px, 16, 16, o, { territory: true, buildings: false, units: false })
@@ -208,5 +209,15 @@ describe('raster', () => {
     expect(alpha(px[bottomRow * 16 + 0])).toBe(Math.round(0.85 * 255)) // edge
     expect(alpha(px[(bottomRow - 3) * 16 + 4])).toBe(Math.round(0.28 * 255)) // inside
     expect(px[0]).toBe(0) // zone row 1 is empty
+  })
+})
+
+describe('game colors', () => {
+  it('takes each kingdom color from the game library by color_id', () => {
+    const ks = [{ id: 1, name: 'A', colorId: 3, color: 0x111111 }, { id: 2, name: 'B', colorId: 99, color: 0x222222 }]
+    const out = recolorKingdoms(ks, [{ index: 3, main: '#AB12CD' }])
+    expect(out?.[0].color).toBe(0xab12cd)
+    expect(out?.[1].color).toBe(0x222222)
+    expect(recolorKingdoms(ks, [{ index: 7, main: '#000000' }])).toBeNull()
   })
 })

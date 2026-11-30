@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { Brush, Square, PaintBucket, Replace, Pipette, Hand, Undo2, Redo2, Save, FolderOpen, Maximize, Circle, Loader2, FilePlus, Combine } from 'lucide-react'
+import { Brush, Square, PaintBucket, Replace, Pipette, Hand, Undo2, Redo2, Save, FolderOpen, Maximize, Circle, Loader2, FilePlus, Combine, ChevronDown, ChevronUp } from 'lucide-react'
 import MapCanvas, { isTyping, type DrownWarning, type HoverInfo } from '../../components/map/MapCanvas'
 import Minimap from '../../components/map/Minimap'
 import TilePalette, { PickedSwatch } from '../../components/map/TilePalette'
@@ -11,6 +11,8 @@ import { useAppStore } from '../../store/useAppStore'
 import { useLeaveGuard } from '../../lib/leaveGuard'
 import type { MapSource, SaveResult, SaveTarget } from '../../../electron/ipc/mapEditorTypes'
 import type { Viewport } from '../../lib/map/viewport'
+import { useMapTarget } from '../../lib/mapTarget'
+import { loadGameColors, recolorKingdoms } from '../../lib/map/gameColors'
 
 const TOOLS: { id: Tool; label: string; key: string; icon: React.ReactNode }[] = [
   { id: 'brush', label: 'Brush', key: 'B', icon: <Brush size={17} /> },
@@ -55,6 +57,7 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
   const [discard, setDiscard] = useState<null | { then: () => void; leaving: boolean }>(null)
   const [note, setNote] = useState('')
   const [busy, setBusy] = useState('')
+  const [miniOpen, setMiniOpen] = useState(true)
   const noteTimer = useRef<ReturnType<typeof setTimeout>>()
 
   const flash = useCallback((msg: string) => {
@@ -75,6 +78,27 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
       }
     }).catch(e => flash(errorText(e)))
   }, [])
+
+  // "Open in Map Editor" from the Save Slots page
+  useEffect(() => {
+    const slot = useMapTarget.getState().take()
+    if (slot === null) return
+    unlessDirty(() => { void open({ kind: 'slot', slot }, `slot ${slot}`).catch(e => flash(errorText(e))) })
+  }, [])
+
+  // kingdom colors from the player's own game, when Save Slots can read them
+  useEffect(() => {
+    if (!doc?.overlays.kingdoms.length) return
+    let live = true
+    loadGameColors().then(colors => {
+      if (!live || !colors) return
+      const s = useMapStore.getState()
+      if (s.doc?.docId !== doc.docId) return
+      const kingdoms = recolorKingdoms(s.doc.overlays.kingdoms, colors)
+      if (kingdoms) useMapStore.setState({ doc: { ...s.doc, overlays: { ...s.doc.overlays, kingdoms } } })
+    })
+    return () => { live = false }
+  }, [doc?.docId])
 
   // ── leaving with unsaved changes ──
   const { leave, stay } = useLeaveGuard(dirty, () => setDiscard({ then: () => {}, leaving: true }))
@@ -113,7 +137,9 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
     if (!s.doc || !s.grid) return { success: false, message: 'Nothing is open.' }
     setBusy('Saving…')
     try {
-      const res = await window.electronAPI.map.save({ docId: s.doc.docId, target, name: s.worldName, palette: s.grid.palette, cells: s.grid.cells })
+      // the save dialog shows the "WorldBox is running" warning, so saving from it means go ahead
+      const confirmRunning = useAppStore.getState().game?.running ?? false
+      const res = await window.electronAPI.map.save({ docId: s.doc.docId, target, name: s.worldName, palette: s.grid.palette, cells: s.grid.cells, confirmRunning })
       if (res.success) {
         useMapStore.getState().markSaved(res.source)
         setShowSave(false)
@@ -226,6 +252,18 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
             <span>{history.steps} edit{history.steps === 1 ? '' : 's'}</span>
             <span className="font-mono">{zoomPct}%</span>
           </div>
+          <div className="absolute right-3 bottom-9 card p-2 shadow-xl w-[226px]">
+            <div className="flex items-center gap-1 mb-1">
+              <Pill on={overlays.territory} onChange={v => st().setOverlay('territory', v)} label="Borders" title="Kingdom borders" />
+              <Pill on={overlays.buildings} onChange={v => st().setOverlay('buildings', v)} label="Towns" title={`${doc.stats.buildings.toLocaleString()} town buildings`} />
+              <Pill on={overlays.units} onChange={v => st().setOverlay('units', v)} label="Units" title={`${doc.stats.units.toLocaleString()} units`} />
+              <div className="flex-1" />
+              <button className="text-wb-overlay1 hover:text-wb-text px-1" onClick={() => setMiniOpen(o => !o)} aria-label={miniOpen ? 'Hide the minimap' : 'Show the minimap'} title={miniOpen ? 'Hide the minimap' : 'Show the minimap'}>
+                {miniOpen ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
+              </button>
+            </div>
+            {miniOpen && <Minimap view={view} onMove={(cx, cy) => view && setViewRequest(r => ({ v: { ...view.v, cx, cy }, n: (r?.n ?? 0) + 1 }))} />}
+          </div>
           {note && <div className="absolute top-3 left-1/2 -translate-x-1/2 px-3 py-1.5 rounded-md bg-wb-surface0 border border-wb-surface1 text-sm shadow-lg" role="status">{note}</div>}
           {busy && busy !== 'Saving…' && <div className="absolute inset-0 bg-wb-crust/50 flex items-center justify-center text-sm"><Loader2 size={16} className="animate-spin mr-2" />{busy}</div>}
         </div>
@@ -271,15 +309,6 @@ export default function PaintView({ active, onStitch }: { active: boolean; onSti
             <TilePalette />
           </div>
 
-          <div>
-            <span className="label">Show</span>
-            <div className="flex flex-col gap-1 text-sm">
-              <Check on={overlays.territory} onChange={v => st().setOverlay('territory', v)} label="Kingdom borders" />
-              <Check on={overlays.buildings} onChange={v => st().setOverlay('buildings', v)} label={`Towns (${doc.stats.buildings.toLocaleString()} buildings)`} />
-              <Check on={overlays.units} onChange={v => st().setOverlay('units', v)} label={`Units (${doc.stats.units.toLocaleString()})`} />
-            </div>
-          </div>
-          <Minimap view={view} onMove={(cx, cy) => view && setViewRequest(r => ({ v: { ...view.v, cx, cy }, n: (r?.n ?? 0) + 1 }))} />
           <span className="sr-only">{rev}</span>
         </aside>
       </div>
@@ -331,10 +360,11 @@ function ShapeBtn({ on, onClick, icon, label }: { on: boolean; onClick: () => vo
   )
 }
 
-function Check({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
+function Pill({ on, onChange, label, title }: { on: boolean; onChange: (v: boolean) => void; label: string; title: string }) {
   return (
-    <label className="flex items-center gap-2 cursor-pointer text-wb-subtext1">
-      <input type="checkbox" checked={on} onChange={e => onChange(e.target.checked)} /> {label}
-    </label>
+    <button onClick={() => onChange(!on)} aria-pressed={on} title={title}
+      className={`px-2 py-0.5 rounded-full text-[11px] border transition-colors ${on ? 'border-wb-mauve/60 bg-wb-mauve/15 text-wb-text' : 'border-wb-surface1 text-wb-overlay1 hover:text-wb-text'}`}>
+      {label}
+    </button>
   )
 }
