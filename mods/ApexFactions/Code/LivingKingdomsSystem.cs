@@ -322,26 +322,34 @@ namespace ApexFactions
 
                 City city = leader.city;
                 Kingdom kingdom = leader.kingdom;
-                int joined = 1;
+                // The game already pulls same-species units around the founder into the new city;
+                // bring in the rest of the founders and count everyone who ended up in it
+                int joined = 0;
                 for (int i = 0; i < founders.Count; i++)
                 {
                     Actor m = founders[i];
-                    if (m == null || m == leader || !m.isAlive() || m.city != null) continue;
-                    try
+                    if (m == null || !m.isAlive()) continue;
+                    if (m.city == null)
                     {
-                        if (m.subspecies != sub) m.setSubspecies(sub);
-                        m.joinCity(city);
-                        m.setMetasFromCity(city);
-                        SpeciesPersonalityRegistry.ApplyProfileToActor(m, profileId);
+                        try
+                        {
+                            if (m.subspecies != sub) m.setSubspecies(sub);
+                            m.joinCity(city);
+                            m.setMetasFromCity(city);
+                        }
+                        catch { }
+                    }
+                    if (m.city == city)
+                    {
+                        if (m != leader) SpeciesPersonalityRegistry.ApplyProfileToActor(m, profileId);
                         joined++;
                     }
-                    catch { }
                 }
                 SpeciesPersonalityRegistry.ApplyProfileToActor(leader, profileId);
                 if (kingdom.culture != null) SpeciesPersonalityRegistry.ApplyProfileToCulture(kingdom.culture, profileId);
 
                 string what = entry.Kind == CreatureKind.Solitary
-                    ? $"A lone {PrettyName(entry.Id)} ascended and founded {kingdom.name} with {joined - 1} followers!"
+                    ? $"A lone {PrettyName(entry.Id)} ascended and founded {kingdom.name} with {Mathf.Max(0, joined - 1)} followers!"
                     : $"{joined} {WildSovereigntySystem.PluralizeSpecies(entry.Id)} banded together to found {kingdom.name}!";
                 Debug.Log($"[ApexFactions] {what}");
                 try { WorldTip.showNowTop(what, false); } catch { }
