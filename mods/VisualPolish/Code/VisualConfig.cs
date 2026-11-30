@@ -36,6 +36,21 @@ namespace VisualPolish
         public KeyCode PanelToggleKey = KeyCode.F9;
         public KeyCode PhotoModeKey = KeyCode.F6;
 
+        // WorldBox TV (cinematic spectator camera)
+        public KeyCode WorldTvKey = KeyCode.T; // Press with Alt to turn WorldBox TV on or off
+        public KeyCode WorldTvSkipKey = KeyCode.N; // Press with Alt to skip to the next shot
+        public bool WorldTvStartOnWorldLoad = false; // Turn WorldBox TV on by itself whenever a world loads
+        public bool WorldTvCaptions = true; // Show the lower-third caption naming what you're watching
+        public bool WorldTvHideHud = false; // Hide the game's interface while WorldBox TV runs (like F6 photo mode)
+        public float WorldTvShotSeconds = 16f; // How long the camera stays on one story before moving on (range 5 to 90)
+        public float WorldTvMinShotSeconds = 6f; // Shortest a shot lasts before something bigger can interrupt it (range 2 to 30)
+        public float WorldTvPanSeconds = 2.5f; // How long the camera takes to glide to a new story (range 0.5 to 8)
+        public float WorldTvInputPauseSeconds = 6f; // Clicking, scrolling or pressing a key hands the camera back to you for this long (range 1 to 60)
+        public float WorldTvRevisitCooldownSeconds = 60f; // Don't go back to the same story within this many seconds (range 0 to 600)
+        public float WorldTvBattleZoom = 20f; // Camera distance for battles and sieges; lower is closer (range 8 to 80)
+        public float WorldTvEventZoom = 32f; // Camera distance for kingdoms rising and falling, disasters and dragons (range 10 to 120)
+        public float WorldTvScenicZoom = 70f; // Camera distance while drifting over the land between stories (range 20 to 250)
+
         public static VisualPolishConfig LoadOrCreate(string modFolder)
         {
             string path = Path.Combine(modFolder, "visualpolish_config.json");
