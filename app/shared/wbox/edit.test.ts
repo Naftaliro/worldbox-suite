@@ -266,3 +266,15 @@ describe('entity edits keep the save valid', () => {
     expect(t.tileMap).toContain('soil_low:candy_low')
   })
 })
+
+describe('parseWbox size cap', () => {
+  it('refuses a file that unpacks past the JSON limit instead of unpacking all of it', async () => {
+    const { parseWbox, MAX_JSON_BYTES } = await import('./io')
+    const { deflateSync } = await import('zlib')
+    expect(MAX_JSON_BYTES).toBeGreaterThan(100 * 1024 * 1024)
+    // ~600 MB of spaces compresses to well under a megabyte
+    const bomb = deflateSync(Buffer.alloc(MAX_JSON_BYTES + 1024 * 1024, 0x20), { level: 9 })
+    expect(bomb.length).toBeLessThan(2 * 1024 * 1024)
+    expect(() => parseWbox(bomb)).toThrow(/Could not decode/)
+  }, 60000)
+})

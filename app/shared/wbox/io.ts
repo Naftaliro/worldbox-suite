@@ -1,4 +1,5 @@
 import { deflateSync, gunzipSync, inflateRawSync, inflateSync } from 'zlib'
+import { constants as bufferConstants } from 'buffer'
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'fs'
 import { dirname } from 'path'
 import { CHUNK_SIZE } from './constants'
@@ -10,11 +11,17 @@ function stripBom(text: string): string {
 }
 
 /** Decode a .wbox (zlib JSON), raw-deflate, gzip or plain JSON (.wbax/.json) save */
+/** Most bytes a save's JSON can have (V8's longest string) */
+export const MAX_JSON_BYTES = bufferConstants.MAX_STRING_LENGTH
+
 export function parseWbox(raw: Uint8Array): SaveData {
+  // a world can't be bigger than the longest string JSON.parse can take; capping the unpacked
+  // size there means a tiny file that unpacks to gigabytes fails cleanly instead of eating memory
+  const limit = { maxOutputLength: MAX_JSON_BYTES }
   const attempts: (() => Buffer | Uint8Array)[] = [
-    () => inflateSync(raw),
-    () => inflateRawSync(raw),
-    () => gunzipSync(raw),
+    () => inflateSync(raw, limit),
+    () => inflateRawSync(raw, limit),
+    () => gunzipSync(raw, limit),
     () => raw,
   ]
   for (const attempt of attempts) {
