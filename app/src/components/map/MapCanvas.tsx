@@ -369,7 +369,8 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
   // space held = drag to pan, like most paint programs
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
-      if (e.code !== 'Space' || isTyping(e)) return
+      // only while the canvas is on screen (not on the Stitch tab)
+      if (e.code !== 'Space' || isTyping(e) || !canvasRef.current?.offsetParent) return
       e.preventDefault()
       if (!spaceDown.current) { spaceDown.current = true; setCursor('grab') }
     }
