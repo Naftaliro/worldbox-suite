@@ -214,6 +214,7 @@ namespace CoreScale
                 }
 
                 PopulationGuard.Tick(Settings);
+                PerformanceSafety.Tick(Settings);
 
                 if (Settings.EnableBattalionCompression && !Config.paused)
                 {
@@ -360,6 +361,20 @@ namespace CoreScale
                 $"Wild Population Guard|Stops runaway wild monsters (soulborne demons, fire elementals) from freezing the world: caps their births with the game's own population trait and thins the excess once the world passes {PopulationGuard.BudgetFor(Settings):N0} units. Kingdoms, cities, armies, leaders, favorites and freshly spawned units are never touched.|Saved automatically"))
             {
                 TogglePopulationGuard();
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Carrying Capacity: {(Settings.EnableCarryingCapacity ? "ON" : "OFF")} ({CarryingCapacity.BirthsBlocked + CarryingCapacity.BirthsSlowed:N0} births held)",
+                Settings.EnableCarryingCapacity,
+                "Natural Carrying Capacity|Wild creatures slow their births as they fill their home biomes (infernal land for demons, snow for ice spirits, the wider land for fire elementals) and stop when it's full, so long worlds level off on their own. Kingdoms and god-power spawns are never limited.|Saved automatically"))
+            {
+                Settings.EnableCarryingCapacity = !Settings.EnableCarryingCapacity;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            if (PerformanceSafety.Interventions > 0 || PerformanceSafety.BudgetFactor < 1f)
+            {
+                GameUiStyle.Label($"Performance Safety: stepped in {PerformanceSafety.Interventions}x, budget {PerformanceSafety.BudgetFactor:P0}", "Performance Safety|When frames stay very slow, CoreScale slows hyper speed one notch, then lowers the unit budget, instead of letting the world freeze.");
             }
 
             if (GameUiStyle.Button(

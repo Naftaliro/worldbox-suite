@@ -39,6 +39,23 @@ namespace CoreScale
         public float PopulationGuardIntervalSeconds = 3f; // Seconds between population checks (range 0.5 to 60)
         public float PopulationGuardGraceSeconds = 120f; // Units created in the last this-many real seconds are never removed (range 0 to 3600)
 
+        // Natural carrying capacity: wild creatures level off on their own instead of exploding
+        public bool EnableCarryingCapacity = true; // Wild species slow their births as they fill their home biomes and stop when full. Kingdoms and god-power spawns are never limited
+        public float WildDensityPer100Tiles = 2f; // Wild units of one species each 100 tiles of its home biome can feed (range 0 to 50)
+        public int WildCapacityBase = 60; // Room every wild species gets regardless of habitat size (range 0 to 5000)
+        public int WildCapacityMin = 40; // Smallest population limit any wild species gets (range 5 to 5000)
+        public int WildCapacityMax = 1600; // Largest population limit any wild species gets (range 50 to 100000)
+        public float GeneralistLandShare = 0.25f; // Species without a home biome (fire elementals, skeletons) live off this share of the world's land (range 0 to 1)
+        public float CapacityTaperStart = 0.6f; // Births start slowing at this fraction of the limit (range 0.1 to 0.95)
+        public float WildShareOfBudget = 0.5f; // Share of the world's unit budget all wild life together may use before every limit shrinks (range 0.05 to 1)
+        public float HabitatRefreshSeconds = 30f; // Seconds between re-measuring biome sizes (range 5 to 600)
+
+        // Performance Safety: steps in before a struggling world freezes
+        public bool EnablePerformanceSafety = true; // When frames stay very slow, slow hyper speed one notch, then lower the unit budget, with an in-game message
+        public bool SafetyAutoSlowdown = true; // Allow Performance Safety to lower hyper speed (it never raises it again)
+        public float SafetySlowFrameMs = 250f; // A frame slower than this many milliseconds counts as struggling (range 50 to 2000)
+        public float SafetySlowSeconds = 20f; // Seconds of struggling before Performance Safety steps in (range 5 to 300)
+
         // Camera zoom bounds for massive and stitched maps
         public float ZoomOutMultiplier = 2.4f;
         public float ZoomInMin = 4.0f;

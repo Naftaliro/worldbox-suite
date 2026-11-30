@@ -49,17 +49,55 @@ namespace CoreScale
         /// <summary>Per-frame tick from Main.Update.</summary>
         public static void Tick(CoreScaleConfig settings)
         {
-            if (settings == null || !settings.EnablePopulationGuard) { _removalQueue.Clear(); return; }
+            if (settings == null) return;
             var world = MapBox.instance;
             if (world?.units?.units_only_alive == null || Config.paused) return;
+            bool guard = settings.EnablePopulationGuard;
+            if (!guard) _removalQueue.Clear();
 
             RecordTime(world);
-            DrainQueue(settings);
+            if (guard) DrainQueue(settings);
 
             _scanTimer += Time.unscaledDeltaTime;
-            if (_scanTimer < Mathf.Max(0.5f, settings.PopulationGuardIntervalSeconds)) return;
+            float interval = Mathf.Max(0.5f, settings.PopulationGuardIntervalSeconds);
+            if (_scanTimer < interval) return;
             _scanTimer = 0f;
-            if (_removalQueue.Count == 0) Scan(world, settings);
+            // the carrying capacity works on its own, with or without the guard
+            if (guard && _removalQueue.Count == 0) Scan(world, settings, interval);
+            else UpdateCapacity(world, settings, interval);
+        }
+
+        // Wild units per species for the carrying capacity: everything outside a civilization whose
+        // subspecies isn't sapient (favorites and leaders included: they still take up room)
+        private static Dictionary<string, int> WildCensus(List<Actor> alive, out int wildTotal)
+        {
+            var bySpecies = new Dictionary<string, int>();
+            var sapient = new Dictionary<Subspecies, bool>();
+            wildTotal = 0;
+            for (int i = 0; i < alive.Count; i++)
+            {
+                Actor a = alive[i];
+                if (a == null || a.asset == null || a.asset.is_boat || a.subspecies == null) continue;
+                if (a.kingdom != null && a.kingdom.isCiv()) continue;
+                if (!sapient.TryGetValue(a.subspecies, out bool isSapient))
+                {
+                    isSapient = a.subspecies.isSapient();
+                    sapient[a.subspecies] = isSapient;
+                }
+                if (isSapient) continue;
+                string id = a.subspecies.species_id ?? a.asset.id ?? "";
+                bySpecies.TryGetValue(id, out int n);
+                bySpecies[id] = n + 1;
+                wildTotal++;
+            }
+            return bySpecies;
+        }
+
+        private static void UpdateCapacity(MapBox world, CoreScaleConfig settings, float interval)
+        {
+            if (!settings.EnableCarryingCapacity) { CarryingCapacity.UpdateCensus(settings, null, 0, 0, interval); return; }
+            var census = WildCensus(world.units.units_only_alive, out int wildTotal);
+            CarryingCapacity.UpdateCensus(settings, census, wildTotal, BudgetFor(settings), interval);
         }
 
         // (real time, world time) pairs, so "created in the last N real seconds" works at any speed
@@ -90,7 +128,9 @@ namespace CoreScale
         {
             long tiles = (long)Math.Max(0, MapBox.width) * Math.Max(0, MapBox.height);
             long scaled = tiles * Math.Max(1, settings.PopulationGuardUnitsPer1000Tiles) / 1000;
-            return (int)Math.Min(int.MaxValue, Math.Max(settings.PopulationGuardMinTotalUnits, scaled));
+            long budget = Math.Max(settings.PopulationGuardMinTotalUnits, scaled);
+            // Performance Safety shrinks the budget while the world can't keep up
+            return (int)Math.Min(int.MaxValue, Math.Max(1000L, (long)(budget * PerformanceSafety.BudgetFactor)));
         }
 
         private static bool IsWild(Actor a)
@@ -104,9 +144,10 @@ namespace CoreScale
             return true;
         }
 
-        private static void Scan(MapBox world, CoreScaleConfig settings)
+        private static void Scan(MapBox world, CoreScaleConfig settings, float interval)
         {
             var alive = world.units.units_only_alive;
+            UpdateCapacity(world, settings, interval);
             int total = alive.Count;
             int budget = BudgetFor(settings);
             LastBudget = budget;
