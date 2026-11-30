@@ -352,6 +352,7 @@ namespace ApexFactions
             {
                 threats.Sort((a, b) => a.d.CompareTo(b.d));
                 for (int i = 0; i < threats.Count && comp.aggroTargets.Count < 6; i++) comp.aggroTargets.Add(threats[i].a);
+                WakeUp(dragon);
                 return;
             }
             dragon.data.get("cityToAttack", out long pending, -1L);
@@ -362,8 +363,15 @@ namespace ApexFactions
                 {
                     dragon.data.set("cityToAttack", target.data.id);
                     dragon.data.set("attacksForCity", 4);
+                    WakeUp(dragon);
                 }
             }
+        }
+
+        /// <summary>A sleeping dragon doesn't look at its targets: the game's own wake-up (it only acts when asleep)</summary>
+        private static void WakeUp(Actor dragon)
+        {
+            try { Dragon.clickToWakeup(dragon, dragon.current_tile); } catch { }
         }
 
         private static List<Kingdom> EnemiesOf(MapBox world, Kingdom k)
