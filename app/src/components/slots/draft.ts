@@ -11,6 +11,7 @@ export function applyToModel(base: WorldModel, edits: WorldEdit[]): WorldModel {
     cities: base.cities.map(c => ({ ...c })),
     wars: base.wars.map(w => ({ ...w })),
     laws: base.laws.map(l => ({ ...l })),
+    creatures: base.creatures.map(c => ({ ...c })),
   }
   let tempWar = -1
   const kName = (id: number) => m.kingdoms.find(k => k.id === id)?.name ?? `#${id}`
@@ -50,6 +51,16 @@ export function applyToModel(base: WorldModel, edits: WorldEdit[]): WorldModel {
       case 'renameCity': { const c = m.cities.find(x => x.id === e.id); if (c) c.name = e.name.trim(); break }
       case 'endWar': { const w = m.wars.find(x => x.id === e.id); if (w) w.active = false; break }
       case 'endAllWars': for (const w of m.wars) w.active = false; break
+      case 'thinCreatures': {
+        const c = m.creatures.find(x => x.species === e.species)
+        if (c && c.wild > e.keep) {
+          const gone = c.wild - e.keep
+          c.wild = e.keep
+          c.total -= gone
+          m.units -= gone
+        }
+        break
+      }
       case 'startWar': {
         if (!m.kingdoms.some(k => k.id === e.attacker) || !m.kingdoms.some(k => k.id === e.defender)) break
         m.wars.unshift({
@@ -92,6 +103,10 @@ export function describeEdit(e: WorldEdit, base: WorldModel): string {
     case 'endWar': return `End ${base.wars.find(w => w.id === e.id)?.name ?? 'a war'}`
     case 'endAllWars': return 'End every war (world peace)'
     case 'startWar': return `${k(e.attacker)} declares war on ${k(e.defender)}`
+    case 'thinCreatures': {
+      const n = base.creatures.find(c => c.species === e.species)?.wild ?? 0
+      return e.keep === 0 ? `Remove all ${n.toLocaleString()} wild ${speciesLabel(e.species)}` : `Thin wild ${speciesLabel(e.species)} from ${n.toLocaleString()} to ${Math.min(n, e.keep).toLocaleString()}`
+    }
   }
 }
 
@@ -106,8 +121,14 @@ export function stage(edits: WorldEdit[], e: WorldEdit): WorldEdit[] {
       case 'renameWorld': case 'setAge': return true
       case 'setLaw': return (x as typeof e).law === e.law
       case 'renameKingdom': case 'setMotto': case 'setColor': case 'renameCity': return (x as typeof e).id === e.id
+      case 'thinCreatures': return (x as typeof e).species === e.species
       default: return false
     }
   }
   return [...edits.filter(x => !same(x)), e]
+}
+
+/** "fire_elemental_horse" -> "fire elemental horse" */
+export function speciesLabel(id: string): string {
+  return id.replace(/_/g, ' ')
 }

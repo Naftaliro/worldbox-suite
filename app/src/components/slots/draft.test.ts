@@ -55,3 +55,19 @@ describe('draft', () => {
     expect(describeEdit({ op: 'endAllWars' }, base)).toMatch(/world peace/)
   })
 })
+
+describe('draft creatures', () => {
+  it('shows a staged thinning the way the save will look', () => {
+    const w = world()
+    w.actors_data = [...(w.actors_data ?? []), ...Array.from({ length: 12 }, (_, i) => ({ id: 8000 + i, asset_id: 'fire_elemental_horse', created_time: i }))]
+    const base = worldModel(w, 1, 0)
+    const edits = stage(stage([], { op: 'thinCreatures', species: 'fire_elemental_horse', keep: 8 }), { op: 'thinCreatures', species: 'fire_elemental_horse', keep: 3 })
+    expect(edits.length).toBe(1)
+    const draft = applyToModel(base, edits)
+    applyEdits(w, edits)
+    const after = worldModel(w, 1, 0)
+    expect(draft.units).toBe(after.units)
+    expect(draft.creatures.find(c => c.species === 'fire_elemental_horse')).toEqual(after.creatures.find(c => c.species === 'fire_elemental_horse'))
+    expect(describeEdit(edits[0], base)).toBe('Thin wild fire elemental horse from 12 to 3')
+  })
+})

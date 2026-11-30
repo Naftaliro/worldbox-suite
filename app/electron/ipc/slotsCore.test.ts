@@ -271,3 +271,44 @@ describe('game colors', () => {
     expect(colors[0].index).toBe(0)
   })
 })
+
+describe('creatures', () => {
+  // beta plus a wild demon horde (one of them some kingdom unit's best friend) and a wild boat
+  const crowded = (): SaveData => {
+    const w = world()
+    const base = 9000
+    const extra = Array.from({ length: 30 }, (_, i) => ({ id: base + i, asset_id: 'demon', x: i % 40, y: 3, created_time: 100 + i }))
+    w.actors_data = [...(w.actors_data ?? []), ...extra, { id: base + 99, asset_id: 'boat_fishing', x: 1, y: 1 }, { id: base + 50, asset_id: 'demon', civ_kingdom_id: 1, cityID: 2, x: 2, y: 2 }]
+    ;(w.actors_data![0] as Record<string, unknown>).best_friend_id = base + 29
+    return w
+  }
+
+  it('counts wild units apart from kingdom units, and never counts boats or city members as wild', () => {
+    const rows = worldModel(crowded(), 1, 0).creatures
+    const demon = rows.find(r => r.species === 'demon')!
+    expect(demon).toEqual({ species: 'demon', total: 31, wild: 30, inKingdoms: 1 })
+    expect(rows[0].species).toBe('demon')
+    expect(rows.find(r => r.species === 'boat_fishing')!.wild).toBe(0)
+  })
+
+  it('thins a wild species to the oldest N, cleaning references, and leaves kingdom members alone', () => {
+    const w = crowded()
+    const before = new Set(verifySave(w))
+    const done = applyEdits(w, cleanEdits([{ op: 'thinCreatures', species: 'demon', keep: 5 }]))
+    expect(done[0]).toMatch(/from 30 to 5/)
+    const demons = (w.actors_data ?? []).filter(a => a.asset_id === 'demon')
+    expect(demons.map(a => a.id).sort((a, b) => Number(a) - Number(b))).toEqual([9000, 9001, 9002, 9003, 9004, 9050])
+    expect((w.actors_data![0] as Record<string, unknown>).best_friend_id).toBeUndefined()
+    expect(verifySave(w).filter(p => !before.has(p))).toEqual([])
+    expect(worldModel(w, 1, 0).units).toBe((w.actors_data ?? []).length)
+  })
+
+  it('removes every wild one with keep 0, and rejects bad requests', () => {
+    const w = crowded()
+    applyEdits(w, cleanEdits([{ op: 'thinCreatures', species: 'demon', keep: 0 }]))
+    expect((w.actors_data ?? []).filter(a => a.asset_id === 'demon').length).toBe(1)
+    expect(() => cleanEdits([{ op: 'thinCreatures', species: '../x', keep: 1 }])).toThrow()
+    expect(() => cleanEdits([{ op: 'thinCreatures', species: 'demon', keep: -1 }])).toThrow()
+    expect(() => cleanEdits([{ op: 'thinCreatures', species: 'demon', keep: 1.5 }])).toThrow()
+  })
+})

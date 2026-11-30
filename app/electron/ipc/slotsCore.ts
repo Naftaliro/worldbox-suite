@@ -19,6 +19,7 @@ import {
   parseWbox,
   readMeta,
   removeKingdom,
+  removeUnits,
   renameCity,
   renameKingdom,
   renameWorld,
@@ -298,6 +299,8 @@ export type WorldEdit =
   | { op: 'endWar'; id: number }
   | { op: 'endAllWars' }
   | { op: 'startWar'; attacker: number; defender: number; name?: string }
+  /** Remove wild units of one species, keeping the `keep` oldest (0 = remove them all) */
+  | { op: 'thinCreatures'; species: string; keep: number }
 
 const MAX_EDITS = 2000
 const MAX_TEXT = 200
@@ -323,6 +326,9 @@ export function cleanEdits(raw: unknown): WorldEdit[] {
       case 'renameCity': { const name = text(r.name); if (!isId(r.id) || !name) throw bad(); return { op: 'renameCity', id: r.id, name } }
       case 'endWar': if (!isId(r.id)) throw bad(); return { op: 'endWar', id: r.id }
       case 'endAllWars': return { op: 'endAllWars' }
+      case 'thinCreatures':
+        if (typeof r.species !== 'string' || !SPECIES_ID.test(r.species) || typeof r.keep !== 'number' || !Number.isInteger(r.keep) || r.keep < 0 || r.keep > 1_000_000) throw bad()
+        return { op: 'thinCreatures', species: r.species, keep: r.keep }
       case 'startWar': {
         if (!isId(r.attacker) || !isId(r.defender) || r.attacker === r.defender) throw bad()
         const name = r.name === undefined || r.name === '' ? undefined : text(r.name)
@@ -352,9 +358,66 @@ export function applyEdits(data: SaveData, edits: WorldEdit[]): string[] {
       case 'endWar': if ((data.wars ?? []).some(w => w.id === e.id)) { endWar(data, e.id); done.push('Ended a war') } break
       case 'endAllWars': { const n = endAllWars(data); done.push(`Ended ${n} war${n === 1 ? '' : 's'}`); break }
       case 'startWar': if (hasKingdom(e.attacker) && hasKingdom(e.defender)) { startWar(data, e.attacker, e.defender, e.name); done.push('Started a war') } break
+      case 'thinCreatures': {
+        const { before, removed } = thinWildCreatures(data, e.species, e.keep)
+        if (removed) done.push(`Thinned wild ${e.species} from ${before.toLocaleString('en-US')} to ${(before - removed).toLocaleString('en-US')}`)
+        break
+      }
     }
   }
   return done
+}
+
+// ── Creatures: wild vs. in kingdoms, and thinning out runaway wild species ─────────────────
+
+const SPECIES_ID = /^[a-z0-9_]{1,64}$/
+
+/** Past this many units a world starts to struggle; the slot card warns and the editor suggests thinning */
+export const CROWDED_UNITS = 20000
+
+type ActorRec = Record<string, unknown>
+
+/**
+ * A wild unit, as far as the save can tell: in no civilization's kingdom, no city, no army, and not
+ * a boat. Leaders and kings always belong to a kingdom or city, so they never count as wild.
+ */
+export function isWildActor(a: ActorRec): boolean {
+  const asset = typeof a.asset_id === 'string' ? a.asset_id : ''
+  if (!asset || asset.startsWith('boat')) return false
+  const civ = typeof a.civ_kingdom_id === 'number' ? a.civ_kingdom_id : -1
+  const city = typeof a.cityID === 'number' ? a.cityID : -1
+  const army = typeof a.army === 'number' ? a.army : -1
+  return civ < 0 && city < 0 && army < 0
+}
+
+export interface CreatureRow {
+  species: string
+  total: number
+  wild: number
+  inKingdoms: number
+}
+
+/** Units per species, most wild first */
+export function creatureCensus(data: SaveData): CreatureRow[] {
+  const rows = new Map<string, CreatureRow>()
+  for (const a of (data.actors_data ?? []) as ActorRec[]) {
+    const species = typeof a.asset_id === 'string' ? a.asset_id : 'unknown'
+    let r = rows.get(species)
+    if (!r) { r = { species, total: 0, wild: 0, inKingdoms: 0 }; rows.set(species, r) }
+    r.total++
+    if (isWildActor(a)) r.wild++
+    else r.inKingdoms++
+  }
+  return [...rows.values()].sort((x, y) => y.wild - x.wild || y.total - x.total || x.species.localeCompare(y.species))
+}
+
+/** Remove wild units of one species, keeping the `keep` oldest. Returns how many there were and how many went. */
+export function thinWildCreatures(data: SaveData, species: string, keep: number): { before: number; removed: number } {
+  const wild = ((data.actors_data ?? []) as ActorRec[])
+    .filter(a => a.asset_id === species && isWildActor(a) && typeof a.id === 'number')
+    .sort((x, y) => (Number(x.created_time ?? 0) - Number(y.created_time ?? 0)) || ((x.id as number) - (y.id as number)))
+  const drop = wild.slice(Math.max(0, keep)).map(a => a.id as number)
+  return { before: wild.length, removed: drop.length ? removeUnits(data, drop) : 0 }
 }
 
 // ── What the world editor shows ──────────────────────────────────────────────────────────────
@@ -414,6 +477,8 @@ export interface WorldModel {
   wars: WarRow[]
   laws: LawRow[]
   topSpecies: [string, number][]
+  creatures: CreatureRow[]
+  units: number
 }
 
 export function prettyId(id: string): string {
@@ -487,6 +552,8 @@ export function worldModel(data: SaveData, slot: number, modifiedMs: number): Wo
     wars,
     laws,
     topSpecies: summary.top_species,
+    creatures: creatureCensus(data),
+    units: (data.actors_data ?? []).length,
   }
 }
 
