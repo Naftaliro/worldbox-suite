@@ -1,8 +1,10 @@
 name: app
 
 # WorldBox Studio (app/). Every release is built here from the public source, so the files can
-# be traced back to a commit. The Windows files are signed with Microsoft Artifact Signing;
-# pushing a v* tag makes a draft release with the Windows, macOS and Linux builds.
+# be traced back to a commit. Pushing a v* tag makes a draft release with the Windows, macOS and
+# Linux builds. The Windows files are signed with Microsoft Artifact Signing when the repo has
+# the Azure secrets; without them the release is built unsigned (the app then checks updates
+# against the sha512 in the release's latest.yml instead of a signature).
 
 on:
   push:
@@ -41,9 +43,9 @@ jobs:
             artifact: worldbox-studio-linux
     runs-on: ${{ matrix.os }}
     env:
-      # Only tag builds and manual runs are signed, and only on Windows. Everything else, pull
-      # requests included, builds unsigned and never gets the Azure secrets.
-      SIGN: ${{ matrix.target == 'win' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
+      # Only tag builds and manual runs are signed, only on Windows, and only when all three Azure
+      # secrets are set (pull requests never get them). Everything else builds unsigned.
+      SIGN: ${{ matrix.target == 'win' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') && secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' }}
       # no Apple signing identity yet: don't let electron-builder go looking for one
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
     steps:
@@ -75,6 +77,11 @@ jobs:
       - name: Build
         if: env.SIGN != 'true'
         run: npm run build:${{ matrix.target }} -- --publish never
+
+      - name: Note an unsigned Windows build
+        if: matrix.target == 'win' && env.SIGN != 'true'
+        shell: bash
+        run: echo "::notice::Windows build is unsigned (no Azure secrets, or not a tag build). Updates are checked by the sha512 in latest.yml."
 
       # The signing options are added here instead of package.json, so local builds and
       # pull requests still build without Azure.
@@ -123,12 +130,27 @@ jobs:
             app/release/latest*.yml
           if-no-files-found: error
 
+      # the app's updater needs these to check downloads (Windows unsigned, AppImage)
+      - name: Check the update files are there
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          case "${{ matrix.target }}" in
+            win) need="latest.yml" ;;
+            mac) need="latest-mac.yml" ;;
+            linux) need="latest-linux.yml" ;;
+          esac
+          test -f "release/$need" || { echo "release/$need is missing"; exit 1; }
+          grep -q "^version: ${GITHUB_REF_NAME#v}$" "release/$need" || { echo "release/$need is for another version"; exit 1; }
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
     needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      SIGNED: ${{ secrets.AZURE_TENANT_ID != '' && secrets.AZURE_CLIENT_ID != '' && secrets.AZURE_CLIENT_SECRET != '' }}
     defaults:
       run:
         working-directory: .
@@ -149,9 +171,12 @@ jobs:
           **Windows:** download `WorldBox-Studio-Setup-*.exe` and run it (no admin needed). It keeps itself up to date. The `-win.zip` is the portable version.
           **macOS:** the `.dmg` for your Mac (`arm64` for Apple silicon, `x64` for Intel). It isn't notarized yet, so right-click the app and choose Open the first time.
           **Linux:** the `.AppImage` (updates itself) or the `.deb`.
-
-          Built by GitHub Actions from this tag. The Windows files are signed by Mitchell Berg with Microsoft Artifact Signing, and the app checks that signature before installing an update.
           NOTES
+          if [ "$SIGNED" = "true" ]; then
+            echo "Built by GitHub Actions from this tag. The Windows files are signed by Mitchell Berg with Microsoft Artifact Signing, and the app checks that signature before installing an update." >> notes.md
+          else
+            echo "Built by GitHub Actions from this tag. This build isn't code-signed yet, so Windows SmartScreen may say \"Windows protected your PC\" the first time: click **More info**, then **Run anyway**. The app checks every update against the sha512 checksum published with the release before installing it." >> notes.md
+          fi
           gh release create "${{ github.ref_name }}" dist/* \
             --repo "${{ github.repository }}" \
             --title "WorldBox Studio ${{ github.ref_name }}" \
