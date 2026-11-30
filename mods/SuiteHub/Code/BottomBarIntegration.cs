@@ -40,6 +40,7 @@ namespace SuiteHub
                 Sprite iconApex           = LoadButtonSprite(Path.Combine(resDir, "btn_apex.png")) ?? tabIcon;
                 Sprite iconWardenDrop     = LoadButtonSprite(Path.Combine(resDir, "btn_warden_drop.png")) ?? iconApex;
                 Sprite iconAnimalKingdoms = LoadButtonSprite(Path.Combine(resDir, "btn_animal_kingdoms.png")) ?? iconApex;
+                Sprite iconLivingKingdoms = LoadButtonSprite(Path.Combine(resDir, "btn_living_kingdoms.png")) ?? iconAnimalKingdoms;
                 Sprite iconAlwaysDay      = LoadButtonSprite(Path.Combine(resDir, "btn_always_day.png")) ?? tabIcon;
                 Sprite iconDistinctColors = LoadButtonSprite(Path.Combine(resDir, "btn_distinct_colors.png")) ?? iconAlwaysDay;
                 Sprite iconHdZoom         = LoadButtonSprite(Path.Combine(resDir, "btn_hd_zoom.png")) ?? iconAlwaysDay;
@@ -267,6 +268,10 @@ namespace SuiteHub
                     AddToggle(rulesTab, "r_world", "suite_tog_auto_kingdoms", iconAnimalKingdoms,
                         () => Main.GetAnyCompanionState("ApexFactions.Main", "auto_kingdoms", "auto_animal_kingdoms", "animal_kingdoms"),
                         () => Main.InvokeFirstCompanionAction("ApexFactions.Main", new[] { "ToggleAutoAnimalKingdoms", "ToggleAutoKingdoms", "ToggleAnimalKingdoms" }));
+
+                    AddToggle(rulesTab, "r_world", "suite_tog_living_kingdoms", iconLivingKingdoms,
+                        () => Main.GetCompanionState("ApexFactions.Main", "living_kingdoms"),
+                        () => Main.InvokeCompanionAction("ApexFactions.Main", "ToggleLivingKingdoms"));
 
                     AddToggle(rulesTab, "r_world", "suite_tog_dense_cities", iconDenseCities,
                         () => Main.GetCompanionState("WorldRelics.Main", "relics_cities"),
