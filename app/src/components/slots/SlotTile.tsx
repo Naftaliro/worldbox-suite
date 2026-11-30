@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { MoreHorizontal, Pencil, Play, Copy, MoveRight, Download, Upload, History, Trash2, Map as MapIcon, Gamepad2, ImageOff } from 'lucide-react'
+import { MoreHorizontal, Pencil, Play, Copy, MoveRight, Download, Upload, History, Trash2, Map as MapIcon, Gamepad2, ImageOff, Share2, Trophy } from 'lucide-react'
 import type { SlotCard } from '../../../electron/ipc/slotsCore'
 import { ageLabel, ago } from './format'
 import { CROWDED_UNITS } from '../../../shared/wbox/constants'
@@ -16,7 +16,7 @@ export function usePreview(kind: 'slot' | 'autosave', key: number | string, vers
   return url
 }
 
-export type SlotAction = 'open' | 'play' | 'copy' | 'move' | 'export' | 'import' | 'rollback' | 'clear' | 'map' | 'autosave'
+export type SlotAction = 'open' | 'play' | 'copy' | 'move' | 'export' | 'import' | 'rollback' | 'clear' | 'map' | 'autosave' | 'share' | 'history'
 
 export default function SlotTile({ card, inGame, onAction }: { card: SlotCard; inGame: boolean; onAction: (a: SlotAction) => void }) {
   const preview = usePreview('slot', card.slot, card.modifiedMs, card.occupied && card.hasPreview)
@@ -64,6 +64,8 @@ export default function SlotTile({ card, inGame, onAction }: { card: SlotCard; i
               {item('copy', 'Copy to another slot', <Copy size={14} />)}
               {item('move', 'Move to another slot', <MoveRight size={14} />)}
               {item('map', 'Open in Map Editor', <MapIcon size={14} />)}
+              {item('share', 'Share with a friend…', <Share2 size={14} />)}
+              {item('history', 'History and legends', <Trophy size={14} />)}
               {item('export', 'Export as .wbox file', <Download size={14} />)}
               {item('import', 'Replace with a .wbox file', <Upload size={14} />)}
               {item('autosave', 'Replace with an autosave', <History size={14} />)}

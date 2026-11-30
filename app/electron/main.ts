@@ -13,6 +13,7 @@ import { worldboxDataDir } from './ipc/appFolders'
 import { lockDownSession } from './ipc/session'
 import { setupMapEditorHandlers } from './ipc/mapEditor'
 import { setupSlotsHandlers } from './ipc/slots'
+import { setupShareHandlers } from './ipc/share'
 
 // vite-plugin-electron passes the dev server address when running `npm run dev`
 const devServerUrl = process.env.VITE_DEV_SERVER_URL
@@ -124,6 +125,7 @@ app.whenReady().then(() => {
   setupLegacyHandlers()
   setupMapEditorHandlers(() => mainWindow)
   setupSlotsHandlers(() => mainWindow)
+  setupShareHandlers(() => mainWindow)
   setupModsHandlers(() => mainWindow)
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize())

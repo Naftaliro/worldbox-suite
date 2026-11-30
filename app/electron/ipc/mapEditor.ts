@@ -149,12 +149,20 @@ export function checkSource(v: unknown): CoreSource {
       if (typeof src.fill !== 'string' || !(BLANK_FILLS as readonly string[]).includes(src.fill)) throw new Error('Unknown starting tile')
       return { kind: 'blank', widthChunks: w, heightChunks: h, fill: src.fill }
     }
+    case 'cells': {
+      // a world made on the page from a picture: the worker checks the tiles like any painted grid
+      const w = Number(src.width)
+      const h = Number(src.height)
+      if (!Number.isInteger(w) || !Number.isInteger(h) || w < 64 || h < 64 || w > MAX_BLANK_CHUNKS * 64 || h > MAX_BLANK_CHUNKS * 64) throw new Error('Bad world size')
+      if (!(src.cells instanceof Uint16Array) || !Array.isArray(src.palette)) throw new Error('Bad tile data')
+      return { kind: 'cells', name: typeof src.name === 'string' ? src.name.slice(0, 80) : '', width: w, height: h, palette: src.palette as string[], cells: src.cells }
+    }
     default: throw new Error('Nothing to open')
   }
 }
 
 function checkStitchSource(v: unknown): CoreSource {
-  if (isObj(v) && v.kind === 'blank') throw new Error('Not a world to stitch')
+  if (isObj(v) && (v.kind === 'blank' || v.kind === 'cells')) throw new Error('Not a world to stitch')
   return checkSource(v as StitchSource)
 }
 
@@ -264,7 +272,7 @@ export function setupMapEditorHandlers(getWindow: () => BrowserWindow | null) {
       const t = await target(getWindow(), r.target, name)
       if (!t) return { success: false, canceled: true }
       const b = await be()
-      return await slotWrite(t, r.confirmRunning, () => b.call<SaveResult>('save', { docId: Number(r.docId), target: t, name, palette: r.palette, cells: r.cells }))
+      return await slotWrite(t, r.confirmRunning, () => b.call<SaveResult>('save', { docId: Number(r.docId), target: t, name, palette: r.palette, cells: r.cells, life: r.life }))
     } catch (err) {
       return failure(err)
     }

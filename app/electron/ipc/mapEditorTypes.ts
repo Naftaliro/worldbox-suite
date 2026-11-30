@@ -1,6 +1,9 @@
 // Types shared by the Map Editor's main-process side (mapEditor*.ts) and its page.
 // Type-only: the page imports this file, and it must not pull in Node.
 
+import type { LifeEdit, LifeResult } from '../../shared/wbox/life'
+export type { LifeEdit, LifeResult }
+
 /** Where an open world came from */
 export type MapSource =
   | { kind: 'slot'; slot: number }
@@ -9,6 +12,8 @@ export type MapSource =
   | { kind: 'file'; token: string }
   | { kind: 'blank'; widthChunks: number; heightChunks: number; fill: string }
   | { kind: 'stitched' }
+  /** A world built on the page (from a picture): its tiles, ready to open */
+  | { kind: 'cells'; name: string; width: number; height: number; palette: string[]; cells: Uint16Array }
 
 export interface SourceLabel {
   kind: MapSource['kind']
@@ -73,6 +78,16 @@ export interface MapStatsSummary {
   buildings: number
 }
 
+/** A species the life tools can place */
+export interface SpeciesChoice {
+  id: string
+  /** units of it in this world (0 = not in this world yet) */
+  units: number
+  /** of those, units in a kingdom */
+  civ: number
+  kingdoms: number
+}
+
 /** Everything the page needs to show and paint a world */
 export interface MapDocument {
   docId: number
@@ -91,6 +106,8 @@ export interface MapDocument {
   /** Fire / frost tiles (shown faintly, kept valid on save) */
   fire: number
   frozen: number
+  /** Living species in the world, then the game's other species (units: 0) */
+  species: SpeciesChoice[]
 }
 
 /** Where to save */
@@ -107,6 +124,8 @@ export interface SaveRequest {
   cells: Uint16Array
   /** The user saw the "WorldBox is running" warning and saves anyway */
   confirmRunning?: boolean
+  /** Kingdoms, cities, units and lairs placed (and areas cleared) with the life tools, applied in order */
+  life?: LifeEdit[]
 }
 
 export interface SaveResult {
@@ -125,6 +144,10 @@ export interface SaveResult {
   source?: SourceLabel
   /** verifySave problems that were found (the save is refused when there are any) */
   problems?: string[]
+  /** What the life edits did (only when there were some) */
+  life?: LifeResult
+  /** The world as saved, when life edits changed what's on it (the page reloads it) */
+  doc?: MapDocument
 }
 
 export interface SlotChoice {

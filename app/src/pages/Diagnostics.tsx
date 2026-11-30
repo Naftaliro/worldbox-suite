@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import { RefreshCw, ClipboardCopy, Check, ChevronRight, CheckCircle2, XCircle, AlertTriangle, HelpCircle, MinusCircle, Radio, FileText, Snowflake, Scissors } from 'lucide-react'
+import { Bug, RefreshCw, ClipboardCopy, Check, ChevronRight, CheckCircle2, XCircle, AlertTriangle, HelpCircle, MinusCircle, Radio, FileText, Snowflake, Scissors } from 'lucide-react'
 import PageHeader from '../components/PageHeader'
 import CopyDiagnosticsButton from '../components/CopyDiagnosticsButton'
 import type { Diagnostics as Diag, ModHealth, LogIssue } from '../../shared/mods'
 import type { LastSession } from '../../electron/ipc/mods'
 import { useAppStore } from '../store/useAppStore'
 import { useSlotsTarget } from '../lib/slotsTarget'
+import { issueLink, reportVersion } from '../lib/reportIssue'
 
 const HEALTH: Record<ModHealth, { label: string; icon: React.ReactNode; cls: string }> = {
   ok: { label: 'Loaded', icon: <CheckCircle2 size={14} />, cls: 'text-wb-green' },
@@ -35,6 +36,7 @@ export default function Diagnostics() {
   const [live, setLive] = useState(true)
   const [copied, setCopied] = useState(false)
   const [showLog, setShowLog] = useState(false)
+  const [reportNote, setReportNote] = useState('')
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
 
   const load = async () => {
@@ -60,6 +62,18 @@ export default function Diagnostics() {
     setTimeout(() => setCopied(false), 2500)
   }
 
+  // a prefilled GitHub issue; a report too long for a link is copied whole for pasting
+  const reportProblem = async () => {
+    if (!data) return
+    const link = issueLink(data.report, { version: reportVersion(data.report) })
+    if (link.trimmed) {
+      await window.electronAPI.mods.copyDiagnostics()
+      setReportNote('Your report was too long for the link, so the whole report is on your clipboard: paste it into the "Diagnostic report" box on GitHub.')
+    } else setReportNote('Opened a new problem report on GitHub with your diagnostic report filled in. Add what happened, then submit it.')
+    window.electronAPI.shell.openExternal(link.url)
+    setTimeout(() => setReportNote(''), 15000)
+  }
+
   const d = data?.diag
   const failed = d?.mods.filter(m => m.health === 'failed').length ?? 0
   const errs = d?.mods.filter(m => m.health === 'runtime-errors').length ?? 0
@@ -75,12 +89,14 @@ export default function Diagnostics() {
               <Radio size={15} className={live ? 'animate-pulse' : ''} /> {live ? 'Live' : 'Paused'}
             </button>
             <button onClick={() => void load()} className="btn-ghost" title="Read the log again"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} /></button>
-            <button onClick={copy} disabled={!d} className="btn-primary">{copied ? <Check size={15} /> : <ClipboardCopy size={15} />}{copied ? 'Copied' : 'Copy report'}</button>
+            <button onClick={copy} disabled={!d} className="btn-outline">{copied ? <Check size={15} /> : <ClipboardCopy size={15} />}{copied ? 'Copied' : 'Copy report'}</button>
+            <button onClick={() => void reportProblem()} disabled={!data} className="btn-primary" title="Open a problem report on GitHub with this report filled in"><Bug size={15} /> Report a problem</button>
           </>
         }
       />
 
       <div className="max-w-5xl space-y-5">
+        {reportNote && <div className="card p-3 text-sm border-wb-blue/40 text-wb-subtext1" role="status">{reportNote}</div>}
         {data?.session && <SessionCard s={data.session} />}
 
         {d && !d.found && (

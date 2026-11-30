@@ -27,3 +27,4 @@ export { TEMPLATE_SPECS, TEMPLATE_TILES, TEMPLATE_CHUNKS, generateTemplateWorld,
 export { PyRandom } from './pycompat'
 export * from './edit'
 export * from './slots'
+export * from './life'

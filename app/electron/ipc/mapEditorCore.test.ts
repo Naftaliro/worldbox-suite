@@ -301,3 +301,64 @@ describe.skipIf(!existsSync(REAL))('real save copies', () => {
     function dir(d: string) { return join(paths.savesDir, d) }
   }, 120000)
 })
+
+describe('life tools and picture worlds', () => {
+  it('lists the world\'s species first, then the game\'s others', () => {
+    seedSlot(1)
+    const doc = new MapEditorSession(paths).open({ kind: 'slot', slot: 1 })
+    expect(doc.species.length).toBeGreaterThan(10)
+    expect(doc.species.some(s => s.id === 'human')).toBe(true)
+    const firstNew = doc.species.findIndex(s => s.units === 0)
+    if (firstNew > 0) expect(doc.species.slice(firstNew).every(s => s.units === 0)).toBe(true)
+  })
+
+  it('saves placed kingdoms, units and lairs with the paint, and hands back the updated world', () => {
+    seedSlot(1)
+    const s = new MapEditorSession(paths)
+    const doc = s.open({ kind: 'slot', slot: 1 })
+    // a land tile no city owns
+    const land = (i: number) => /^(sand|soil_|hills)/.test(doc.palette[doc.cells[i]])
+    let spot = -1
+    for (let i = doc.width * 70 + 70; i < doc.cells.length; i += 37) if (land(i)) { spot = i; break }
+    expect(spot).toBeGreaterThan(0)
+    const x = spot % doc.width
+    const y = Math.floor(spot / doc.width)
+    const res = s.save({
+      docId: doc.docId, target: { kind: 'slot', slot: 1 }, name: '', palette: doc.palette, cells: doc.cells,
+      life: [
+        { kind: 'kingdom', x, y, species: 'human', name: 'Newhold', radiusZones: 1, settlers: 6, seed: 4 },
+        { kind: 'lair', x, y, species: 'wolf', count: 6, name: '', seed: 5 },
+      ],
+    })
+    expect(res.success, res.message).toBe(true)
+    expect(res.life?.kingdoms).toBe(1)
+    expect(res.life?.added).toBe(12)
+    expect(res.doc?.stats.kingdoms).toBe(doc.stats.kingdoms + 1)
+    const back = readWboxFile(join(paths.savesDir, 'save1', SLOT_FILES.map))
+    expect(verifySave(back)).toEqual([])
+    expect(back.kingdoms?.some(k => k.name === 'Newhold')).toBe(true)
+  })
+
+  it('rejects malformed life edits without touching the slot', () => {
+    seedSlot(1)
+    const s = new MapEditorSession(paths)
+    const doc = s.open({ kind: 'slot', slot: 1 })
+    const before = statSync(join(paths.savesDir, 'save1', SLOT_FILES.map)).mtimeMs
+    expect(() => s.save({ docId: doc.docId, target: { kind: 'slot', slot: 1 }, name: '', palette: doc.palette, cells: doc.cells, life: [{ kind: 'units', x: -5, y: 0, species: 'rat', radius: 1, count: 1, seed: 1 }] })).toThrow()
+    expect(statSync(join(paths.savesDir, 'save1', SLOT_FILES.map)).mtimeMs).toBe(before)
+  })
+
+  it('opens a world built from a picture, and checks its size', () => {
+    const palette = ['deep_ocean', 'soil_low:grass_low']
+    const cells = new Uint16Array(64 * 128)
+    for (let i = 0; i < cells.length; i += 3) cells[i] = 1
+    const s = new MapEditorSession(paths)
+    const doc = s.open({ kind: 'cells', name: 'From Paint', width: 64, height: 128, palette, cells })
+    expect(doc.name).toBe('From Paint')
+    expect(doc.height).toBe(128)
+    expect(doc.source.kind).toBe('cells')
+    expect(() => s.open({ kind: 'cells', name: 'x', width: 70, height: 64, palette, cells: new Uint16Array(70 * 64) })).toThrow()
+    expect(checkSource({ kind: 'cells', name: 'x', width: 64, height: 64, palette, cells: new Uint16Array(4096) }).kind).toBe('cells')
+    expect(() => checkSource({ kind: 'cells', name: 'x', width: 64, height: 64, palette, cells: [0] })).toThrow()
+  })
+})

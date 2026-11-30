@@ -1,0 +1,39 @@
+name: Report a problem
+description: Something broke in WorldBox Studio or one of the suite's mods.
+title: "[Problem] "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! The **Report a problem** button on WorldBox Studio's Diagnostics page fills in the report below for you.
+        The report leaves out your user name and home folder. Check it before you submit if you're unsure.
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: What were you doing, and what went wrong? A screenshot helps.
+      placeholder: "I loaded my world, pressed F10 and the game froze..."
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect instead?
+    validations:
+      required: false
+  - type: textarea
+    id: report
+    attributes:
+      label: Diagnostic report
+      description: From WorldBox Studio → Diagnostics → Report a problem (or Copy report, then paste here).
+      render: text
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: WorldBox Studio version
+      placeholder: "1.0.0"
+    validations:
+      required: false

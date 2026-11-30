@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
-import { RefreshCw, FolderOpen, AlertTriangle, Loader2, X, CheckCircle, XCircle } from 'lucide-react'
+import { RefreshCw, FolderOpen, AlertTriangle, Loader2, X, CheckCircle, XCircle, PackageOpen } from 'lucide-react'
+import ImportShareDialog from '../components/slots/ImportShareDialog'
+import HistoryView from '../components/slots/HistoryView'
+import type { SharePreview } from '../../electron/ipc/share'
 import PageHeader from '../components/PageHeader'
 import ConfirmDialog from '../components/ConfirmDialog'
 import SlotTile, { type SlotAction } from '../components/slots/SlotTile'
@@ -35,6 +38,8 @@ export default function SaveSlots() {
   const [clearing, setClearing] = useState<SlotCard | null>(null)
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<Notice>(null)
+  const [shareImport, setShareImport] = useState<SharePreview | null>(null)
+  const [historyOf, setHistoryOf] = useState<number | null>(null)
   // profiles and which world uses which live in the Mods page's store (mods:list)
   const modsList = useModsStore(s => s.list)
   const refreshModsList = useModsStore(s => s.refreshList)
@@ -136,9 +141,41 @@ export default function SaveSlots() {
       case 'export':
         void window.electronAPI.slots.exportWorld(c.slot).then(r => { if (r.success) say(true, `Saved a copy of ${c.name} to ${r.path}.`); else if (r.code !== 'canceled') say(false, r.message) })
         break
+      case 'history': setHistoryOf(c.slot); break
+      case 'share':
+        void window.electronAPI.share.exportWorld(c.slot).then(r => {
+          if (r.success) say(true, `Shared ${r.name}: send ${r.path} to a friend. In WorldBox Studio they use "Import shared world"; without it, the readme inside says what to do.`)
+          else if (r.code !== 'canceled') say(false, r.message)
+        })
+        break
       case 'import':
         void doWrite('Importing', confirm => window.electronAPI.slots.importWorld(c.slot, confirm).then(r => (r.success ? { success: true as const } : r)), `Imported into slot ${c.slot}.${c.occupied ? ' What was there before is kept as a snapshot.' : ''}`)
         break
+    }
+  }
+
+  const pickShare = async () => {
+    setNotice(null)
+    const r = await window.electronAPI.share.pick()
+    if (r.success) setShareImport(r)
+    else if (r.code !== 'canceled') say(false, r.message)
+  }
+
+  const importShare = async (slot: number, useMods: boolean) => {
+    const sh = shareImport
+    if (!sh) return
+    let profile: string | undefined
+    const ok = await doWrite('Importing the shared world', async confirm => {
+      const r = await window.electronAPI.share.importWorld(sh.token, slot, confirm, useMods)
+      if (r.success) profile = r.profile
+      return r.success ? { success: true as const } : r
+    }, `Put ${sh.info.world.name} into slot ${slot}.`)
+    if (ok) {
+      setShareImport(null)
+      if (profile) {
+        await refreshModsList()
+        say(true, `Put ${sh.info.world.name} into slot ${slot}. Its mods are saved as the profile "${profile}" for that slot: Play switches them on.`)
+      }
     }
   }
 
@@ -172,6 +209,8 @@ export default function SaveSlots() {
     if (picker?.mode === 'autosave-into') { setAutosaveFor(picker.slot); setPicker(null); setTab('autosaves') }
   }, [picker])
 
+  if (historyOf !== null) return <HistoryView slot={historyOf} colors={colors} onBack={() => setHistoryOf(null)} />
+
   if (editor) {
     const prof = bindings[`slot:save${editor.slot}`] ?? null
     return (
@@ -204,6 +243,7 @@ export default function SaveSlots() {
         subtitle="WorldBox's 30 save slots. Every change here takes a snapshot first, so anything can be rolled back."
         actions={<>
           <button className="btn-ghost" onClick={() => void load()} aria-label="Refresh"><RefreshCw size={15} /></button>
+          <button className="btn-outline" onClick={() => void pickShare()} title="Open a .wbshare file a friend sent you"><PackageOpen size={14} /> Import shared world</button>
           {listing?.savesDir && <button className="btn-outline" onClick={() => void window.electronAPI.shell.openPath(listing.savesDir).then(e => e && say(false, e))}><FolderOpen size={14} /> Open saves folder</button>}
         </>}
       />
@@ -295,6 +335,7 @@ export default function SaveSlots() {
         onConfirm={() => { const c = clearing; setClearing(null); if (c) void doWrite('Clearing', confirm => window.electronAPI.slots.clear(c.slot, confirm), `Slot ${c.slot} is empty now. ${c.name} is kept as a snapshot.`) }}
         onCancel={() => setClearing(null)}
       />
+      {shareImport && listing && <ImportShareDialog share={shareImport} slots={slots} busy={busy} onImport={(n, m) => void importShare(n, m)} onCancel={() => setShareImport(null)} />}
       {write.dialog}
     </div>
   )

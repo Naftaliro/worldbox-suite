@@ -37,6 +37,8 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
   const doc = useMapStore(s => s.doc)
   const tool = useMapStore(s => s.tool)
   const overlays = useMapStore(s => s.overlays)
+  const life = useMapStore(s => s.life)
+  const lifeSettings = useMapStore(s => s.lifeSettings)
 
   // off-screen images: the tiles, and the overlays on top
   const base = useRef<{ canvas: HTMLCanvasElement; ctx: CanvasRenderingContext2D; img: ImageData; px: Uint32Array; colors: PaletteColors } | null>(null)
@@ -114,6 +116,18 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
       ctx.strokeRect(sx, sy, (x1 - x0 + 1) * z, (y1 - y0 + 1) * z)
       ctx.fillStyle = 'rgba(203,166,247,0.12)'
       ctx.fillRect(sx, sy, (x1 - x0 + 1) * z, (y1 - y0 + 1) * z)
+    } else if (hover.current && st.tool === 'life') {
+      // where the next placement lands, and how far it reaches
+      const { x, y } = hover.current
+      const kind = st.lifeSettings.mode
+      const r = lifeReach({ kind, radius: st.lifeSettings.radius, radiusZones: st.lifeSettings.zones, count: st.lifeSettings.count })
+      const [sx, sy] = toScreen(x + 0.5, mh - 1 - y + 0.5)
+      ctx.setLineDash([4 * dpr, 3 * dpr])
+      ctx.strokeStyle = LIFE_COLORS[kind]
+      ctx.beginPath()
+      ctx.arc(sx, sy, Math.max(3 * dpr, (r + 0.5) * z), 0, Math.PI * 2)
+      ctx.stroke()
+      ctx.setLineDash([])
     } else if (hover.current && (st.tool === 'brush' || st.tool === 'fill' || st.tool === 'replace' || st.tool === 'pick' || st.tool === 'rect')) {
       const { x, y } = hover.current
       const r = st.tool === 'brush' ? st.brushSize : 0
@@ -127,6 +141,33 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
         ctx.strokeRect(sx, sy, side, side)
       }
     }
+
+    // staged life edits: a ring for each, with its number, so the panel's list matches the map
+    st.life.forEach((e, i) => {
+      const [sx, sy] = toScreen(e.x + 0.5, mh - 1 - e.y + 0.5)
+      if (sx < -200 || sy < -200 || sx > c.width + 200 || sy > c.height + 200) return
+      const col = LIFE_COLORS[e.kind]
+      const r = Math.max(5 * dpr, (lifeReach(e) + 0.5) * z)
+      ctx.lineWidth = Math.max(1.5, 1.5 * dpr)
+      ctx.strokeStyle = col
+      ctx.fillStyle = col + '22'
+      ctx.beginPath()
+      ctx.arc(sx, sy, r, 0, Math.PI * 2)
+      ctx.fill()
+      ctx.stroke()
+      const label = String(i + 1)
+      ctx.font = `${Math.round(11 * dpr)}px sans-serif`
+      const tw = ctx.measureText(label).width + 8 * dpr
+      ctx.fillStyle = col
+      ctx.beginPath()
+      ctx.roundRect(sx - tw / 2, sy - 8 * dpr, tw, 16 * dpr, 8 * dpr)
+      ctx.fill()
+      ctx.fillStyle = '#11111b'
+      ctx.textAlign = 'center'
+      ctx.textBaseline = 'middle'
+      ctx.fillText(label, sx, sy + 0.5 * dpr)
+    })
+    ctx.lineWidth = 1
   }, [])
 
   const schedule = useCallback(() => {
@@ -272,6 +313,13 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
     if (e.button !== 0) return
     const { x, y } = tileAt(e)
     if (!st.grid.inBounds(x, y)) return
+    if (st.tool === 'life') {
+      const placed = st.placeLife(x, y)
+      if (!placed) onNote('Pick which kingdom the new city joins first.')
+      else onNote(LIFE_NOTES[placed.kind])
+      schedule()
+      return
+    }
     // alt-click picks the tile with any tool
     if (st.tool === 'pick' || e.altKey) {
       const name = st.grid.get(x, y)
@@ -385,6 +433,7 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
   }, [])
 
   useEffect(() => { setCursor(cursorFor(tool)); schedule() }, [tool])
+  useEffect(() => { schedule() }, [life, lifeSettings])
 
   return (
     <div ref={wrapRef} className="absolute inset-0 overflow-hidden" onContextMenu={e => e.preventDefault()}>
@@ -403,6 +452,27 @@ export default function MapCanvas({ onHover, onView, onDrown, onNote, viewReques
       />
     </div>
   )
+}
+
+// Catppuccin Mocha accents per kind of life edit
+export const LIFE_COLORS = { kingdom: '#cba6f7', city: '#89b4fa', units: '#a6e3a1', lair: '#fab387', erase: '#f38ba8' } as const
+
+const LIFE_NOTES = {
+  kingdom: 'Kingdom placed. It is founded when you save.',
+  city: 'City placed. It is founded when you save.',
+  units: 'Units placed. They arrive when you save.',
+  lair: 'Lair placed. It is added when you save.',
+  erase: 'Units in that circle will be removed when you save.',
+} as const
+
+/** How far a life edit reaches, in tiles (for its ring on the map) */
+export function lifeReach(e: { kind: string; radius?: number; radiusZones?: number; count?: number }): number {
+  switch (e.kind) {
+    case 'kingdom':
+    case 'city': return (e.radiusZones ?? 1) * 8 + 4
+    case 'lair': return Math.max(2, Math.ceil(Math.sqrt(e.count ?? 8)))
+    default: return e.radius ?? 0
+  }
 }
 
 function cursorFor(tool: string): string {

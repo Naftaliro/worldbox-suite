@@ -4,8 +4,9 @@ import Modal, { SlotGrid } from '../../components/map/Modal'
 import type { MapSource, OpenChoices } from '../../../electron/ipc/mapEditorTypes'
 import { BLANK_FILLS, MAX_BLANK_CHUNKS } from '../../../electron/ipc/mapEditorTypes'
 import { prettyTile } from './useMapStore'
+import PictureWorld from './PictureWorld'
 
-type Tab = 'slots' | 'autosaves' | 'templates' | 'new'
+type Tab = 'slots' | 'autosaves' | 'templates' | 'new' | 'picture'
 
 const SIZES: { label: string; w: number; h: number }[] = [
   { label: 'Small', w: 3, h: 3 },
@@ -66,12 +67,13 @@ export default function OpenDialog({ onOpen, onClose }: { onOpen: (src: MapSourc
         <TabBtn id="autosaves">Autosaves</TabBtn>
         <TabBtn id="templates">Templates</TabBtn>
         <TabBtn id="new">New world</TabBtn>
+        <TabBtn id="picture">From a picture</TabBtn>
         <div className="flex-1" />
         <button className="btn-outline !py-1.5" onClick={openFile} disabled={busy}><FileUp size={14} /> Open a .wbox file…</button>
       </div>
 
       {!choices && !error && <p className="text-sm text-wb-subtext0 flex items-center gap-2"><Loader2 size={14} className="animate-spin" /> Looking for worlds…</p>}
-      {choices?.problem && tab !== 'templates' && tab !== 'new' && <p className="text-sm text-wb-yellow mb-3">{choices.problem}</p>}
+      {choices?.problem && tab !== 'templates' && tab !== 'new' && tab !== 'picture' && <p className="text-sm text-wb-yellow mb-3">{choices.problem}</p>}
 
       {choices && tab === 'slots' && (
         occupied.length ? (
@@ -154,6 +156,8 @@ export default function OpenDialog({ onOpen, onClose }: { onOpen: (src: MapSourc
           </div>
         </div>
       )}
+
+      {tab === 'picture' && <PictureWorld onOpen={go} busy={busy} />}
 
       {error && <p className="text-sm text-wb-red mt-3" role="alert">{error}</p>}
     </Modal>

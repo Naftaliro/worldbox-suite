@@ -23,6 +23,7 @@ import {
 } from '../../shared/wbox'
 import { AUTOSAVE_FILE, applyEdits, autosaveDir, creatureCensus, findSnapshot, pruneSnapshots, restoreAutosave, snapshotId, worldModel, type WorldEdit } from './slotsCore'
 import { findColorLibrary } from './gameColors'
+import { worldHistory } from './historyCore'
 
 export type WorkerRequest =
   | { op: 'open'; savesDir: string; slot: number }
@@ -36,6 +37,7 @@ export type WorkerRequest =
   | { op: 'snapshotNow'; savesDir: string; slot: number; snapshotsRoot: string; keep: number }
   | { op: 'colors'; resourcesAssets: string }
   | { op: 'census'; autosavesDir: string; id: string }
+  | { op: 'history'; savesDir: string; autosavesDir: string; snapshotsRoot: string; slot: number }
 
 export type WorkerReply = { id: number; ok: true; result: unknown } | { id: number; ok: false; message: string; code?: string }
 
@@ -143,6 +145,9 @@ function handle(req: WorkerRequest): unknown {
       const data = parseWbox(readFileSync(join(autosaveDir(req.autosavesDir, req.id), AUTOSAVE_FILE)))
       return { units: (data.actors_data ?? []).length, creatures: creatureCensus(data).slice(0, 8) }
     }
+    case 'history':
+      // read only: borders over time and the Hall of Legends (historyCore.ts)
+      return worldHistory(req.savesDir, req.autosavesDir, req.snapshotsRoot, req.slot)
     case 'colors': {
       if (!existsSync(req.resourcesAssets)) return null
       return findColorLibrary(readFileSync(req.resourcesAssets))

@@ -7,6 +7,8 @@ import type { MapDocument, MapSource, OpenChoices, PickedFile, SaveRequest, Save
 import type { Catalog } from './ipc/mapEditorCore'
 import type { SlotCard, AutosaveInfo, WorldModel, WorldEdit, SnapshotEntry, SnapshotUsage, SlotsSettings, Chronicle } from './ipc/slotsCore'
 import type { GameColor } from './ipc/gameColors'
+import type { SharePreview } from './ipc/share'
+import type { WorldHistory } from './ipc/historyCore'
 import type { InstallInfo, LastSession } from './ipc/mods'
 import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
 import type { Diagnostics, ProfilesState } from '../shared/mods'
@@ -62,6 +64,7 @@ const slotsApi = {
   pickDataDir: (): Promise<Res<{ dir: string }>> => ipcRenderer.invoke('slots:pickDataDir'),
   chronicle: (worldName: string): Promise<Res<{ chronicle: Chronicle | null }>> => ipcRenderer.invoke('slots:chronicle', worldName),
   colors: (): Promise<Res<{ colors: GameColor[] | null }>> => ipcRenderer.invoke('slots:colors'),
+  history: (slot: number): Promise<Res<{ history: WorldHistory }>> => ipcRenderer.invoke('slots:history', slot),
 }
 
 // Everything the window can ask the main process for. Each call is a fixed channel with
@@ -133,6 +136,12 @@ const api = {
   },
 
   slots: slotsApi,
+
+  share: {
+    exportWorld: (slot: number): Promise<Res<{ path: string; name: string }>> => ipcRenderer.invoke('share:export', slot),
+    pick: (): Promise<Res<SharePreview>> => ipcRenderer.invoke('share:pick'),
+    importWorld: (token: string, slot: number, confirmRunning: boolean, useMods: boolean): Promise<Res<{ name: string; profile?: string; snapshot: string | null }>> => ipcRenderer.invoke('share:import', token, slot, confirmRunning, useMods),
+  },
 
   mods: {
     status: (opts?: { refresh?: boolean; checkOnline?: boolean }): Promise<ModsStatusReply> => ipcRenderer.invoke('mods:status', opts),
