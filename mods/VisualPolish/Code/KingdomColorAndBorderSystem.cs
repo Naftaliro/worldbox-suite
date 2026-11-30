@@ -9,6 +9,11 @@ namespace VisualPolish
     public static class KingdomColorAndBorderSystem
     {
         private const float MinDistinctRgbDistance = 95f;
+
+        // Only the biggest kingdoms are kept apart. With more kingdoms than the palette has colors
+        // (easy once every species can found one) a full pass costs kingdoms x kingdoms x palette every
+        // few seconds and keeps reshuffling small kingdoms' colors; capping it keeps both in check.
+        private const int MaxKingdomsKeptDistinct = 64;
         private const float RecolorCheckInterval = 6.0f;
         private const float EnhancedBorderBrightness = 1.65f;
         private const float VanillaBorderBrightness = 1.0f;
@@ -173,6 +178,10 @@ namespace VisualPolish
                     if (cmp != 0) return cmp;
                     return a.id.CompareTo(b.id);
                 });
+                if (active.Count > MaxKingdomsKeptDistinct)
+                {
+                    active.RemoveRange(MaxKingdomsKeptDistinct, active.Count - MaxKingdomsKeptDistinct);
+                }
 
                 int count = active.Count;
                 var colors = new Color32[count];
