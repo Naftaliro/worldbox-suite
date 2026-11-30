@@ -196,9 +196,42 @@
     border-radius: 8px;
     margin-bottom: 8px;
   }
+  /* "the app is out" banner */
+  .app-banner {
+    display: flex; align-items: center; gap: 12px; padding: 10px 20px;
+    background: var(--mantle); border-bottom: 1px solid var(--surface1); color: var(--text); font-size: 13px;
+  }
+  .app-banner strong { color: var(--mauve); }
+  .app-banner a {
+    color: var(--crust); background: var(--mauve); padding: 5px 12px; border-radius: 6px;
+    text-decoration: none; font-weight: 600; white-space: nowrap;
+  }
+  .app-banner a:hover { background: var(--lavender); }
+  .app-banner .grow { flex: 1; }
+  .app-banner button {
+    background: transparent; border: none; color: var(--subtext0); cursor: pointer; font-size: 16px; line-height: 1; padding: 4px 6px;
+  }
+  .app-banner button:hover { color: var(--text); }
+  .app-banner[hidden] { display: none; }
 </style>
 </head>
 <body>
+<div id="app-banner" class="app-banner" role="region" aria-label="WorldBox Studio desktop app">
+  <span class="grow"><strong>WorldBox Studio is now a desktop app.</strong> Mods, save slots with rollback, a map editor and updates that install themselves, no Python or browser window needed.</span>
+  <a href="https://github.com/Naftaliro/worldbox-suite/releases/latest" target="_blank" rel="noopener noreferrer">Download it</a>
+  <button type="button" id="app-banner-close" title="Hide this" aria-label="Hide this">&times;</button>
+</div>
+<script>
+  (function () {
+    var key = 'wbs-app-banner-hidden';
+    var el = document.getElementById('app-banner');
+    try { if (localStorage.getItem(key) === '1') el.hidden = true; } catch (e) {}
+    document.getElementById('app-banner-close').addEventListener('click', function () {
+      el.hidden = true;
+      try { localStorage.setItem(key, '1'); } catch (e) {}
+    });
+  })();
+</script>
 <header>
   <div class="row" style="gap:12px;">
     <h1>WorldBox <span>Studio</span></h1>
