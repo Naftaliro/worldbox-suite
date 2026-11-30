@@ -431,3 +431,13 @@ export function setupSlotsHandlers(getWindow: () => BrowserWindow | null) {
   ipcMain.handle('slots:colors', () => guarded(async () => ({ success: true as const, colors: await gameColors() })))
 }
 
+
+/**
+ * Put a world file into a slot through the slots worker (snapshot first, history database
+ * dropped, one writer at a time). The caller has already run writeGuard. World sharing uses it.
+ */
+export async function importWorldFile(slot: number, file: string): Promise<{ name: string; warnings: number; snapshot: string | null }> {
+  const { savesDir } = await dirs()
+  // run() queues it behind other slot writes and notes it as the app's own write
+  return run<{ name: string; warnings: number; snapshot: string | null }>({ op: 'import', savesDir, slot, file, snapshotsRoot: snapshotsRoot(), keep: keep() })
+}

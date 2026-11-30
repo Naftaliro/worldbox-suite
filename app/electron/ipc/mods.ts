@@ -499,3 +499,65 @@ export function setupModsHandlers(getWindow: () => BrowserWindow | null) {
     return true
   })
 }
+
+// ---------- world sharing (share.ts) ----------
+
+export interface SharedModInfo {
+  uid: string
+  name: string
+  version: string
+  suite: boolean
+}
+
+export interface ShareModsSnapshot {
+  /** the profile bound to the world, if any */
+  profile: { name: string; mods: string[]; builtIn: boolean } | null
+  /** mods switched on right now */
+  enabled: SharedModInfo[]
+}
+
+/** What a shared world should say about mods: its bound profile and what's switched on now */
+export async function shareModsSnapshot(worldKey: string): Promise<ShareModsSnapshot | null> {
+  const d = await deps()
+  if (!d) return null
+  const inv = await discoverMods(d.install)
+  const state = await loadProfiles()
+  const pname = state.worldProfiles[worldKey]
+  const p = pname ? state.profiles.find(x => x.name === pname) : undefined
+  return {
+    profile: p ? { name: p.name, mods: [...p.mods], builtIn: !!p.builtIn } : null,
+    enabled: inv.mods
+      .filter(m => m.enabled && !m.shadowedBy && !m.error)
+      .map(m => ({ uid: m.uid, name: m.decl?.name ?? m.folder, version: m.decl?.version ?? '', suite: m.isSuite })),
+  }
+}
+
+/** The mods switched on right now (uids), or null without a game */
+export async function enabledModUids(): Promise<string[] | null> {
+  const s = await shareModsSnapshot('')
+  return s ? s.enabled.map(m => m.uid) : null
+}
+
+/**
+ * A profile for a world someone shared: the mods they played it with (only those are decided;
+ * the player's other mods stay as they are). A built-in name is used as-is when it exists here.
+ */
+export async function profileFromShare(name: string, mods: string[], worldKey: string | null): Promise<{ success: boolean; profile?: string; message?: string }> {
+  try {
+    const state = await loadProfiles()
+    const builtIn = state.profiles.find(p => p.builtIn && p.name === name)
+    let profileName = builtIn?.name
+    let next = state
+    if (!profileName) {
+      const base = `Shared: ${name}`.slice(0, 60)
+      profileName = base
+      const clean = [...new Set(mods.filter(m => typeof m === 'string' && /^[A-Za-z0-9_.-]{1,120}$/.test(m)))].slice(0, 300)
+      next = { ...state, profiles: [...state.profiles.filter(p => p.name !== base), { name: base, mods: clean, exclusive: false, description: 'From a shared world' }] }
+    }
+    if (worldKey) next = bindWorld(next, worldKey, profileName)
+    await writeProfilesFile(profilesFile(), next)
+    return { success: true, profile: profileName }
+  } catch (e) {
+    return { success: false, message: friendlyError(e) }
+  }
+}

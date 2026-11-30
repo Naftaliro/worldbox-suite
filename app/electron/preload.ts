@@ -7,6 +7,7 @@ import type { MapDocument, MapSource, OpenChoices, PickedFile, SaveRequest, Save
 import type { Catalog } from './ipc/mapEditorCore'
 import type { SlotCard, AutosaveInfo, WorldModel, WorldEdit, SnapshotEntry, SnapshotUsage, SlotsSettings, Chronicle } from './ipc/slotsCore'
 import type { GameColor } from './ipc/gameColors'
+import type { SharePreview } from './ipc/share'
 import type { InstallInfo, LastSession } from './ipc/mods'
 import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
 import type { Diagnostics, ProfilesState } from '../shared/mods'
@@ -132,6 +133,12 @@ const api = {
   },
 
   slots: slotsApi,
+
+  share: {
+    exportWorld: (slot: number): Promise<Res<{ path: string; name: string }>> => ipcRenderer.invoke('share:export', slot),
+    pick: (): Promise<Res<SharePreview>> => ipcRenderer.invoke('share:pick'),
+    importWorld: (token: string, slot: number, confirmRunning: boolean, useMods: boolean): Promise<Res<{ name: string; profile?: string; snapshot: string | null }>> => ipcRenderer.invoke('share:import', token, slot, confirmRunning, useMods),
+  },
 
   mods: {
     status: (opts?: { refresh?: boolean; checkOnline?: boolean }): Promise<ModsStatusReply> => ipcRenderer.invoke('mods:status', opts),
