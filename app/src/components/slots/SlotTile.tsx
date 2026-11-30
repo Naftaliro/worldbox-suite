@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { MoreHorizontal, Pencil, Play, Copy, MoveRight, Download, Upload, History, Trash2, Map as MapIcon, Gamepad2, ImageOff } from 'lucide-react'
 import type { SlotCard } from '../../../electron/ipc/slotsCore'
 import { ageLabel, ago } from './format'
+import { CROWDED_UNITS } from '../../../shared/wbox/constants'
 
 /** Slot or autosave preview, loaded when shown and reloaded when the file changes */
 export function usePreview(kind: 'slot' | 'autosave', key: number | string, version: unknown, enabled = true): string | null {
@@ -54,6 +55,7 @@ export default function SlotTile({ card, inGame, onAction }: { card: SlotCard; i
         <span className="text-xs text-wb-overlay1">Slot {card.slot}</span>
         {inGame && <span className="text-[10px] px-1.5 rounded bg-wb-yellow/15 text-wb-yellow">open in game?</span>}
         {card.modded && <span className="text-[10px] px-1.5 rounded bg-wb-blue/15 text-wb-blue" title={card.modsActive?.join(', ') || 'Saved with mods'}>modded</span>}
+        {card.units !== undefined && card.units >= CROWDED_UNITS && <span className="text-[10px] px-1.5 rounded bg-wb-red/15 text-wb-red" title={`${card.units.toLocaleString()} units: WorldBox may slow down or freeze. Edit it and use Creatures to thin out wild monsters.`}>{Math.round(card.units / 1000)}k units</span>}
         <div className="flex-1" />
         <div className="relative" ref={ref}>
           <button className="btn-ghost p-1" aria-label={`More for slot ${card.slot}`} aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu(v => !v)}><MoreHorizontal size={16} /></button>

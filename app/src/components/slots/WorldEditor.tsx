@@ -1,22 +1,25 @@
 import { useMemo, useState } from 'react'
-import { ArrowLeft, Save, Undo2, Swords, Bird, Trash2, Play, Map as MapIcon, History, Search, Loader2, CheckCircle } from 'lucide-react'
+import { ArrowLeft, Save, Undo2, Swords, Bird, Trash2, Play, Map as MapIcon, History, Search, Loader2, CheckCircle, AlertTriangle, Scissors } from 'lucide-react'
+import { CROWDED_UNITS } from '../../../shared/wbox/constants'
 import type { WorldEdit, WorldModel } from '../../../electron/ipc/slotsCore'
 import type { GameColor } from '../../../electron/ipc/gameColors'
 import ConfirmDialog from '../ConfirmDialog'
 import { useLeaveGuard, useNavHold } from '../../lib/leaveGuard'
-import { applyToModel, atWar, describeEdit, stage } from './draft'
+import { applyToModel, atWar, describeEdit, speciesLabel, stage } from './draft'
 import ColorPicker from './ColorPicker'
 import ChronicleView from './ChronicleView'
 import { ageLabel } from './format'
 import { useWriteAction } from './useWriteAction'
 
-type Tab = 'world' | 'kingdoms' | 'cities' | 'wars' | 'chronicle'
+export type EditorTab = 'world' | 'kingdoms' | 'cities' | 'wars' | 'creatures' | 'chronicle'
+type Tab = EditorTab
 type Profile = { name: string; description: string; builtIn: boolean }
 
 // Edit one save slot's world. Changes are staged and saved together (one snapshot, one write);
 // leaving with unsaved changes asks first.
-export default function WorldEditor({ base, colors, profiles, profile, onSaved, onBack, onPlay, onOpenMap, onRollback, onBind }: {
+export default function WorldEditor({ base, colors, profiles, profile, onSaved, onBack, onPlay, onOpenMap, onRollback, onBind, initialTab }: {
   base: WorldModel
+  initialTab?: EditorTab
   colors: GameColor[] | null
   profiles: Profile[]
   profile: string | null
@@ -27,7 +30,7 @@ export default function WorldEditor({ base, colors, profiles, profile, onSaved, 
   onRollback: () => void
   onBind: (name: string | null) => void
 }) {
-  const [tab, setTab] = useState<Tab>('world')
+  const [tab, setTab] = useState<Tab>(initialTab ?? (base.units >= CROWDED_UNITS ? 'creatures' : 'world'))
   const [edits, setEdits] = useState<WorldEdit[]>([])
   const [saving, setSaving] = useState(false)
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
@@ -61,6 +64,7 @@ export default function WorldEditor({ base, colors, profiles, profile, onSaved, 
     { id: 'kingdoms', label: `Kingdoms (${m.kingdoms.length})` },
     { id: 'cities', label: `Cities (${m.cities.length})` },
     { id: 'wars', label: `Wars (${m.wars.filter(w => w.active).length} active)` },
+    { id: 'creatures', label: `Creatures (${m.units.toLocaleString()})` },
     { id: 'chronicle', label: 'Chronicle' },
   ]
 
@@ -89,6 +93,7 @@ export default function WorldEditor({ base, colors, profiles, profile, onSaved, 
         {tab === 'kingdoms' && <KingdomsTab m={m} colors={colors} add={add} onRemove={(id, name) => { setRemoveUnits('release'); setRemoving({ id, name }) }} />}
         {tab === 'cities' && <CitiesTab m={m} add={add} />}
         {tab === 'wars' && <WarsTab m={m} add={add} />}
+        {tab === 'creatures' && <CreaturesTab m={m} base={base} add={add} />}
         {tab === 'chronicle' && <ChronicleView worldName={base.name} />}
       </div>
 
@@ -325,6 +330,76 @@ function WarsTab({ m, add }: { m: WorldModel; add: (e: WorldEdit) => void }) {
           </ul>
         </details>
       )}
+    </div>
+  )
+}
+
+const DEFAULT_KEEP = 100
+
+// Units per species, wild ones apart. WorldBox's soulborne monsters (demons, fire elementals) breed
+// every time they attack, with no cap when they're wild, and can bury a world in hundreds of
+// thousands of units. Thinning keeps the oldest few of a species and removes the rest.
+function CreaturesTab({ m, base, add }: { m: WorldModel; base: WorldModel; add: (e: WorldEdit) => void }) {
+  const [keep, setKeep] = useState<Record<string, number>>({})
+  const [q, setQ] = useState('')
+  const wildTotal = m.creatures.reduce((a, c) => a + c.wild, 0)
+  const crowded = m.units >= CROWDED_UNITS
+  const runaway = m.creatures.filter(c => c.wild > DEFAULT_KEEP * 10)
+  const rows = m.creatures.filter(c => !q || speciesLabel(c.species).includes(q.toLowerCase()))
+  const keepFor = (s: string) => keep[s] ?? DEFAULT_KEEP
+  return (
+    <div className="max-w-3xl space-y-5">
+      <div className={`card p-4 flex items-start gap-3 ${crowded ? 'border-wb-red/40' : ''}`}>
+        {crowded && <AlertTriangle size={18} className="text-wb-red flex-shrink-0 mt-0.5" />}
+        <div className="flex-1 text-sm">
+          <div className="text-wb-text font-medium">{m.units.toLocaleString()} units · {wildTotal.toLocaleString()} of them wild</div>
+          <p className="text-xs text-wb-subtext0 mt-1">
+            {crowded
+              ? 'This many units can slow WorldBox to a crawl or freeze it. Wild monsters like demons and fire elementals breed every time they attack and nothing caps them, so they are usually the cause.'
+              : 'Wild means in no kingdom, city or army. Thinning keeps the oldest of a species and removes the rest; kingdoms, cities, armies and boats are never touched.'}
+          </p>
+        </div>
+        {runaway.length > 0 && (
+          <button className="btn-primary flex-shrink-0" onClick={() => { for (const c of runaway) add({ op: 'thinCreatures', species: c.species, keep: DEFAULT_KEEP }) }}
+            title={runaway.map(c => `${speciesLabel(c.species)}: ${c.wild.toLocaleString()} -> ${DEFAULT_KEEP}`).join(', ')}>
+            <Scissors size={14} /> Thin {runaway.length === 1 ? speciesLabel(runaway[0].species) : `${runaway.length} runaway species`} to {DEFAULT_KEEP}
+          </button>
+        )}
+      </div>
+
+      <div className="relative w-64"><Search size={13} className="absolute left-2.5 top-2.5 text-wb-overlay1" /><input className="input pl-8 py-1.5" placeholder="Find a species" value={q} onChange={e => setQ(e.target.value)} aria-label="Find a species" /></div>
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left text-xs text-wb-overlay1 uppercase tracking-wide">
+            <th className="font-medium py-2">Species</th><th className="font-medium text-right">Wild</th><th className="font-medium text-right">In kingdoms</th><th className="font-medium text-right pr-4">Total</th><th className="font-medium">Thin out wild ones</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.slice(0, 300).map(c => {
+            const was = base.creatures.find(b => b.species === c.species)?.wild ?? c.wild
+            return (
+              <tr key={c.species} className="border-t border-wb-surface0">
+                <td className="py-1.5 text-wb-text">{speciesLabel(c.species)}</td>
+                <td className={`text-right ${c.wild !== was ? 'text-wb-mauve' : c.wild > DEFAULT_KEEP * 10 ? 'text-wb-red' : ''}`}>{c.wild.toLocaleString()}</td>
+                <td className="text-right text-wb-subtext0">{c.inKingdoms.toLocaleString()}</td>
+                <td className="text-right text-wb-subtext0 pr-4">{c.total.toLocaleString()}</td>
+                <td>
+                  {c.wild > 0 ? (
+                    <div className="flex items-center gap-2">
+                      <span className="text-xs text-wb-overlay1">keep</span>
+                      <input type="number" min={0} max={1000000} className="input py-1 w-24" aria-label={`Wild ${speciesLabel(c.species)} to keep`} value={keepFor(c.species)}
+                        onChange={e => setKeep(k => ({ ...k, [c.species]: Math.max(0, Math.min(1000000, Math.floor(Number(e.target.value) || 0))) }))} />
+                      <button className="btn-outline py-1" disabled={c.wild <= keepFor(c.species)} onClick={() => add({ op: 'thinCreatures', species: c.species, keep: keepFor(c.species) })}><Scissors size={13} /> Thin</button>
+                      <button className="btn-ghost p-1.5 hover:text-wb-red" title={`Remove all wild ${speciesLabel(c.species)}`} aria-label={`Remove all wild ${speciesLabel(c.species)}`} onClick={() => add({ op: 'thinCreatures', species: c.species, keep: 0 })}><Trash2 size={14} /></button>
+                    </div>
+                  ) : <span className="text-xs text-wb-overlay1">none wild</span>}
+                </td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+      {rows.length > 300 && <p className="text-xs text-wb-overlay1">Showing 300 of {rows.length}; search to narrow it down.</p>}
     </div>
   )
 }

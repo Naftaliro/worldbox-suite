@@ -6,7 +6,8 @@ import SlotTile, { type SlotAction } from '../components/slots/SlotTile'
 import AutosaveList from '../components/slots/AutosaveList'
 import SlotPickerDialog from '../components/slots/SlotPickerDialog'
 import RollbackDialog from '../components/slots/RollbackDialog'
-import WorldEditor from '../components/slots/WorldEditor'
+import WorldEditor, { type EditorTab } from '../components/slots/WorldEditor'
+import { useSlotsTarget } from '../lib/slotsTarget'
 import { useWriteAction } from '../components/slots/useWriteAction'
 import { formatBytes } from '../components/slots/format'
 import { useAppStore } from '../store/useAppStore'
@@ -25,6 +26,9 @@ export default function SaveSlots() {
   const [loadError, setLoadError] = useState('')
   const [tab, setTab] = useState<'slots' | 'autosaves'>('slots')
   const [editor, setEditor] = useState<WorldModel | null>(null)
+  const [editorTab, setEditorTab] = useState<EditorTab | undefined>(undefined)
+  // an autosave Diagnostics sent us to: restoring it opens the slot on Creatures
+  const [rescue, setRescue] = useState<string | null>(null)
   const [opening, setOpening] = useState<number | null>(null)
   const [picker, setPicker] = useState<Picker | null>(null)
   const [rollback, setRollback] = useState<{ slot: number; name: string } | null>(null)
@@ -49,6 +53,9 @@ export default function SaveSlots() {
   const loadProfiles = useCallback(async () => { await refreshModsList().catch(() => undefined) }, [])
 
   useEffect(() => {
+    const t = useSlotsTarget.getState().take()
+    if (t && 'slot' in t) void openSlot(t.slot, t.tab)
+    else if (t) { setTab('autosaves'); setRescue(t.autosaveId) }
     void load()
     void loadProfiles()
     window.electronAPI.slots.colors().then(r => { if (r.success) setColors(r.colors) }).catch(() => undefined)
@@ -78,12 +85,12 @@ export default function SaveSlots() {
     }
   }
 
-  const openSlot = async (slot: number) => {
+  const openSlot = async (slot: number, initialTab?: EditorTab) => {
     setOpening(slot)
     setNotice(null)
     const res = await window.electronAPI.slots.open(slot)
     setOpening(null)
-    if (res.success) setEditor(res.model)
+    if (res.success) { setEditorTab(initialTab); setEditor(res.model) }
     else say(false, res.message)
   }
 
@@ -154,7 +161,8 @@ export default function SaveSlots() {
       const a = p.mode === 'autosave' ? p.autosave : null
       const id = a?.id
       if (!id) return
-      await doWrite('Restoring the autosave', confirm => window.electronAPI.slots.restoreAutosave(id, target, confirm), `Put the autosave of ${a.name} into slot ${target}.`)
+      const ok = await doWrite('Restoring the autosave', confirm => window.electronAPI.slots.restoreAutosave(id, target, confirm), `Put the autosave of ${a.name} into slot ${target}.`)
+      if (ok && rescue === id) { setRescue(null); void openSlot(target, 'creatures') }
     }
   }
 
@@ -171,6 +179,7 @@ export default function SaveSlots() {
         <WorldEditor
           key={`${editor.slot}-${editor.modifiedMs}`}
           base={editor}
+          initialTab={editorTab}
           colors={colors}
           profiles={profiles}
           profile={prof}
@@ -242,8 +251,12 @@ export default function SaveSlots() {
       {listing && tab === 'autosaves' && (
         <>
           {autosaveFor !== null && <p className="text-sm text-wb-mauve mb-3">Pick the autosave to put into slot {autosaveFor}.</p>}
+          {rescue && autosaveFor === null && listing.autosaves.some(a => a.id === rescue) && (
+            <p className="text-sm text-wb-mauve mb-3">Restore the highlighted autosave into a free slot. It then opens on Creatures, where you can thin out the wild monsters before playing it again.</p>
+          )}
           <AutosaveList
             autosaves={listing.autosaves}
+            highlight={rescue}
             onRestore={a => {
               if (autosaveFor !== null) {
                 const target = autosaveFor

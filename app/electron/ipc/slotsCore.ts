@@ -71,6 +71,8 @@ export interface SlotCard extends SlotInfo {
   age?: string
   kingdoms?: number
   cities?: number
+  /** Every unit in the world, animals and monsters included (map.meta "units") */
+  units?: number
   modsActive?: string[]
   /** Mod profile this world is bound to */
   profile?: string
@@ -80,10 +82,11 @@ export interface SlotCard extends SlotInfo {
 
 export const slotWorldKey = (slot: number) => `slot:${slotFolderName(slot)}`
 
-function metaExtras(meta: MapMeta | null): Pick<SlotCard, 'year' | 'age' | 'kingdoms' | 'cities' | 'modsActive'> {
+function metaExtras(meta: MapMeta | null): Pick<SlotCard, 'year' | 'age' | 'kingdoms' | 'cities' | 'units' | 'modsActive'> {
   if (!meta) return {}
   const s = (meta.mapStats ?? {}) as Record<string, unknown>
-  const out: Pick<SlotCard, 'year' | 'age' | 'kingdoms' | 'cities' | 'modsActive'> = {}
+  const out: Pick<SlotCard, 'year' | 'age' | 'kingdoms' | 'cities' | 'units' | 'modsActive'> = {}
+  if (typeof meta.units === 'number') out.units = meta.units
   if (typeof s.history_current_year === 'number') out.year = s.history_current_year
   if (typeof s.world_age_id === 'string') out.age = s.world_age_id
   out.kingdoms = Number(meta.kingdoms ?? 0) || 0
@@ -133,6 +136,7 @@ export interface AutosaveInfo {
   population?: number
   year?: number
   age?: string
+  units?: number
   bytes: number
   hasPreview: boolean
 }
@@ -172,6 +176,7 @@ export function listAutosaves(autosavesDir: string): AutosaveInfo[] {
       const x = metaExtras(m)
       info.year = x.year
       info.age = x.age
+      info.units = x.units
     } catch {
       // no readable map.meta; the folder name still dates it
     }
@@ -372,8 +377,7 @@ export function applyEdits(data: SaveData, edits: WorldEdit[]): string[] {
 
 const SPECIES_ID = /^[a-z0-9_]{1,64}$/
 
-/** Past this many units a world starts to struggle; the slot card warns and the editor suggests thinning */
-export const CROWDED_UNITS = 20000
+export { CROWDED_UNITS } from '../../shared/wbox/constants'
 
 type ActorRec = Record<string, unknown>
 

@@ -82,3 +82,9 @@ export const SUMMED_STATS = [
 
 /** Highest save format this library understands. The game refuses saveVersion < 16 ("15 is not supported"). */
 export const SUPPORTED_SAVE_VERSION = 17
+
+/**
+ * Past this many units (map.meta "units") a world starts to struggle and can freeze the game:
+ * slot cards warn and the world editor suggests thinning out wild creatures.
+ */
+export const CROWDED_UNITS = 20000
