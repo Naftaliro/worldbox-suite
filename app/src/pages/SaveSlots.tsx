@@ -177,7 +177,8 @@ export default function SaveSlots() {
     return (
       <>
         <WorldEditor
-          key={`${editor.slot}-${editor.modifiedMs}`}
+          // by slot only: a save hands the editor a new model, and remounting would drop its "Saved." message
+          key={editor.slot}
           base={editor}
           initialTab={editorTab}
           colors={colors}
