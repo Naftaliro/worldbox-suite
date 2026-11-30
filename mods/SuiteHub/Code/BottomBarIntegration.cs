@@ -44,6 +44,7 @@ namespace SuiteHub
                 Sprite iconDistinctColors = LoadButtonSprite(Path.Combine(resDir, "btn_distinct_colors.png")) ?? iconAlwaysDay;
                 Sprite iconHdZoom         = LoadButtonSprite(Path.Combine(resDir, "btn_hd_zoom.png")) ?? iconAlwaysDay;
                 Sprite iconWarTicker      = LoadButtonSprite(Path.Combine(resDir, "btn_war_ticker.png")) ?? iconWar;
+                Sprite iconWorldTv        = LoadButtonSprite(Path.Combine(resDir, "btn_world_tv.png")) ?? iconHdZoom;
                 Sprite iconDispatchSpy    = LoadButtonSprite(Path.Combine(resDir, "btn_dispatch_spy.png")) ?? iconWar;
                 Sprite iconSpeciesPanel   = LoadButtonSprite(Path.Combine(resDir, "btn_species_panel.png")) ?? iconApex;
                 Sprite iconChron          = LoadButtonSprite(Path.Combine(resDir, "btn_chronicle.png")) ?? tabIcon;
@@ -254,6 +255,10 @@ namespace SuiteHub
                     AddToggle(rulesTab, "r_core", "suite_tog_hd_zoom", iconHdZoom,
                         () => Main.GetCompanionState("VisualPolish.Main", "hd_zoom"),
                         () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleExtendedHdZoom"));
+
+                    AddToggle(rulesTab, "r_core", "suite_tog_world_tv", iconWorldTv,
+                        () => Main.GetCompanionState("VisualPolish.Main", "world_tv"),
+                        () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleWorldTv"));
 
                     AddToggle(rulesTab, "r_core", "suite_tog_war_ticker", iconWarTicker,
                         () => WarTickerOverlay.Visible,
