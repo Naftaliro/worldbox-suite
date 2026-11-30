@@ -25,5 +25,5 @@ export {
 export { stitchWorlds, verifySave, computePlacements, type StitchOptions, type StitchLayout, type DiplomacyPreset } from './stitch'
 export { TEMPLATE_SPECS, TEMPLATE_TILES, TEMPLATE_CHUNKS, generateTemplateWorld, isTemplateId, listTemplates, assembleBlankSave, type TemplateSpec } from './templates'
 export { PyRandom } from './pycompat'
-// export * from './edit'
-// export * from './slots'
+export * from './edit'
+export * from './slots'
