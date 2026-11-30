@@ -27,6 +27,11 @@ namespace ModernAge
 
         private static readonly Dictionary<long, float> AegisCooldowns = new Dictionary<long, float>();
 
+        public static void ResetWorldState()
+        {
+            AegisCooldowns.Clear();
+        }
+
         public static EquipmentAsset GetWeapon(Actor a)
         {
             if (a?.equipment == null) return null;
@@ -133,6 +138,16 @@ namespace ModernAge
 
         private static Texture2D _radarTex;
         private static GUIStyle _radarLabelStyle;
+
+        /// <summary>
+        /// Forget the previous world: kingdom and actor ids start over in every loaded or generated
+        /// world, so leftover tech tiers would hand tanks and jets to unrelated medieval kingdoms.
+        /// </summary>
+        public static void ResetWorldState()
+        {
+            States.Clear();
+            ModernCombatPatches.ResetWorldState();
+        }
 
         private static bool EnsureGrandWarfareBridge()
         {
@@ -531,6 +546,25 @@ namespace ModernAge
 
                 GUI.DrawTexture(new Rect(sx - rPx, sy - rPx, rPx * 2f, rPx * 2f), _radarTex);
                 GUI.Label(new Rect(sx - 80f, sy - rPx - 14f, 160f, 16f), $"RADAR SAM ({k.name})", _radarLabelStyle);
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MapBox))]
+    public static class WorldResetPatches
+    {
+        // Loading a save and generating a world both queue MapBox.clearWorld
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.clearWorld))]
+        private static void ClearWorldPostfix()
+        {
+            try
+            {
+                GeopoliticsAndTradeSystem.ResetWorldState();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[ModernAge] World reset skipped: {e.Message}");
             }
         }
     }
