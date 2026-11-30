@@ -25,7 +25,7 @@ namespace ApexFactions
     }
 
     [HarmonyPatch]
-    public static class SpeciesPersonalityRegistry
+    public static partial class SpeciesPersonalityRegistry
     {
         public const string OpinionPenguinPactId = "suite_penguin_tux_pact";
         public const string OpinionSpeciesTempId = "suite_species_temperament";
@@ -51,8 +51,15 @@ namespace ApexFactions
         private static bool _opinionLocalesRegistered;
 
         public static readonly List<string> AllSpeciesIds = new List<string>(30);
+        private static readonly HashSet<string> AnimalSpeciesSet = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         public static readonly Dictionary<string, SpeciesProfile> Profiles =
             new Dictionary<string, SpeciesProfile>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>One of the 30 normal animal species (not a Living Kingdoms creature)</summary>
+        public static bool IsAnimalSpecies(string speciesId)
+        {
+            return !string.IsNullOrEmpty(speciesId) && AnimalSpeciesSet.Contains(NormalizeSpecies(speciesId));
+        }
 
         static SpeciesPersonalityRegistry()
         {
@@ -458,11 +465,14 @@ namespace ApexFactions
                 SubspeciesTraits = new[] { "amphibia" },
                 CultureTraits = new[] { "join_or_die", "xenophobic" }
             });
+
+            RegisterCreatureProfiles();
         }
 
         private static void Register(SpeciesProfile profile)
         {
             AllSpeciesIds.Add(profile.Id);
+            AnimalSpeciesSet.Add(profile.Id);
             Profiles[profile.Id] = profile;
         }
 
@@ -477,7 +487,10 @@ namespace ApexFactions
         public static bool TryGetProfile(string speciesId, out SpeciesProfile profile)
         {
             string norm = NormalizeSpecies(speciesId);
-            return Profiles.TryGetValue(norm, out profile);
+            if (Profiles.TryGetValue(norm, out profile)) return true;
+            // creature variants share one profile (fire_elemental_horse -> fire_elemental, ...)
+            string alias = CreatureProfileAlias(norm);
+            return alias != null && Profiles.TryGetValue(alias, out profile);
         }
 
         public static string GetKingdomSpecies(Kingdom k)

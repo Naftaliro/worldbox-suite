@@ -22,6 +22,14 @@ namespace ApexFactions
         private static bool _localesRegistered;
         private static float _scanTimer;
 
+        public static void ResetWorldState()
+        {
+            AlienKillsByKingdom.Clear();
+            IsAlienThreatActive = false;
+            ActiveAlienUnits = 0;
+            _scanTimer = 0f;
+        }
+
         public static void EnsureOpinionRegistered()
         {
             if (!_localesRegistered && LocalizedTextManager.instance != null)
@@ -92,38 +100,13 @@ namespace ApexFactions
             var world = MapBox.instance;
             if (world == null) return;
 
-            bool alienKingdomFound = false;
-            if (world.kingdoms != null)
-            {
-                var kingdoms = new List<Kingdom>(world.kingdoms);
-                for (int i = 0; i < kingdoms.Count; i++)
-                {
-                    Kingdom k = kingdoms[i];
-                    if (k != null && k.isAlive() && k.isCiv() && IsAlienKingdom(k))
-                    {
-                        alienKingdomFound = true;
-                        break;
-                    }
-                }
-            }
+            // An invasion is wild aliens and UFOs. A settled alien kingdom is a neighbour like any other:
+            // counting it kept the coalition (no wars anywhere) switched on for as long as it lived.
+            int invaders = CountInvaders("alien") + CountInvaders("UFO");
 
-            int alienUnits = 0;
-            if (world.units?.units_only_alive != null)
-            {
-                var alive = new List<Actor>(world.units.units_only_alive);
-                for (int i = 0; i < alive.Count; i++)
-                {
-                    Actor u = alive[i];
-                    if (u != null && u.isAlive() && IsAlienOrUfoActor(u))
-                    {
-                        alienUnits++;
-                    }
-                }
-            }
-
-            ActiveAlienUnits = alienUnits;
+            ActiveAlienUnits = invaders;
             bool wasActive = IsAlienThreatActive;
-            IsAlienThreatActive = alienKingdomFound || alienUnits >= 2;
+            IsAlienThreatActive = invaders >= 2;
 
             if (!wasActive && IsAlienThreatActive)
             {
@@ -290,6 +273,20 @@ namespace ApexFactions
             catch { }
         }
 
+        private static int CountInvaders(string assetId)
+        {
+            var units = AssetManager.actor_library?.get(assetId)?.units;
+            if (units == null || units.Count == 0) return 0;
+            int n = 0;
+            foreach (Actor u in units)
+            {
+                if (u == null || !u.isAlive()) continue;
+                if (u.kingdom != null && u.kingdom.isCiv()) continue; // settled, not invading
+                n++;
+            }
+            return n;
+        }
+
         public static bool IsAlienKingdom(Kingdom k)
         {
             if (k == null) return false;
@@ -305,7 +302,8 @@ namespace ApexFactions
             string id = a.asset?.id;
             if (!string.IsNullOrEmpty(id))
             {
-                if (id == "alien" || id == "civ_alien" || id == "ufo") return true;
+                // the game's UFO asset id is upper case
+                if (id == "alien" || id == "civ_alien" || string.Equals(id, "ufo", StringComparison.OrdinalIgnoreCase)) return true;
             }
             return a.kingdom != null && IsAlienKingdom(a.kingdom);
         }

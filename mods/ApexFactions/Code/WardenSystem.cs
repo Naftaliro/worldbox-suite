@@ -40,6 +40,17 @@ namespace ApexFactions
         private static Actor _pendingWardenLeader;
         private static float _pendingWardenTimer;
 
+        public static void ResetWorldState()
+        {
+            WardenKingdomIds.Clear();
+            ActiveRetaliations.Clear();
+            AggressorStrikes.Clear();
+            _activeRetaliationWardenIds.Clear();
+            _pendingWardenSpawnTile = null;
+            _pendingWardenLeader = null;
+            _pendingWardenTimer = 0f;
+        }
+
         public static bool IsWardenKingdom(Kingdom k)
         {
             if (k == null) return false;
@@ -267,11 +278,12 @@ namespace ApexFactions
                 }
             }
 
-            // If a Warden's city rebelled or was captured by a non-Warden kingdom, let them step out cleanly on tick
-            var aliveUnitsRaw = world.units?.units_only_alive;
-            if (aliveUnitsRaw != null && aliveUnitsRaw.Count > 0)
+            // If a Warden's city rebelled or was captured by a non-Warden kingdom, let them step out cleanly on tick.
+            // Only Wardens are looked at (the asset's own unit list), not every unit in the world.
+            var wardenUnits = AssetManager.actor_library?.get(WardenSpeciesRegistry.WardenAssetId)?.units;
+            if (wardenUnits != null && wardenUnits.Count > 0)
             {
-                var aliveUnits = new List<Actor>(aliveUnitsRaw);
+                var aliveUnits = new List<Actor>(wardenUnits);
                 for (int i = 0; i < aliveUnits.Count; i++)
                 {
                     Actor u = aliveUnits[i];
