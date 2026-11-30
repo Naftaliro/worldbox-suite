@@ -25,7 +25,12 @@ namespace ApexFactions
         private float _wildTimer = 0f;
         private float _thiefRaidTimer = 0f;
         private float _snakeBetrayalTimer = 0f;
+        private float _livingTimer = 0f;
+        private float _musterTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
+        private object _lastWorldStats;
+        private double _lastWorldTime = -1;
+        private Vector2 _creatureScroll;
 
         private Rect _windowRect = new Rect(640, 200, 420, 500);
         private Vector2 _rulesScroll;
@@ -50,6 +55,10 @@ namespace ApexFactions
             WardenSpeciesRegistry.EnsureRegistered();
             SpeciesPersonalityRegistry.EnsureOpinionsRegistered();
             AlienThreatSystem.EnsureOpinionRegistered();
+            // creature kingdom assets must exist before a world with creature kingdoms loads
+            LivingKingdomsSystem.EnsureCatalog();
+            try { MapBox.on_world_loaded = (Action)Delegate.Combine(MapBox.on_world_loaded, new Action(ResetWorldState)); }
+            catch (Exception e) { Debug.LogWarning($"[ApexFactions] Could not watch world loads: {e.Message}"); }
 
             try
             {
@@ -60,6 +69,32 @@ namespace ApexFactions
             catch (Exception e)
             {
                 Debug.LogError($"[ApexFactions] Init failed: {e}");
+            }
+        }
+
+        public static void SaveSettings()
+        {
+            if (Instance == null || Settings == null || Instance._declare == null) return;
+            Settings.Save(Instance._declare.FolderPath);
+        }
+
+        /// <summary>
+        /// Kingdom ids start over in every world, so per-world memory (Warden kingdoms, grudges,
+        /// retaliations, war notes, alien kills) must not carry over to the next world loaded.
+        /// </summary>
+        public static void ResetWorldState()
+        {
+            try
+            {
+                WardenSystem.ResetWorldState();
+                AlienThreatSystem.ResetWorldState();
+                SpeciesPersonalityRegistry.SpeciesWarReasons.Clear();
+                WildSovereigntySystem.ActiveDomains.Clear();
+                LivingKingdomsSystem.ResetWorldState();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[ApexFactions] World reset skipped: {e.Message}");
             }
         }
 
@@ -102,6 +137,9 @@ namespace ApexFactions
                     return Settings.ShowFeralDomainRings;
                 case "alien_defense":
                     return Settings.EnableAlienCountermeasures;
+                case "living_kingdoms":
+                case "creature_kingdoms":
+                    return Settings.EnableLivingKingdoms;
                 default:
                     return false;
             }
@@ -160,6 +198,22 @@ namespace ApexFactions
             string msg = $"Auto Animal Kingdoms: {(Settings.AutoFoundAnimalKingdoms ? "ON" : "OFF")}";
             _status = msg;
             return msg;
+        }
+
+        public string ToggleLivingKingdoms()
+        {
+            if (Settings == null) return "Config not ready.";
+            Settings.EnableLivingKingdoms = !Settings.EnableLivingKingdoms;
+            Settings.Save(_declare.FolderPath);
+            string msg = $"Living Kingdoms (every creature can found a kingdom): {(Settings.EnableLivingKingdoms ? "ON" : "OFF")}";
+            _status = msg;
+            return msg;
+        }
+
+        public string AwakenAllCreatures()
+        {
+            int n = LivingKingdomsSystem.AwakenAllCreatures();
+            return n > 0 ? $"Awakened {n} creature subspecies into sapience!" : "No wild creature subspecies to awaken.";
         }
 
         public string ToggleSnakeMode()
@@ -223,6 +277,8 @@ namespace ApexFactions
                 WardenSpeciesRegistry.EnsureRegistered();
                 SpeciesPersonalityRegistry.EnsureOpinionsRegistered();
                 AlienThreatSystem.EnsureOpinionRegistered();
+                LivingKingdomsSystem.EnsureCatalog();
+                DetectWorldChange();
 
                 if (Config.paused) return;
 
@@ -252,6 +308,20 @@ namespace ApexFactions
                     SyncRunners();
                 }
 
+                _livingTimer += dt;
+                if (_livingTimer >= 4.0f)
+                {
+                    _livingTimer = 0f;
+                    LivingKingdomsSystem.Scan();
+                }
+
+                _musterTimer += dt;
+                if (_musterTimer >= 10.0f)
+                {
+                    _musterTimer = 0f;
+                    LivingKingdomsSystem.MusterKin();
+                }
+
                 _thiefRaidTimer += dt;
                 if (_thiefRaidTimer >= 27.0f)
                 {
@@ -275,6 +345,21 @@ namespace ApexFactions
                     Debug.LogWarning($"[ApexFactions] Update tick exception: {e.Message}");
                 }
             }
+        }
+
+        // Backup for worlds loaded or generated without on_world_loaded firing: a new MapStats object,
+        // or world time running backwards, means a different world
+        private void DetectWorldChange()
+        {
+            var world = MapBox.instance;
+            if (world == null) return;
+            object stats = world.map_stats;
+            double t = world.getCurWorldTime();
+            bool changed = (_lastWorldStats != null && !ReferenceEquals(stats, _lastWorldStats)) ||
+                           (_lastWorldTime >= 0 && t + 1.0 < _lastWorldTime);
+            _lastWorldStats = stats;
+            _lastWorldTime = t;
+            if (changed) ResetWorldState();
         }
 
         private void DrawPanelGui()
@@ -305,6 +390,13 @@ namespace ApexFactions
             {
                 _activeTab = 1;
             }
+            if (GameUiStyle.ToggleButton(
+                "Living Kingdoms",
+                _activeTab == 2,
+                "Living Kingdoms|Demons, mages, cold ones, fire elementals, fairies, angels, ghosts, bandits and every other creature can found kingdoms."))
+            {
+                _activeTab = 2;
+            }
             GUILayout.EndHorizontal();
 
             GUILayout.Space(4);
@@ -313,9 +405,13 @@ namespace ApexFactions
             {
                 DrawWardensAndRulesTab();
             }
-            else
+            else if (_activeTab == 1)
             {
                 DrawSpeciesManagerTab();
+            }
+            else
+            {
+                DrawLivingKingdomsTab();
             }
 
             if (!string.IsNullOrEmpty(_status))
@@ -571,6 +667,86 @@ namespace ApexFactions
             GUILayout.EndScrollView();
         }
 
+        private void DrawLivingKingdomsTab()
+        {
+            LivingKingdomsSystem.EnsureCatalog();
+            int living = LivingKingdomsSystem.CountLivingKingdoms(MapBox.instance);
+            GameUiStyle.Label(
+                $"Living Kingdoms ({living}/{Settings.MaxLivingKingdoms} creature kingdoms)",
+                "Living Kingdoms|Every creature with a species of its own can found a kingdom. Packs found one when enough gather on free land; lone mages, necromancers and druids found one once old or battle-hardened.",
+                isHeader: true);
+
+            if (GameUiStyle.ToggleButton(
+                $"Creatures Found Kingdoms: {(Settings.EnableLivingKingdoms ? "ON" : "OFF")}",
+                Settings.EnableLivingKingdoms,
+                "Living Kingdoms|Turn creature kingdom founding on or off. Existing kingdoms stay."))
+            {
+                ToggleLivingKingdoms();
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Kin Muster: {(Settings.KinMuster ? "ON" : "OFF")}",
+                Settings.KinMuster,
+                "Kin Muster|Wild kin near a creature or animal city join it while it has free housing, so they breed under its population limit instead of without one."))
+            {
+                Settings.KinMuster = !Settings.KinMuster;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Solitary Ascension: {(Settings.SolitaryAscension ? "ON" : "OFF")}",
+                Settings.SolitaryAscension,
+                $"Solitary Ascension|A lone mage, necromancer, druid or plague doctor founds a kingdom (with {Settings.SolitaryFollowers} followers) once {Settings.SolitaryAscensionAgeYears}+ years old or after {Settings.SolitaryAscensionKills}+ kills."))
+            {
+                Settings.SolitaryAscension = !Settings.SolitaryAscension;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            float nextPack = GameUiStyle.SliderRow(
+                $"Pack Size to Found: {Settings.CreatureClusterSize} creatures",
+                Settings.CreatureClusterSize,
+                3f,
+                25f,
+                "Pack Size|How many creatures of one kind must gather on free land to found a kingdom.");
+            int roundedPack = Mathf.Clamp(Mathf.RoundToInt(nextPack), 3, 25);
+            if (roundedPack != Settings.CreatureClusterSize)
+            {
+                Settings.CreatureClusterSize = roundedPack;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            if (GameUiStyle.Button(
+                "Awaken All Creatures",
+                "Awaken Every Creature|Makes every allowed creature species on the map sapient right away; they settle and found kingdoms on their own."))
+            {
+                _status = AwakenAllCreatures();
+            }
+
+            GUILayout.Space(4);
+            _creatureScroll = GUILayout.BeginScrollView(_creatureScroll, GUILayout.Height(240));
+            var catalog = LivingKingdomsSystem.Catalog;
+            for (int i = 0; i < catalog.Count; i++)
+            {
+                CreatureEntry e = catalog[i];
+                bool allowed = Settings.CreatureAllowed != null && Settings.CreatureAllowed.TryGetValue(e.Id, out bool a) && a;
+                string kind = e.Kind == CreatureKind.Solitary ? "lone founder" : "pack";
+                SpeciesProfile prof;
+                string arch = SpeciesPersonalityRegistry.TryGetProfile(e.Id, out prof) ? SpeciesPersonalityRegistry.GetEffectiveArchetypeTitle(prof) : "";
+                string tip = $"{LivingKingdomsSystem.PrettyName(e.Id)}|{(prof != null ? prof.Description : "Can found its own kingdom.")}|{kind}{(e.ClonedKingdom ? " - kingdom added by ApexFactions" : "")}";
+
+                GUILayout.BeginHorizontal();
+                if (GameUiStyle.ToggleButton(allowed ? "ON" : "OFF", allowed, tip, GUILayout.Width(44)))
+                {
+                    Settings.CreatureAllowed[e.Id] = !allowed;
+                    Settings.Save(_declare.FolderPath);
+                    _status = $"{LivingKingdomsSystem.PrettyName(e.Id)} kingdoms: {(!allowed ? "ON" : "OFF")}";
+                }
+                GameUiStyle.Label($"{LivingKingdomsSystem.PrettyName(e.Id)}{(string.IsNullOrEmpty(arch) ? "" : " - " + arch)} ({kind})", tip);
+                GUILayout.EndHorizontal();
+            }
+            GUILayout.EndScrollView();
+        }
+
         private struct ActiveAnimalKingdomInfo
         {
             public string KingdomName;
@@ -591,7 +767,7 @@ namespace ApexFactions
                 Kingdom k = kingdoms[i];
                 if (k == null || !k.isAlive() || !k.isCiv()) continue;
                 string sp = SpeciesPersonalityRegistry.GetKingdomSpecies(k);
-                if (SpeciesPersonalityRegistry.TryGetProfile(sp, out var prof))
+                if (SpeciesPersonalityRegistry.IsAnimalSpecies(sp) && SpeciesPersonalityRegistry.TryGetProfile(sp, out var prof))
                 {
                     result.Add(new ActiveAnimalKingdomInfo
                     {
