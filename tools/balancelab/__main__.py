@@ -40,6 +40,10 @@ def main(argv: list[str] | None = None) -> int:
     rs.add_argument("backup", type=Path)
 
     a = ap.parse_args(argv)
+    try:
+        sys.stdout.reconfigure(encoding="utf-8")  # type: ignore[attr-defined]
+    except Exception:
+        pass
     env = Env.detect(a.game_dir, a.user_dir, a.lock_dir)
 
     if a.cmd == "run":
