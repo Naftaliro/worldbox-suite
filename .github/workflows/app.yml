@@ -1,0 +1,159 @@
+name: app
+
+# WorldBox Studio (app/). Every release is built here from the public source, so the files can
+# be traced back to a commit. The Windows files are signed with Microsoft Artifact Signing;
+# pushing a v* tag makes a draft release with the Windows, macOS and Linux builds.
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['app/**', 'mods/**', 'expansions/**', '.github/workflows/app.yml']
+  pull_request:
+    paths: ['app/**', 'mods/**', 'expansions/**', '.github/workflows/app.yml']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: app-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+defaults:
+  run:
+    working-directory: app
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            target: win
+            artifact: worldbox-studio-windows
+          - os: macos-latest
+            target: mac
+            artifact: worldbox-studio-macos
+          - os: ubuntu-latest
+            target: linux
+            artifact: worldbox-studio-linux
+    runs-on: ${{ matrix.os }}
+    env:
+      # Only tag builds and manual runs are signed, and only on Windows. Everything else, pull
+      # requests included, builds unsigned and never gets the Azure secrets.
+      SIGN: ${{ matrix.target == 'win' && (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') }}
+      # no Apple signing identity yet: don't let electron-builder go looking for one
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      # Actions are pinned to a commit (a tag can be moved to other code), the version is in the comment.
+      # The build never pushes, so the token isn't left in .git/config for the later steps
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      # the tag is the version the app reports and the updater compares
+      - name: Check the tag matches the app version
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          want="${GITHUB_REF_NAME#v}"
+          have="$(node -p "require('./package.json').version")"
+          if [ "$want" != "$have" ]; then echo "Tag $GITHUB_REF_NAME but app/package.json says $have"; exit 1; fi
+
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+
+      - name: Build
+        if: env.SIGN != 'true'
+        run: npm run build:${{ matrix.target }} -- --publish never
+
+      # The signing options are added here instead of package.json, so local builds and
+      # pull requests still build without Azure.
+      - name: Build and sign installer and zip
+        if: env.SIGN == 'true'
+        shell: bash
+        run: |
+          npm pkg set "build.win.azureSignOptions.publisherName=Mitchell Berg" \
+            build.win.azureSignOptions.endpoint=https://eus.codesigning.azure.net \
+            build.win.azureSignOptions.codeSigningAccountName=knoxlauncher \
+            build.win.azureSignOptions.certificateProfileName=knoxlauncher
+          npm run build:win -- --publish never
+        env:
+          AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
+          AZURE_CLIENT_ID: ${{ secrets.AZURE_CLIENT_ID }}
+          AZURE_CLIENT_SECRET: ${{ secrets.AZURE_CLIENT_SECRET }}
+
+      # The certificates only last 3 days, so every signature needs a timestamp to stay valid.
+      # Same checks as the app's updater (signedByUs in app/electron/ipc/winScripts.ts)
+      - name: Check signatures
+        if: env.SIGN == 'true'
+        shell: pwsh
+        run: |
+          foreach ($f in Get-ChildItem release/*.exe, release/win-unpacked/*.exe) {
+            $sig = Get-AuthenticodeSignature -LiteralPath $f.FullName
+            $cert = $sig.SignerCertificate
+            $signer = $cert.Subject
+            $issuer = $cert.GetNameInfo('SimpleName', $true)
+            $eku = @($cert.Extensions | Where-Object { $_ -is [System.Security.Cryptography.X509Certificates.X509EnhancedKeyUsageExtension] } | ForEach-Object { $_.EnhancedKeyUsages } | ForEach-Object { $_.Value })
+            "$($f.Name): $($sig.Status), $signer, issuer: $issuer, timestamped: $($null -ne $sig.TimeStamperCertificate), eku: $($eku -join ' ')"
+            if ($sig.Status -ne 'Valid' -or $signer -notmatch '(^|, )CN=Mitchell Berg(,|$)' -or $signer -notmatch '(^|, )O=Mitchell Berg(,|$)' -or
+                -not $issuer.StartsWith('Microsoft ID Verified CS ') -or $eku -notcontains '1.3.6.1.4.1.311.97.1.0' -or $null -eq $sig.TimeStamperCertificate) {
+              throw "$($f.Name) isn't signed and timestamped by Mitchell Berg through Artifact Signing"
+            }
+          }
+
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: ${{ matrix.artifact }}
+          path: |
+            app/release/*.exe
+            app/release/*.zip
+            app/release/*.dmg
+            app/release/*.AppImage
+            app/release/*.deb
+            app/release/latest*.yml
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: .
+    steps:
+      - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
+        with:
+          pattern: worldbox-studio-*
+          merge-multiple: true
+          path: dist
+
+      - name: Create draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          WorldBox Studio: mods, maps and save slots for WorldBox, with the WorldBox Suite mod pack built in.
+
+          **Windows:** download `WorldBox-Studio-Setup-*.exe` and run it (no admin needed). It keeps itself up to date. The `-win.zip` is the portable version.
+          **macOS:** the `.dmg` for your Mac (`arm64` for Apple silicon, `x64` for Intel). It isn't notarized yet, so right-click the app and choose Open the first time.
+          **Linux:** the `.AppImage` (updates itself) or the `.deb`.
+
+          Built by GitHub Actions from this tag. The Windows files are signed by Mitchell Berg with Microsoft Artifact Signing, and the app checks that signature before installing an update.
+          NOTES
+          gh release create "${{ github.ref_name }}" dist/* \
+            --repo "${{ github.repository }}" \
+            --title "WorldBox Studio ${{ github.ref_name }}" \
+            --notes-file notes.md \
+            --draft

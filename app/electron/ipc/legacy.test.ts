@@ -4,6 +4,9 @@ import { tmpdir } from 'os'
 import { join } from 'path'
 import { detectLegacy, planCleanup, applyCleanup, describeAction, LEGACY_TASK, type LegacyDeps } from './legacy'
 
+// The old installer only ever ran on Windows, and legacy.ts builds Windows paths
+const onWindows = describe.runIf(process.platform === 'win32')
+
 // A pretend PC in a temp folder: LOCALAPPDATA, Desktop, Start Menu, and a schtasks that only
 // remembers what it was asked
 function pc(opts: { install?: boolean; task?: 'ours' | 'other' | 'none'; desktopTarget?: string | 'old'; startMenu?: boolean; config?: string } = {}) {
@@ -59,7 +62,7 @@ function pc(opts: { install?: boolean; task?: 'ours' | 'other' | 'none'; desktop
   return { base, root, desktop, programs, deps, calls }
 }
 
-describe('detectLegacy', () => {
+onWindows('detectLegacy', () => {
   it('finds nothing on a PC that never had the old install', async () => {
     const p = pc({ install: false, task: 'none' })
     expect(await detectLegacy(p.deps)).toBeNull()
@@ -88,7 +91,7 @@ describe('detectLegacy', () => {
   })
 })
 
-describe('cleanup', () => {
+onWindows('cleanup', () => {
   it('a dry run lists everything and changes nothing', async () => {
     const p = pc({ desktopTarget: 'old', startMenu: true })
     const f = (await detectLegacy(p.deps))!
