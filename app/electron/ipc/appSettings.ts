@@ -15,11 +15,18 @@ export interface AppSettings {
   // mod profiles and per-world bindings brought over from the old studio_config.json
   importedProfiles?: Record<string, string[]>
   importedWorldProfiles?: Record<string, string>
+  // bring the suite mods up to the version bundled with the app, by itself (on unless turned off)
+  autoUpdateMods: boolean
+  // the one-time "turn on Experimental Mode" note was read
+  experimentalNoticeDone?: boolean
+  // suite mods the player removed, so automatic updates don't put them back
+  uninstalledSuite?: string[]
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {
   autoUpdate: true,
   launchVia: 'steam',
+  autoUpdateMods: true,
 }
 
 // Only the fields the window may set, with the right types. Anything else is dropped
@@ -28,6 +35,8 @@ export function cleanPatch(patch: unknown): Partial<AppSettings> {
   const p = patch as Record<string, unknown>
   const out: Partial<AppSettings> = {}
   if (typeof p.autoUpdate === 'boolean') out.autoUpdate = p.autoUpdate
+  if (typeof p.autoUpdateMods === 'boolean') out.autoUpdateMods = p.autoUpdateMods
+  if (typeof p.experimentalNoticeDone === 'boolean') out.experimentalNoticeDone = p.experimentalNoticeDone
   if (p.launchVia === 'steam' || p.launchVia === 'exe') out.launchVia = p.launchVia
   // an empty value (or null) clears it, back to detection
   if ('gameDir' in p && (typeof p.gameDir === 'string' || p.gameDir == null)) out.gameDir = (p.gameDir as string) || undefined
