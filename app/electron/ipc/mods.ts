@@ -179,8 +179,9 @@ export async function maybeAutoUpdateMods(): Promise<void> {
     const d = await deps()
     if (!d || await isGameRunning()) return
     if (process.platform === 'win32') {
-      const legacy = await legacyPreview(false).catch(() => null)
-      if (legacy?.finding.task) return
+      // couldn't tell whether the old updater is there: wait, rather than race it
+      const legacy = await legacyPreview(false).catch(() => 'unknown' as const)
+      if (legacy === 'unknown' || legacy?.finding.task) return
     }
     if (!(await outdatedSuiteFolders(d)).length && !(await needsCoreAdditions(d))) return
     const res = await exclusive('Updating the WorldBox Suite mods...', () => autoUpdateSuite(d, { uninstalled: loadSettings().uninstalledSuite ?? [] }))
