@@ -74,7 +74,7 @@
 
   "suite_gen_continent": "Generate Multi-Continent World",
   "suite_gen_continent_description": "Sculpt a brand-new pre-stitched multi-continent map right in-game with stepping-stone islands and starting settlers.",
-  "suite_gen_continent_tip": "Full Builder: F2",
+  "suite_gen_continent_tip": "Replaces the current world: click twice to confirm. Full Builder: F2",
 
   "suite_dispatch_fleet": "Dispatch Ocean Expedition",
   "suite_dispatch_fleet_description": "Queue soldiers from your strongest kingdom into the ocean portal to invade or reinforce another linked save.",

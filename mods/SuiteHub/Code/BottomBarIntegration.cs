@@ -184,11 +184,8 @@ namespace SuiteHub
                     AddAction(powersTab, "p_worlds", "suite_tectonic_rift", iconTectonicRift,
                         () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "TriggerTectonicRift")));
 
-                    AddAction(powersTab, "p_worlds", "suite_gen_continent", iconWorld, () =>
-                    {
-                        MultiContinentGenerator.GenerateNow();
-                        Main.ShowToast("Generated " + MultiContinentGenerator.CurrentSummary());
-                    });
+                    AddAction(powersTab, "p_worlds", "suite_gen_continent", iconWorld,
+                        () => Main.ShowToast(MultiContinentGenerator.RequestGenerate()));
 
                     AddAction(powersTab, "p_worlds", "suite_dispatch_fleet", iconPortal,
                         () => Main.ShowToast(Main.InvokeCompanionAction("LinkedContinents.Main", "SendExpeditionNow")));

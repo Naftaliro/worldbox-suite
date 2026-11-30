@@ -46,6 +46,10 @@ namespace SuiteHub
         private static bool _seedCivilizations = true;
         private static string _statusMsg = "Ready to sculpt a fresh multi-continent world.";
 
+        // Generating wipes the open world, so it takes a second click within this many seconds
+        private const float ConfirmWindowSeconds = 5f;
+        private static float _armedUntil = -1f;
+
         public static void Draw(System.Action onClose)
         {
             _rect = GUI.Window(941211, _rect, id => DrawContent(onClose), "Multi-Continent World Builder (F2)", GameUiStyle.WindowStyle);
@@ -106,9 +110,12 @@ namespace SuiteHub
             }
 
             GUILayout.Space(8);
-            if (GameUiStyle.Button("Generate Multi-Continent World Now", "Generate New World|Replaces the current map with a freshly generated multi-continent world using the settings above.|Save your current world first if you want to keep it!"))
+            bool armed = Time.unscaledTime < _armedUntil;
+            if (GameUiStyle.Button(
+                armed ? "Click again to replace this world" : "Generate Multi-Continent World Now",
+                "Generate New World|Replaces the current map with a freshly generated multi-continent world using the settings above.|Asks for a second click. Save your current world first if you want to keep it!"))
             {
-                GenerateNow();
+                _statusMsg = RequestGenerate();
             }
 
             GUILayout.Space(4);
@@ -133,6 +140,24 @@ namespace SuiteHub
         {
             var preset = SizePresets[_sizeIdx];
             return $"{_layout} · {preset.label}";
+        }
+
+        /// <summary>
+        /// First call arms, a second call within a few seconds generates. Both the bottom-bar button and
+        /// the F2 window go through this, so one stray click can't wipe a world someone has run for hours.
+        /// </summary>
+        public static string RequestGenerate()
+        {
+            if (MapBox.instance == null) return "No active MapBox instance.";
+            float now = Time.unscaledTime;
+            if (now >= _armedUntil)
+            {
+                _armedUntil = now + ConfirmWindowSeconds;
+                return $"This replaces the current world with a new {CurrentSummary()} map. Click again within {(int)ConfirmWindowSeconds} seconds to go ahead.";
+            }
+            _armedUntil = -1f;
+            GenerateNow();
+            return _statusMsg;
         }
 
         public static void GenerateNow()
