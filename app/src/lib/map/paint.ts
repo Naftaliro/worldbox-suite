@@ -15,6 +15,8 @@ export class Stroke {
   private touched: Uint8Array
   // material lookups per palette index: what an old tile becomes (-1 = leave it)
   private resolved = new Map<number, number>()
+  // cells changed since the last drain(), for redrawing while the stroke is going
+  private pending: number[] = []
   minX = Infinity
   minY = Infinity
   maxX = -Infinity
@@ -54,6 +56,14 @@ export class Stroke {
       if (y > this.maxY) this.maxY = y
     }
     cells[i] = v
+    this.pending.push(i)
+  }
+
+  /** Cells changed since the last call */
+  drain(): number[] {
+    const p = this.pending
+    this.pending = []
+    return p
   }
 
   get size(): number {
