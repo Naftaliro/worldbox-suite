@@ -42,6 +42,8 @@ namespace ApexFactions
         // Making a horde sapient turned every member into kingdoms at once (Balance Lab: a 22k wild ghost
         // horde became 13 realms holding two thirds of all people within a year)
         public int MaxAwakenHorde = 600; // A wild subspecies bigger than this isn't awakened; CoreScale's limits thin it first, then it can found kingdoms (range 50 to 20000)
+        // Balance Lab: a lone necromancer's realm bred from 5 to 1,222 people (95% of everyone) on a fresh Pangaea
+        public int AscendedRealmMaxPopulation = 250; // Births stop for a realm founded by a lone mage, necromancer, druid or plague doctor once its own species reaches this; an order or coven, not an empire (range 25 to 5000)
         public Dictionary<string, bool> CreatureAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
         public KeyCode HudToggleKey = KeyCode.F12;
@@ -56,6 +58,7 @@ namespace ApexFactions
             SolitaryAscensionKills = Mathf.Clamp(SolitaryAscensionKills, 1, 200);
             SolitaryFollowers = Mathf.Clamp(SolitaryFollowers, 0, 12);
             MaxLivingKingdoms = Mathf.Clamp(MaxLivingKingdoms, 5, 200);
+            AscendedRealmMaxPopulation = Mathf.Clamp(AscendedRealmMaxPopulation, 25, 5000);
 
             var creatures = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             if (CreatureAllowed != null)

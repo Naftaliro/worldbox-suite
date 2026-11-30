@@ -51,6 +51,9 @@ namespace ApexFactions
             "evil_mage", "white_mage", "necromancer", "druid", "plague_doctor"
         };
 
+        /// <summary>Lone beings that found a kingdom by ascension instead of as a pack</summary>
+        public static IEnumerable<string> SolitarySpecies => SolitaryIds;
+
         // servant -> the creature whose kingdoms it serves
         private static readonly Dictionary<string, string> ServantOf = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)
         {
