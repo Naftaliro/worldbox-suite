@@ -152,8 +152,8 @@ namespace LivingWorld
             int budget = cfg.MaxTileChangesPerFrame;
             int changed = 0;
 
-            // climate gets up to half the frame's tiles
-            changed += ClimateSystem.Work(world, s, cfg, _rng, Math.Max(1, budget / 2));
+            // climate gets up to half the frame's tiles and most of its time
+            changed += ClimateSystem.Work(world, s, cfg, _rng, Math.Max(1, budget / 2), Clock);
 
             // the yearly city round
             while (Jobs.Count > 0 && changed < budget && Clock.Elapsed.TotalMilliseconds < cfg.FrameBudgetMs)

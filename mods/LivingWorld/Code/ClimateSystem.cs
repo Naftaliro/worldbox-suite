@@ -246,14 +246,15 @@ namespace LivingWorld
         }
 
         /// <summary>Spends work credit within the frame's budget. Returns tiles changed.</summary>
-        public static int Work(MapBox world, WorldState s, LivingWorldConfig cfg, System.Random rng, int budget)
+        public static int Work(MapBox world, WorldState s, LivingWorldConfig cfg, System.Random rng, int budget, System.Diagnostics.Stopwatch clock)
         {
             if (!cfg.EnableClimateCycles || budget <= 0) return 0;
             int changed = 0;
             if (s.Phase == ClimatePhase.Advancing && s.EraChanged < s.EraTargetTiles && s.Climate.Count < cfg.MaxClimateTiles * 2)
             {
                 int attempts = 0;
-                while (_workCredit >= 1f && changed < budget && attempts < budget * 6)
+                double limit = cfg.FrameBudgetMs * 0.6;
+                while (_workCredit >= 1f && changed < budget && attempts < budget * 6 && clock.Elapsed.TotalMilliseconds < limit)
                 {
                     attempts++;
                     if (TrySpread(world, s, cfg, rng))
@@ -268,7 +269,9 @@ namespace LivingWorld
             }
             else if (s.Phase == ClimatePhase.Receding)
             {
-                while (_recoveryCredit >= 1f && changed < budget)
+                double limit = cfg.FrameBudgetMs * 0.6;
+                int steps = 0;
+                while (_recoveryCredit >= 1f && changed < budget && steps++ < budget * 4 && clock.Elapsed.TotalMilliseconds < limit)
                 {
                     int r = RecoverOne(world, s);
                     if (r < 0) break; // nothing left for this era
