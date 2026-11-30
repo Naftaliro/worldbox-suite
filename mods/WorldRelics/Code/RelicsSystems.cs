@@ -115,6 +115,7 @@ namespace WorldRelics
                 if (tile == null || tile.Type == null || tile.Type.liquid || !tile.Type.ground) continue;
                 if (tile.building != null) continue;
                 if (tile.top_type == TopTileLibrary.road || IsWallTile(tile.top_type)) continue;
+                if (tile.Type.farm_field) continue; // walls never replace a city's farmland
 
                 MapAction.terraformTop(tile, wallType, false);
                 placed++;

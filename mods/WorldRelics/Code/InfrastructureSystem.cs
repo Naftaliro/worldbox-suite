@@ -360,7 +360,7 @@ namespace WorldRelics
                                     roadsPlaced++;
                                 }
                             }
-                            else
+                            else if (!tile.Type.farm_field)
                             {
                                 if (tile.top_type != wallType && tile.top_type != TopTileLibrary.wall_iron)
                                 {
