@@ -212,6 +212,19 @@ namespace ModernAge
             return index;
         }
 
+        private static bool AreAllied(Kingdom a, Kingdom b)
+        {
+            if (a == null || b == null || a == b) return false;
+            try
+            {
+                return a.hasAlliance() && b.hasAlliance() && a.getAlliance() == b.getAlliance();
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
         /// <summary>Vehicles counting against a kingdom: its own, plus ones it was given that drifted elsewhere.</summary>
         private static int CountKingdomVehicles(TickIndex index, Kingdom k)
         {
@@ -400,15 +413,19 @@ namespace ModernAge
                     partner.king.restoreHealthPercent(0.25f);
                 }
 
+                // Lend-lease and shared research go to alliance members only (any non-enemy kingdom
+                // used to qualify, so one Research Hub pulled the whole world to its tier)
+                bool allied = AreAllied(k, partner);
+
                 // Armory State sends Modern Tier 1-3 Lend-Lease gear to allied nations currently fighting a war
-                if (st.Specialty == TradeSpecialty.ArmoryState && partner.hasEnemies() && st.TechTier >= 1)
+                if (allied && st.Specialty == TradeSpecialty.ArmoryState && partner.hasEnemies() && st.TechTier >= 1)
                 {
                     EquipTierInfantry(world, index.MembersOf(partner), partner, st.TechTier, 3);
                     st.LendLeaseDeliveries++;
                 }
 
                 // Research Hub helps peaceful allies advance modern tech tiers faster
-                if (st.Specialty == TradeSpecialty.ResearchHub && st.TechTier > pState.TechTier)
+                if (allied && st.Specialty == TradeSpecialty.ResearchHub && st.TechTier > pState.TechTier)
                 {
                     pState.TechTier = st.TechTier;
                 }
