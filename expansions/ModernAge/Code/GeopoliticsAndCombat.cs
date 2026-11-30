@@ -135,6 +135,7 @@ namespace ModernAge
         private static MethodInfo _gwSetGovMethod;
         private static bool _gwBridgeResolved;
         private static float _gwBridgeRetryAt;
+        private static int _gwBridgeAttempts;
 
         private static Texture2D _radarTex;
         private static GUIStyle _radarLabelStyle;
@@ -255,7 +256,14 @@ namespace ModernAge
                 return _gwGetGovMethod != null && _gwGetSpecMethod != null;
             }
 
-            _gwBridgeRetryAt = Time.unscaledTime + 5f;
+            // GrandWarfare isn't installed. TypeByName scans every loaded assembly (~0.1 s on this game),
+            // so back off and then stop asking instead of stuttering every few seconds forever.
+            if (++_gwBridgeAttempts >= 4)
+            {
+                _gwBridgeResolved = true;
+                return false;
+            }
+            _gwBridgeRetryAt = Time.unscaledTime + 30f * _gwBridgeAttempts;
             return false;
         }
 

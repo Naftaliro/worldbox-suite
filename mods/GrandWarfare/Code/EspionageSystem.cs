@@ -94,6 +94,7 @@ namespace GrandWarfare
         private static MethodInfo _wardenCheckMethod;
         private static bool _wardenCheckResolved;
         private static float _wardenCheckRetryAt;
+        private static int _wardenCheckAttempts;
 
         private static bool _localesRegistered;
         private static bool _traitsRegistered;
@@ -1486,9 +1487,15 @@ namespace GrandWarfare
                     _wardenCheckMethod = AccessTools.Method(t, "IsWardenKingdom", new[] { typeof(Kingdom) });
                     _wardenCheckResolved = true;
                 }
+                else if (++_wardenCheckAttempts >= 4)
+                {
+                    // ApexFactions isn't installed. TypeByName scans every loaded assembly (~0.1 s on
+                    // this game), so stop asking instead of stuttering every few seconds forever.
+                    _wardenCheckResolved = true;
+                }
                 else
                 {
-                    _wardenCheckRetryAt = Time.unscaledTime + 5f;
+                    _wardenCheckRetryAt = Time.unscaledTime + 30f * _wardenCheckAttempts;
                 }
             }
 
