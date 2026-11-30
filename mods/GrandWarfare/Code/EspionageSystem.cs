@@ -849,7 +849,9 @@ namespace GrandWarfare
                 m.LastTravelDist = dist;
 
                 bool separatedByOcean = spy.current_tile.region?.island != dest.region?.island;
-                if ((separatedByOcean && m.StalledTravelTicks > 2) || m.StalledTravelTicks > 3)
+                // Never pull a spy out of a boat or building mid-trip; the boat keeps a reference to its passengers
+                bool canStep = !spy.isInsideSomething();
+                if (canStep && ((separatedByOcean && m.StalledTravelTicks > 2) || m.StalledTravelTicks > 3))
                 {
                     float stepLen = Mathf.Min(UnityEngine.Random.Range(4, 7), Mathf.Max(1f, dist - 4f));
                     WorldTile stepTile = FindSafeTravelStepTile(world, spy.current_tile, dx / dist, dy / dist, stepLen);
