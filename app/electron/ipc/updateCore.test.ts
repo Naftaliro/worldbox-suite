@@ -42,10 +42,10 @@ describe('planUpdate', () => {
     expect(plan.asset?.name).toBe('WorldBox-Studio-Setup-1.2.0.exe')
   })
 
-  it('portable Windows copy updates with the zip', () => {
+  it('portable Windows copy gets the release page (its app.asar and mod packs carry no signature)', () => {
     const plan = planUpdate(release(), '1.1.0', { ...win, installedWithSetup: false })
-    expect(plan.method).toBe('win-zip')
-    expect(plan.asset?.name).toBe('WorldBox-Studio-1.2.0-win.zip')
+    expect(plan).toMatchObject({ available: true, method: 'manual' })
+    expect(plan.asset).toBeUndefined()
   })
 
   it('AppImage swaps itself, with the checksum file', () => {

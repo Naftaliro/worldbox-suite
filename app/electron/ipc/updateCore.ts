@@ -28,10 +28,12 @@ export interface GithubRelease {
 }
 
 // win-setup: the installed copy, updates silently with the new signed setup exe
-// win-zip: the portable copy, updates with the signed zip when the user says so
 // appimage: Linux AppImage, swaps in the new AppImage (checked against the release's sha512)
-// manual: everything else (macOS until the app is notarized, the .deb): show it, link the page
-export type UpdateMethod = 'win-setup' | 'win-zip' | 'appimage' | 'manual'
+// manual: everything else (the portable Windows zip, macOS until the app is notarized, the
+// .deb): show it, link the page. The portable zip isn't updated in place: only its exe carries
+// a signature, and the app's code (resourcespp.asar) and the bundled mod packs next to it
+// can't, so a swapped zip with a genuine exe would pass every check the app can make
+export type UpdateMethod = 'win-setup' | 'appimage' | 'manual'
 
 export interface InstallContext {
   platform: NodeJS.Platform
@@ -111,8 +113,6 @@ export function planUpdate(release: GithubRelease, currentVersion: string, ctx: 
   if (ctx.platform === 'win32') {
     const setup = find(assetPatterns.winSetup, 'exe')
     if (ctx.installedWithSetup && setup) return { ...base, method: 'win-setup', asset: setup }
-    const zip = find(assetPatterns.winZip, 'zip')
-    if (!ctx.installedWithSetup && zip) return { ...base, method: 'win-zip', asset: zip }
   }
   if (ctx.platform === 'linux' && ctx.appImagePath) {
     const image = find(assetPatterns.appImage(ctx.arch), 'AppImage')

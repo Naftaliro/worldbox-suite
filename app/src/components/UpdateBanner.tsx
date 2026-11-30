@@ -76,7 +76,7 @@ export default function UpdateBanner() {
   }
 
   // available: the copies that update by themselves are already downloading; this is the
-  // portable zip, auto-update turned off, or a platform that updates from the release page
+  // portable zip (manual), auto-update turned off, or a platform that updates from the release page
   const manual = plan?.method === 'manual'
   return (
     <div className="border-b border-wb-surface0 bg-wb-mantle flex-shrink-0">

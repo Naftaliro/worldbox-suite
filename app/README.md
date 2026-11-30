@@ -42,8 +42,7 @@ How each copy updates:
 | Copy | How |
 | --- | --- |
 | Windows, installed | downloads the new `WorldBox-Studio-Setup-x.y.z.exe` in the background, checks it's an NSIS installer validly signed and timestamped by Mitchell Berg through Artifact Signing, and runs it silently when the app closes (or right away with "Restart to update") |
-| Windows, portable zip | on request: downloads the zip, unpacks it, checks every exe/dll signature, and copies it over after the app closes |
 | Linux AppImage | downloads the new AppImage next to the running one, checks it against `latest-linux.yml`'s sha512, swaps it in |
-| macOS, `.deb` | shows the update and links the release page |
+| Windows portable zip, macOS, `.deb` | shows the update and links the release page. The portable zip isn't updated in place: only its exe is signed, and the app's code (`app.asar`) and the bundled mod packs can't carry a signature |
 
 Automatic updates can be turned off in Settings.

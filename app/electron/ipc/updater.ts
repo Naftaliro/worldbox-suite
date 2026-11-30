@@ -1,15 +1,14 @@
 import { ipcMain, app, BrowserWindow, shell } from 'electron'
 import https from 'https'
 import fs from 'fs'
-// plain fs, without Electron's asar patching: the unpacked portable update contains
-// resources/app.asar, which the patched fs treats as a folder and fails to delete
+// plain fs, without Electron's asar patching (an .asar in a folder being cleaned up is
+// treated as a folder by the patched fs and fails to delete)
 import originalFs from 'original-fs'
 import path from 'path'
 import { createHash } from 'crypto'
 import { spawn, execFile } from 'child_process'
 import {
-  updateScript, updaterWindowCommand, uninstallerFor, installerUpdateArgs, isNsisInstaller, APP_EXE_NAME,
-  RELEASE_SIGNER, signatureQueryScript, signedByUs, folderSignaturesScript, updatePackageProblem, expandArchiveScript, psJson,
+  uninstallerFor, installerUpdateArgs, isNsisInstaller, RELEASE_SIGNER, signatureQueryScript, signedByUs, psJson,
   type SignatureInfo,
 } from './winScripts'
 import { redirectTarget } from './httpsOnly'
@@ -147,11 +146,6 @@ async function readSignature(file: string): Promise<SignatureInfo | null> {
   try { return out ? psJson(out) as SignatureInfo : null } catch { return null }
 }
 
-async function readFolderSignatures(dir: string): Promise<SignatureInfo[] | null> {
-  const out = await powershell(folderSignaturesScript(dir), 180000)
-  try { const list = out ? psJson(out) : null; return Array.isArray(list) ? list : null } catch { return null }
-}
-
 function windowsUpdateDir(): string {
   return path.join(process.env.LOCALAPPDATA || app.getPath('temp'), 'worldbox-studio-update')
 }
@@ -190,59 +184,6 @@ async function prepareSetup(plan: UpdatePlan, progress: (stage: string, pct: num
       // straight to the exe, no cmd in between, so nothing in the path gets parsed. The
       // installer waits for the app to close (and closes it if it doesn't)
       spawn(setup, installerUpdateArgs(relaunch), { detached: true, stdio: 'ignore' }).unref()
-    },
-  }
-}
-
-function expandZip(zipPath: string, destDir: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    execFile('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', expandArchiveScript(zipPath, destDir)], { windowsHide: true, timeout: 300000 }, (err, _o, stderr) => {
-      if (err) reject(new Error(String(stderr || err.message).trim().split(/\r?\n/)[0]))
-      else resolve()
-    })
-  })
-}
-
-// Unpack the portable zip and check it the same way as the installer (updatePackageProblem).
-// sourceDir = the folder to copy over the app, only when everything checked out
-export async function unpackAndCheckUpdate(zipPath: string, extractDir: string): Promise<{ sourceDir: string } | { error: string }> {
-  try {
-    await expandZip(zipPath, extractDir)
-  } catch (err) {
-    return { error: `Couldn't unpack the update: ${(err as Error).message}.` }
-  }
-  // flat zip (exe at the root), or everything in one folder
-  const dirs = [extractDir, ...originalFs.readdirSync(extractDir, { withFileTypes: true }).filter(d => d.isDirectory()).map(d => path.join(extractDir, d.name))]
-  const dir = dirs.find(d => originalFs.existsSync(path.join(d, APP_EXE_NAME)))
-  if (!dir) return { error: `The update doesn't have ${APP_EXE_NAME} in it.` }
-  const sigs = await readFolderSignatures(dir)
-  const problem = sigs ? updatePackageProblem(sigs, path.join(dir, APP_EXE_NAME), dir) : "Couldn't check the update's signature."
-  return problem ? { error: problem } : { sourceDir: dir }
-}
-
-// The portable copy: download the zip, unpack it, check the signatures, then a small .bat
-// copies it over the app's folder once the app has closed (the app's data folder is never touched)
-async function prepareZip(plan: UpdatePlan, progress: (stage: string, pct: number) => void): Promise<PreparedUpdate> {
-  const asset = plan.asset!
-  if (!isReleaseDownload(asset.browser_download_url, 'zip')) throw new Error("That download isn't one of this app's releases.")
-  const dir = windowsUpdateDir()
-  cleanDir(dir)
-  const extractDir = path.join(dir, 'extracted')
-  fs.mkdirSync(extractDir, { recursive: true })
-  const zip = path.join(dir, asset.name)
-  progress('Downloading the update...', 0)
-  await downloadFile(asset.browser_download_url, zip, pct => progress('Downloading the update...', pct))
-  const magic = readHead(zip, 4)
-  if (magic[0] !== 0x50 || magic[1] !== 0x4b) { cleanDir(dir); throw new Error("The download isn't a zip file.") }
-  progress('Checking the signatures...', 100)
-  const checked = await unpackAndCheckUpdate(zip, extractDir)
-  if ('error' in checked) { cleanDir(dir); throw new Error(checked.error) }
-  return {
-    async apply(relaunch) {
-      const bat = path.join(dir, 'wbs-update.bat')
-      fs.writeFileSync(bat, updateScript({ sourceDir: checked.sourceDir, appExe: app.getPath('exe'), relaunch }), 'utf-8')
-      const launch = updaterWindowCommand(bat)
-      spawn('cmd.exe', [launch.args], { env: { ...process.env, ...launch.env }, detached: true, stdio: 'ignore', windowsVerbatimArguments: true }).unref()
     },
   }
 }
@@ -286,7 +227,6 @@ async function prepareAppImage(plan: UpdatePlan, progress: (stage: string, pct: 
 
 function prepare(plan: UpdatePlan, progress: (stage: string, pct: number) => void): Promise<PreparedUpdate> {
   if (plan.method === 'win-setup') return prepareSetup(plan, progress)
-  if (plan.method === 'win-zip') return prepareZip(plan, progress)
   if (plan.method === 'appimage') return prepareAppImage(plan, progress)
   return Promise.reject(new Error('This copy updates from the release page.'))
 }

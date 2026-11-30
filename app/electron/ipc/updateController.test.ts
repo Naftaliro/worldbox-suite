@@ -59,10 +59,11 @@ describe('UpdateController', () => {
     expect((await c.download()).phase).toBe('ready')
   })
 
-  it('the portable zip waits for the user even with auto-update on', async () => {
+  it('the portable zip only gets told, even with auto-update on', async () => {
     const { c, deps } = make({ ctx: { installedWithSetup: false } })
     const s = await c.check(false)
-    expect(s).toMatchObject({ phase: 'available', plan: { method: 'win-zip' } })
+    expect(s).toMatchObject({ phase: 'available', plan: { method: 'manual' } })
+    expect((await c.download()).phase).toBe('available')
     expect(deps.prepare).not.toHaveBeenCalled()
   })
 
