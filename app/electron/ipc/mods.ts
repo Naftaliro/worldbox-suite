@@ -9,7 +9,7 @@ import { existsSync, watchFile, unwatchFile } from 'fs'
 import {
   defaultHost, detectUserData, discoverMods, fetchLatestNmlRelease, findGameInstalls, gameInstallFromPath,
   normalizeProfilesState, saveProfileFromCurrent, deleteProfile, bindWorld, importLegacyStudioConfig,
-  readNmlStatus, installNml, restoreNmlBackup, migrateLegacyDisabled, recoverInterruptedInstalls,
+  readNmlStatus, installNml, UNITY_KEYCODES, restoreNmlBackup, migrateLegacyDisabled, recoverInterruptedInstalls,
   type GameInstall, type NmlRelease, type ProfilesState, type UserDataPaths, type Diagnostics,
 } from '../../shared/mods'
 import {
@@ -388,7 +388,13 @@ export function setupModsHandlers(getWindow: () => BrowserWindow | null) {
     const d = await deps()
     const u = str(uid)
     if (!d || !u) return null
-    return readModSettings(d, u)
+    const files = await readModSettings(d, u)
+    if (!files) return null
+    // hotkey fields are Unity KeyCode numbers; the window shows them by name
+    const keyCodes = files.some(f => f.fields.some(x => x.type === 'keycode'))
+      ? Object.entries(UNITY_KEYCODES).map(([name, value]) => ({ name, value })).sort((a, b) => a.value - b.value)
+      : []
+    return { files, keyCodes }
   })
 
   ipcMain.handle('mods:settings:save', async (_e, uid: unknown, fileName: unknown, values: unknown, reset?: unknown) => {

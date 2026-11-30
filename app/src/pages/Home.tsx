@@ -3,6 +3,9 @@ import { Puzzle, Map, Save, FolderSearch, CheckCircle2, AlertTriangle, ChevronRi
 import { useAppStore, type View } from '../store/useAppStore'
 import { PlayButton } from '../components/Sidebar'
 import LegacyCard from '../components/LegacyCard'
+import ModsStatusCards from '../components/ModsStatusCards'
+import SetupCard, { ExperimentalNotice } from '../components/SetupCard'
+import { useModsStore } from '../store/useModsStore'
 import appIcon from '../../build/icon.png'
 
 export default function Home() {
@@ -10,11 +13,17 @@ export default function Home() {
   const setGame = useAppStore(s => s.setGame)
   const navigate = useAppStore(s => s.navigate)
   const [pickError, setPickError] = useState('')
+  const refreshMods = useModsStore(s => s.refreshStatus)
+  const autoUpdated = useModsStore(s => s.autoUpdated)
+  const setAutoUpdated = useModsStore(s => s.setAutoUpdated)
 
   const pick = async () => {
     setPickError('')
     const res = await window.electronAPI.game.pickFolder()
-    if (res.success) setGame(await window.electronAPI.game.status())
+    if (res.success) {
+      setGame(await window.electronAPI.game.status())
+      await refreshMods({ refresh: true })
+    }
     else if (res.message) setPickError(res.message)
   }
 
@@ -35,7 +44,7 @@ export default function Home() {
               ) : (
                 <>
                   <AlertTriangle size={15} className="text-wb-yellow flex-shrink-0" />
-                  <span className="text-wb-subtext0">WorldBox folder not set yet. Play still works through Steam.</span>
+                  <span className="text-wb-subtext0">WorldBox wasn't found. Play still works through Steam.</span>
                   <button onClick={pick} className="btn-ghost text-xs py-1 px-2"><FolderSearch size={13} /> Pick folder</button>
                 </>
               )}
@@ -46,6 +55,20 @@ export default function Home() {
             <PlayButton large />
           </div>
         </section>
+
+        <SetupCard />
+        <ExperimentalNotice />
+        {autoUpdated && (autoUpdated.updated.length > 0 || autoUpdated.installed.length > 0 || autoUpdated.failed.length > 0) && (
+          <div className={`card px-4 py-3 text-sm flex items-center gap-3 ${autoUpdated.failed.length ? 'border-wb-yellow/30' : 'border-wb-green/30'}`} role="status">
+            <CheckCircle2 size={16} className={autoUpdated.failed.length ? 'text-wb-yellow' : 'text-wb-green'} />
+            <span className="flex-1 text-wb-subtext0">
+              {autoUpdated.updated.length + autoUpdated.installed.length > 0 && <>The WorldBox Suite mods were updated to this version of the app ({[...autoUpdated.updated, ...autoUpdated.installed].join(', ')}). </>}
+              {autoUpdated.failed.length > 0 && <>Couldn't update {autoUpdated.failed.map(f => f.folder).join(', ')}: {autoUpdated.failed[0].message}</>}
+            </span>
+            <button onClick={() => setAutoUpdated(null)} className="btn-ghost text-xs py-1">OK</button>
+          </div>
+        )}
+        <ModsStatusCards />
 
         <LegacyCard />
 
