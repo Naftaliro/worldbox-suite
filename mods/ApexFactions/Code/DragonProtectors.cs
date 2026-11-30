@@ -197,7 +197,8 @@ namespace ApexFactions
             {
                 Bond b = kv.Value;
                 Actor d = b.Dragon;
-                if (d == null || !d.isAlive())
+                // dead actors are pooled and reused: the same object can come back as another unit
+                if (!IsSameLivingDragon(d, kv.Key))
                 {
                     Bonds.Remove(kv.Key);
                     Recount();
@@ -593,6 +594,9 @@ namespace ApexFactions
         {
             try { return MapBox.instance?.kingdoms_wild?.get("dragons"); } catch { return null; }
         }
+
+        private static bool IsSameLivingDragon(Actor d, long id)
+            => d != null && d.isAlive() && d.data != null && d.data.id == id && d.asset != null && d.asset.id == "dragon";
 
         private static bool IsWildDragon(Actor d)
         {
