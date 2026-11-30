@@ -29,7 +29,7 @@ namespace CoreScale
 
         // Population Guard: stops runaway wild monsters (demons, fire elementals) from freezing big worlds
         public bool EnablePopulationGuard = true; // Thins out wild monsters when the world gets too crowded. Never touches kingdoms, cities, armies, leaders, favorites or boats
-        public bool CapRunawayWildSpecies = true; // A wild species past 1000 with no population limit gets the game's own Large Population trait, which stops its births at 1000
+        public bool CapRunawayWildSpecies = true; // With Carrying Capacity off: a wild species past 1000 with no population limit gets the game's own Large Population trait, which stops its births at 1000
         public int PopulationGuardMinTotalUnits = 15000; // Unit budget for any map (range 2000 to 500000)
         public int PopulationGuardUnitsPer1000Tiles = 40; // Bigger maps get a bigger budget: units per 1000 tiles (range 5 to 400)
         public int WildSpeciesHardCap = 2000; // Most wild units one species may have (range 100 to 100000)

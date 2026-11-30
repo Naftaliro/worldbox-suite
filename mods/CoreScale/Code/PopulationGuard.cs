@@ -180,7 +180,9 @@ namespace CoreScale
 
             // 1. Prevent: let the game's own population limit stop runaway wild births
             int cappedNow = 0;
-            if (settings.CapRunawayWildSpecies)
+            // The carrying capacity already holds births back (softly, and without changing the save), so the
+            // permanent trait is only the fallback for players who turned the capacity off
+            if (settings.CapRunawayWildSpecies && !settings.EnableCarryingCapacity)
             {
                 foreach (var kv in bySubspecies)
                 {
