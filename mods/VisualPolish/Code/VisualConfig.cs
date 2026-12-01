@@ -25,9 +25,8 @@ namespace VisualPolish
         public float CycleDurationSeconds = 180f;
         public float VignetteStrength = 0f;
         public float TintStrength = 0.14f;
-        public bool UnlockCloseZoom = true;
-        public float CloseZoomMin = 2.5f;
-        public float StrategicBorderBoost = 1.25f;
+        public bool UnlockCloseZoom = true; // Lets you zoom in closer than the game allows
+        public float CloseZoomMin = 2.5f; // Closest zoom with UnlockCloseZoom on; the game's own limit is 10, lower is closer (range 1 to 10)
         public bool AutoDistinctKingdomColors = true;
         public bool EnhancedBorders = true;
         public bool ExtendedHdZoom = true;

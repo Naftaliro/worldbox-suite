@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Generic;
 using System.Reflection;
+using System.Reflection.Emit;
 using HarmonyLib;
 using NeoModLoader.api;
 using UnityEngine;
@@ -535,25 +537,51 @@ namespace VisualPolish
         }
     }
 
+    /// <summary>
+    /// Close zoom. The game's closest zoom is MoveCamera.ORTHOGRAPHIC_SIZE_MIN, a const (10) that the
+    /// compiler copies into every method that clamps the zoom, so setting the field (what this did
+    /// up to 1.1) silently changed nothing. Instead, the clamps in zoomToBounds and resetZoom read
+    /// CloseZoomMin. Zooming out is untouched (CoreScale owns that).
+    /// </summary>
     [HarmonyPatch(typeof(MoveCamera))]
     public static class CloseZoomPatch
     {
-        private static readonly FieldInfo OrthoMinField =
-            AccessTools.Field(typeof(MoveCamera), "ORTHOGRAPHIC_SIZE_MIN");
+        private const float VanillaMin = 10f;
 
-        [HarmonyPostfix]
-        [HarmonyPatch("Awake")]
-        private static void AwakePostfix(MoveCamera __instance)
+        public static float MinZoom()
         {
-            if (__instance == null || Main.Settings == null || !Main.Settings.UnlockCloseZoom) return;
-            try
+            var s = Main.Settings;
+            if (s == null || !s.UnlockCloseZoom) return VanillaMin;
+            return Mathf.Clamp(s.CloseZoomMin, 1f, VanillaMin);
+        }
+
+        private static readonly MethodInfo MinZoomMethod = AccessTools.Method(typeof(CloseZoomPatch), nameof(MinZoom));
+
+        [HarmonyTranspiler]
+        [HarmonyPatch("zoomToBounds")]
+        private static IEnumerable<CodeInstruction> ZoomToBoundsTranspiler(IEnumerable<CodeInstruction> instructions) => SwapMin(instructions, "zoomToBounds");
+
+        [HarmonyTranspiler]
+        [HarmonyPatch("resetZoom")]
+        private static IEnumerable<CodeInstruction> ResetZoomTranspiler(IEnumerable<CodeInstruction> instructions) => SwapMin(instructions, "resetZoom");
+
+        private static IEnumerable<CodeInstruction> SwapMin(IEnumerable<CodeInstruction> instructions, string where)
+        {
+            int swapped = 0;
+            foreach (CodeInstruction ci in instructions)
             {
-                if (OrthoMinField != null && !OrthoMinField.IsLiteral && !OrthoMinField.IsInitOnly)
+                if (ci.opcode == OpCodes.Ldc_R4 && ci.operand is float f && Mathf.Approximately(f, VanillaMin))
                 {
-                    OrthoMinField.SetValue(__instance, Main.Settings.CloseZoomMin);
+                    var call = new CodeInstruction(OpCodes.Call, MinZoomMethod);
+                    call.labels.AddRange(ci.labels);
+                    call.blocks.AddRange(ci.blocks);
+                    swapped++;
+                    yield return call;
+                    continue;
                 }
+                yield return ci;
             }
-            catch { }
+            if (swapped == 0) Debug.LogWarning($"[VisualPolish] Close zoom: no zoom clamp found in MoveCamera.{where}; close zoom stays vanilla.");
         }
     }
 }
