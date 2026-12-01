@@ -17,7 +17,7 @@ Profiles: vanilla (every suite mod off, the baseline), classic (core pack), mode
 ModernAge). Preset: Classic unless noted. Speed x40 on fresh worlds (~220-240 game years per
 5-6 min) and x60 on the old worlds.
 
-Raw data (CSV/JSON per run): C:\Users\root\dev\wb-testdata\balance\results\ (local, not in the repo).
+Raw data (CSV/JSON per run): kept locally next to the lab runs, not in the repo.
 
 
 HEADLINE: the suite keeps worlds alive; it doesn't make them quieter
