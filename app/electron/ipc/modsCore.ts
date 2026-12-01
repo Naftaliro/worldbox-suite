@@ -9,6 +9,7 @@ import {
   migrateLegacyDisabled, MANAGED_ITEMS, nmlUpdateState, parseConfigJson, parseLenientJson,
   planProfile, readConfigSchemas, readModConfig, readNmlStatus, recoverInterruptedInstalls,
   removeSuiteModFiles, serializeConfigJson, setModsEnabled, suiteState, writeModConfig,
+  dataWritePath, migrated, modDataLocation, resolveDataFile, type ModDataLocation,
   type BundledMod, type ConfigSchema, type Diagnostics, type FetchBytes, type FetchJson,
   type FoundMod, type GameInstall, type IsGameRunning, type ModInventory, type ModProfile,
   type NmlRelease, type NmlStatus, type NmlUpdateState, type ProfilesState, type SuiteModState,
@@ -22,6 +23,26 @@ export interface ModsDeps {
   /** where an uninstalled mod's player files are kept */
   archiveDir: string
   isGameRunning: IsGameRunning
+  /**
+   * The game's <persistentDataPath>/mods_config: each suite mod keeps its settings and saved data
+   * in mods_config/<UID>/ (1.2+). Unset: everything is read and written in the mod folder (1.1).
+   */
+  modsConfigDir?: string
+}
+
+/** Where a mod's settings and saved data are for these deps. */
+export function dataLocation(deps: Pick<ModsDeps, 'modsConfigDir'>, mod: Pick<FoundMod, 'uid' | 'declDir'>): ModDataLocation {
+  return modDataLocation(mod, deps.modsConfigDir)
+}
+
+/** Plain words for where a copy of a mod comes from. */
+export function sourceLabel(m: Pick<FoundMod, 'source' | 'workshopId'>): string {
+  switch (m.source) {
+    case 'workshop': return m.workshopId ? `Steam Workshop (item ${m.workshopId})` : 'Steam Workshop'
+    case 'native': return 'StreamingAssets/mods'
+    case 'legacy-disabled': return 'Mods_Disabled (old Studio)'
+    default: return 'Mods folder'
+  }
 }
 
 // ---------- friendly results ----------
@@ -66,6 +87,12 @@ export interface SuiteRow {
   legacyDisabled: boolean
   /** a symlink/junction to another folder: the app never updates it */
   linked: boolean
+  /** where the copy that counts comes from */
+  source?: FoundMod['source']
+  /** the only copy is from the Steam Workshop: Steam updates it, the app leaves it alone */
+  workshopOnly: boolean
+  /** there's (also) a Steam Workshop copy */
+  hasWorkshopCopy: boolean
 }
 
 export type ExperimentalState = 'on' | 'off' | 'unknown'
@@ -94,6 +121,9 @@ export function suiteRows(states: SuiteModState[]): SuiteRow[] {
     outdated: s.outdated,
     legacyDisabled: s.installed?.source === 'legacy-disabled',
     linked: !!s.installed?.linked,
+    source: s.installed?.source,
+    workshopOnly: s.installed?.source === 'workshop',
+    hasWorkshopCopy: s.workshopCopies.length > 0,
   }))
 }
 
@@ -131,7 +161,7 @@ export async function modsStatus(deps: ModsDeps, opts: { release: NmlRelease | n
     suite: rows,
     coreInstalled: core.length - missingCore,
     coreTotal: core.length,
-    outdated: rows.filter(r => r.installed && r.outdated && !r.linked).length,
+    outdated: rows.filter(r => r.installed && r.outdated && !r.linked && !r.workshopOnly).length,
     missingCore,
     legacyDisabled,
     experimental: opts.diag ? experimentalState(opts.diag, nml, nmlInstalledAt) : 'unknown',
@@ -163,6 +193,10 @@ export interface ModRow {
   neededBy: string[]
   hasSettings: boolean
   icon?: string
+  /** where this copy comes from, in plain words */
+  sourceLabel: string
+  /** good-to-know lines (not problems), e.g. about a Workshop copy */
+  notes: string[]
 }
 
 const MAX_ICON_BYTES = 256 * 1024
@@ -195,7 +229,15 @@ export async function modRows(inv: ModInventory, bundled: BundledMod[], withIcon
       p.kind === 'missing' ? `Needs ${nameOf(p.other)}, which isn't installed`
         : p.kind === 'disabled' ? `Needs ${nameOf(p.other)}, which is off`
           : `Can't run together with ${nameOf(p.other)}`)
-    if (m.shadowedBy) mine.push('Another copy of this mod is loaded instead (duplicate)')
+    const notes: string[] = []
+    const otherCopies = inv.mods.filter(o => o !== m && o.uid === m.uid && !o.error && o.source !== 'legacy-disabled')
+    if (m.shadowedBy && m.source === 'workshop') {
+      notes.push('Your Steam Workshop copy. NeoModLoader loads the copy in the Mods folder instead (it always prefers that one); remove that copy to use this one.')
+    } else if (m.shadowedBy) mine.push('Another copy of this mod is loaded instead (duplicate)')
+    if (!m.shadowedBy && m.source !== 'workshop' && otherCopies.some(o => o.source === 'workshop')) {
+      notes.push(b ? 'Also subscribed on the Steam Workshop. This copy (from the app) is the one that loads; the app keeps it up to date.' : 'Also subscribed on the Steam Workshop. This copy is the one that loads.')
+    }
+    if (!m.shadowedBy && m.source === 'workshop' && b) notes.push('From the Steam Workshop: Steam keeps it up to date. Its settings live in WorldBox\'s data folder, so they stay if you switch to the app\'s copy.')
     if (m.source === 'legacy-disabled') mine.push('Switched off the old way (Mods_Disabled). Setup moves it back.')
     if (m.linked) mine.push('Linked to a folder outside the game (a developer setup). The app switches it on and off but never updates or removes it.')
     rows.push({
@@ -216,8 +258,10 @@ export async function modRows(inv: ModInventory, bundled: BundledMod[], withIcon
       workshopId: m.workshopId,
       problems: mine,
       neededBy: m.enabled ? dependents(inv.mods, m.uid).filter(u => enabled.has(u)).map(nameOf) : [],
-      hasSettings: schemaFolders.has(m.uid) && (m.source === 'mods' || m.source === 'legacy-disabled'),
+      hasSettings: schemaFolders.has(m.uid) && !m.shadowedBy && (m.source === 'mods' || m.source === 'legacy-disabled' || m.source === 'workshop'),
       icon: withIcons ? await iconDataUrl(m) : undefined,
+      sourceLabel: sourceLabel(m),
+      notes,
     })
   }
   // suite first (core, then expansion), then the rest by name
@@ -246,21 +290,23 @@ export const SUITEHUB_CONFIG = 'suitehub_config.json'
  * Once the app keeps the mods up to date, that one has to be off, or the two would keep
  * swapping each other's files. It has a switch in suitehub_config.json.
  */
-export async function turnOffInGameUpdater(install: GameInstall, isGameRunning: IsGameRunning): Promise<boolean> {
+export async function turnOffInGameUpdater(install: GameInstall, isGameRunning: IsGameRunning, modsConfigDir?: string): Promise<boolean> {
   if (await isGameRunning()) throw new GameRunningError()
   const inv = await discoverMods(install)
   const hub = inv.mods.find(m => m.isSuite && /SUITEHUB$/.test(m.uid) && m.source === 'mods' && !m.shadowedBy)
   if (!hub) return false
-  const p = path.join(hub.declDir, SUITEHUB_CONFIG)
+  const loc = modDataLocation(hub, modsConfigDir)
+  const current = (await resolveDataFile(loc, SUITEHUB_CONFIG)).path
   let values: Record<string, unknown> = {}
   let floatKeys = new Set<string>()
   try {
-    const doc = parseConfigJson(await fs.readFile(p, 'utf8'))
+    const doc = parseConfigJson(await fs.readFile(current, 'utf8'))
     values = doc.values
     floatKeys = doc.floatKeys
   } catch { /* new file */ }
   if (values.AutoUpdateMods === false) return false
   values.AutoUpdateMods = false
+  const p = await dataWritePath(loc, SUITEHUB_CONFIG)
   const tmp = `${p}.tmp-${process.pid}`
   await fs.writeFile(tmp, serializeConfigJson(values, floatKeys), 'utf8')
   await fs.rename(tmp, p)
@@ -303,7 +349,7 @@ export async function installFromBundle(deps: ModsDeps, folders: string[], opts:
 export async function outdatedSuiteFolders(deps: ModsDeps): Promise<string[]> {
   const bundled = await bundledMods(deps.resourcesDir)
   const rows = suiteRows(await suiteState(await discoverMods(deps.install), bundled))
-  return rows.filter(r => r.installed && r.outdated && !r.linked).map(r => r.folder)
+  return rows.filter(r => r.installed && r.outdated && !r.linked && !r.workshopOnly).map(r => r.folder)
 }
 
 // ---------- first-run setup ----------
@@ -356,8 +402,12 @@ export async function runSetup(deps: ModsDeps & { fetchJson: FetchJson; fetchByt
   const bundled = await bundledMods(deps.resourcesDir)
   const inv = await discoverMods(deps.install)
   const installedUids = new Set(inv.mods.filter(m => m.source === 'mods' || m.source === 'legacy-disabled').map(m => m.uid))
+  // a mod the player only has from the Steam Workshop stays Steam's: a copy in Mods would win
+  // over it (NML prefers Mods) and stop the Workshop updates from reaching the game
+  const workshopUids = new Set(inv.mods.filter(m => m.source === 'workshop' && !m.error).map(m => m.uid))
   const skip = new Set(deps.skipFolders ?? [])
-  const folders = bundled.filter(b => (b.tier === 'core' && !skip.has(b.folder)) || installedUids.has(b.decl.uid)).map(b => b.folder)
+  const fromWorkshop = bundled.filter(b => workshopUids.has(b.decl.uid) && !installedUids.has(b.decl.uid)).map(b => b.folder)
+  const folders = bundled.filter(b => ((b.tier === 'core' && !skip.has(b.folder)) || installedUids.has(b.decl.uid)) && !fromWorkshop.includes(b.folder)).map(b => b.folder)
   const results = await installFromBundle(deps, folders)
   const failed = results.filter(r => !r.ok)
   const fresh = results.filter(r => r.ok && r.fresh).map(r => r.folder)
@@ -367,12 +417,12 @@ export async function runSetup(deps: ModsDeps & { fetchJson: FetchJson; fetchByt
     status: failed.length ? 'failed' : 'done',
     detail: failed.length
       ? failed.map(f => `${f.folder}: ${f.message}`).join('; ')
-      : `${results.length} mods ready${fresh.length ? ` (new: ${fresh.join(', ')})` : ''}`,
+      : `${results.length} mods ready${fresh.length ? ` (new: ${fresh.join(', ')})` : ''}${fromWorkshop.length ? `; from the Steam Workshop, left to Steam: ${fromWorkshop.join(', ')}` : ''}`,
   })
 
   // 4. The app keeps them current from now on
   try {
-    const changed = await turnOffInGameUpdater(deps.install, deps.isGameRunning)
+    const changed = await turnOffInGameUpdater(deps.install, deps.isGameRunning, deps.modsConfigDir)
     steps.push({ id: 'updater', label: 'Updates', status: changed ? 'done' : 'skipped', detail: changed ? 'The app keeps the mods up to date now (the in-game updater is off)' : 'Already handled by the app' })
   } catch (e) {
     steps.push({ id: 'updater', label: 'Updates', status: 'failed', detail: friendlyError(e) })
@@ -396,8 +446,16 @@ export async function autoUpdateSuite(deps: ModsDeps, opts: { uninstalled: strin
   const bundled = await bundledMods(deps.resourcesDir)
   const rows = suiteRows(await suiteState(await discoverMods(deps.install), bundled))
   const hub = rows.find(r => /SUITEHUB$/.test(r.uid))
-  if (!hub?.installed || hub.legacyDisabled) return { ...res, skipped: 'suite not set up' }
-  const update = rows.filter(r => r.installed && !r.legacyDisabled && !r.linked && r.outdated).map(r => r.folder)
+  // the app's own copies are always kept current; Workshop copies are Steam's to update
+  const update = rows.filter(r => r.installed && !r.legacyDisabled && !r.linked && !r.workshopOnly && r.outdated).map(r => r.folder)
+  if (!hub?.installed || hub.legacyDisabled || hub.workshopOnly) {
+    // not set up through the app (nothing, or the suite from the Steam Workshop): don't add mods
+    // the player didn't choose, but still update ones the app installed
+    if (!update.length) return { ...res, skipped: hub?.workshopOnly ? 'suite from the Steam Workshop' : 'suite not set up' }
+    const out = await installFromBundle(deps, update)
+    for (const o of out) (o.ok ? res.updated.push(o.folder) : res.failed.push(o))
+    return { ...res, skipped: hub?.workshopOnly ? 'suite from the Steam Workshop' : 'suite not set up' }
+  }
   const add = rows.filter(r => r.tier === 'core' && !r.installed && !opts.uninstalled.includes(r.uid)).map(r => r.folder)
   if (!update.length && !add.length) return res
   const out = await installFromBundle(deps, [...update, ...add])
@@ -406,7 +464,7 @@ export async function autoUpdateSuite(deps: ModsDeps, opts: { uninstalled: strin
     else if (add.includes(o.folder)) res.installed.push(o.folder)
     else res.updated.push(o.folder)
   }
-  await turnOffInGameUpdater(deps.install, deps.isGameRunning).catch(() => false)
+  await turnOffInGameUpdater(deps.install, deps.isGameRunning, deps.modsConfigDir).catch(() => false)
   return res
 }
 
@@ -434,12 +492,19 @@ export async function uninstallSuiteMod(deps: ModsDeps, uid: string): Promise<Op
     const mine = (await fs.readdir(mod.declDir)).filter(n => !managed.has(n.toLowerCase()))
     // a nested layout's outer folder can hold player files too
     const outer = mod.declDir !== mod.path ? (await fs.readdir(mod.path)).filter(n => path.join(mod.path, n) !== mod.declDir) : []
+    // 1.2+: the settings and saved data are in the data folder. They're copied into the archive
+    // too, and stay where they are: a reinstall (from the app or the Workshop) picks them up again
+    const loc = dataLocation(deps, mod)
+    const dataFiles = loc.dataDir !== mod.declDir ? await fs.readdir(loc.dataDir).catch(() => [] as string[]) : []
     let archivedTo: string | undefined
-    if (mine.length || outer.length) {
+    if (mine.length || outer.length || dataFiles.length) {
       archivedTo = path.join(deps.archiveDir, `${mod.folder}-${stamp()}`)
       await fs.mkdir(archivedTo, { recursive: true })
-      for (const n of mine) await fs.cp(path.join(mod.declDir, n), path.join(archivedTo, n), { recursive: true })
-      for (const n of outer) await fs.cp(path.join(mod.path, n), path.join(archivedTo, n), { recursive: true })
+      // the old copies from the mod folder go in a subfolder so they can't overwrite the live ones
+      const legacyTo = dataFiles.length ? path.join(archivedTo, 'from-mod-folder') : archivedTo
+      for (const n of mine) await fs.cp(path.join(mod.declDir, n), path.join(legacyTo, n), { recursive: true })
+      for (const n of outer) await fs.cp(path.join(mod.path, n), path.join(legacyTo, n), { recursive: true })
+      for (const n of dataFiles) await fs.cp(path.join(loc.dataDir, n), path.join(archivedTo, n), { recursive: true })
     }
     await removeSuiteModFiles(deps.install, uid, deps.isGameRunning)
     await fs.rm(mod.path, { recursive: true, force: true })
@@ -530,7 +595,10 @@ async function installedSuite(deps: ModsDeps, uid: string): Promise<{ mod: Found
   const b = bundled.find(x => x.decl.uid === uid)
   if (!b) return null
   const inv = await discoverMods(deps.install)
-  const mod = inv.mods.find(m => m.uid === uid && m.source === 'mods' && !m.shadowedBy) ?? inv.mods.find(m => m.uid === uid && m.source === 'legacy-disabled')
+  const mod = inv.mods.find(m => m.uid === uid && m.source === 'mods' && !m.shadowedBy)
+    ?? inv.mods.find(m => m.uid === uid && m.source === 'legacy-disabled')
+    // a Workshop copy keeps its settings in the data folder too (needs it: never written into Steam's folder)
+    ?? (deps.modsConfigDir ? inv.mods.find(m => m.uid === uid && m.source === 'workshop' && !m.shadowedBy) : undefined)
   return mod ? { mod, bundled: b } : null
 }
 
@@ -539,7 +607,7 @@ export async function readModSettings(deps: ModsDeps, uid: string): Promise<ModS
   if (!found) return null
   const out: ModSettingsFile[] = []
   for (const schema of await configSchemasFor(found.bundled)) {
-    const file = await readModConfig(found.mod.declDir, schema)
+    const file = await readModConfig(dataLocation(deps, found.mod), schema)
     out.push({ fileName: schema.fileName, className: schema.className, exists: file.exists, parseError: file.parseError, fields: schema.fields, values: file.values, defaults: defaultsOf(schema) })
   }
   return out
@@ -552,7 +620,7 @@ export async function saveModSettings(deps: ModsDeps, uid: string, fileName: str
     if (!found) return { success: false, message: "That mod isn't installed." }
     const schema = (await configSchemasFor(found.bundled)).find(s => s.fileName === fileName)
     if (!schema) return { success: false, message: 'Unknown settings file.' }
-    const res = await writeModConfig(found.mod.declDir, schema, opts.reset ? defaultsOf(schema) : values)
+    const res = await writeModConfig(dataLocation(deps, found.mod), schema, opts.reset ? defaultsOf(schema) : values)
     if (!res.ok) return { success: false, message: 'Some values need fixing.', errors: res.errors }
     return { success: true, values: res.values }
   } catch (e) {
@@ -561,6 +629,25 @@ export async function saveModSettings(deps: ModsDeps, uid: string, fileName: str
 }
 
 // ---------- diagnostics ----------
+
+/**
+ * For the report: where each installed suite mod's settings are, and where its loaded copy
+ * comes from (the app, or the Steam Workshop).
+ */
+export async function suiteDataLines(deps: ModsDeps): Promise<string[]> {
+  if (!deps.modsConfigDir) return []
+  const inv = await discoverMods(deps.install)
+  const out: string[] = [`Suite settings folder: ${deps.modsConfigDir}`]
+  for (const m of inv.mods.filter(x => x.isSuite && !x.shadowedBy && !x.error && x.source !== 'legacy-disabled')) {
+    const loc = dataLocation(deps, m)
+    const moved = await migrated(loc)
+    const old = m.source !== 'workshop' && (await fs.readdir(m.declDir).catch(() => [] as string[])).some(n => /_config\.json$|^chronicles$|^portal_queue/.test(n))
+    const state = moved ? 'in the data folder' : old ? 'still in the mod folder (moved on the next game start)' : 'in the data folder (nothing saved yet)'
+    const copies = inv.mods.filter(x => x.uid === m.uid && x !== m && x.source === 'workshop').length
+    out.push(`${m.decl?.name ?? m.folder}: ${sourceLabel(m)}${copies ? ' (a Steam Workshop copy is also there, not loaded)' : ''}; settings ${state}`)
+  }
+  return out
+}
 
 export async function runDiagnostics(install: GameInstall | null, userData: UserDataPaths): Promise<Diagnostics> {
   const known = []

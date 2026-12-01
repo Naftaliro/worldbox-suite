@@ -19,7 +19,7 @@ SUITE_FOLDERS: dict[str, Path] = {
     **{p.name: p for p in sorted((REPO_ROOT / "mods").iterdir()) if (p / "mod.json").is_file()},
     **{p.name: p for p in sorted((REPO_ROOT / "expansions").iterdir()) if (p / "mod.json").is_file()},
 }
-MANAGED_ITEMS = ("mod.json", "icon.png", "Code", "Locales", "GameResources", "WebClient")
+MANAGED_ITEMS = ("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources", "WebClient")
 
 
 def _default_game_dir() -> Path:
@@ -54,6 +54,11 @@ class Env:
     @property
     def mods_dir(self) -> Path:
         return self.game_dir / "Mods"
+
+    @property
+    def mods_config_dir(self) -> Path:
+        """NML's settings folder; each suite mod keeps its player files in mods_config/<UID>/."""
+        return self.user_dir / "mods_config"
 
     @property
     def nml_dir(self) -> Path:

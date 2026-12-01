@@ -55,7 +55,7 @@ namespace LinkedContinents
 
         public static LinkedContinentsConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "linked_continents_config.json");
+            string path = SuiteData.ReadPath(modFolder, "linked_continents_config.json");
             try
             {
                 if (File.Exists(path))
@@ -94,7 +94,7 @@ namespace LinkedContinents
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "linked_continents_config.json"),
+                    SuiteData.WritePath(modFolder, "linked_continents_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }

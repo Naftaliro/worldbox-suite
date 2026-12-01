@@ -19,7 +19,7 @@ import type { CatalogInput } from '../../shared/wbox/repair'
 import {
   applyProfile, activeProfileName, autoUpdateSuite, bundledMods, diagnosticsReportText, friendlyError,
   installFromBundle, modRows, modsStatus, outdatedSuiteFolders, readLegacyStudioConfig, readModSettings,
-  readProfilesFile, runDiagnostics, runSetup, saveModSettings, setEnabled, uninstallSuiteMod,
+  readProfilesFile, runDiagnostics, runSetup, saveModSettings, setEnabled, suiteDataLines, uninstallSuiteMod,
   writeProfilesFile, type ModsDeps,
 } from './modsCore'
 import { loadSettings, saveSettings } from './appSettings'
@@ -94,7 +94,9 @@ function info(c: NonNullable<typeof cached>): InstallInfo {
 async function deps(): Promise<ModsDeps | null> {
   const c = await resolveInstall()
   if (!c) return null
-  return { install: c.install, resourcesDir: modPacksDir(), archiveDir: archiveDir(), isGameRunning }
+  // the suite mods' settings and chronicles live in the game's data folder (mods_config/<UID>/)
+  const ud = await userDataPaths().catch(() => null)
+  return { install: c.install, resourcesDir: modPacksDir(), archiveDir: archiveDir(), isGameRunning, modsConfigDir: ud?.modsConfigDir }
 }
 
 const NO_GAME = { success: false, message: "WorldBox wasn't found. Pick its folder in Settings." }
@@ -221,7 +223,7 @@ async function diagnostics(): Promise<{ diag: Diagnostics; report: string; userD
     platform: `${process.platform} ${os.release()} ${process.arch}`,
     gameBuild: cached?.install.manifest?.buildId,
     nml,
-    extra: lastSessionLines(session),
+    extra: [...lastSessionLines(session), ...(await deps().then(d => (d ? suiteDataLines(d) : [])).catch(() => [] as string[]))],
   })
   return { diag, report, userData: ud, session }
 }

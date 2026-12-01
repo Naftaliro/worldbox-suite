@@ -7,7 +7,8 @@ import { randomBytes } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
 import type { GameInstall } from './detect'
-import { discoverMods, linkedUnder, MANAGED_ITEMS, type BundledMod, type FoundMod } from './discovery'
+import { discoverMods, linkedUnder, MANAGED_ITEMS, NML_OWNED_MOD_JSON_KEYS, type BundledMod, type FoundMod } from './discovery'
+import { parseLenientJson } from './modJson'
 import { clearCompileTimestamp, readRecordsFile, setDisabled, writeRecordsFile } from './nmlRecords'
 
 export class GameRunningError extends Error {
@@ -184,6 +185,29 @@ export async function recoverInterruptedInstalls(install: GameInstall): Promise<
   return rolledBack
 }
 
+const blank = (v: unknown) => v === undefined || v === null || v === 0 || v === '0' || v === '' || (Array.isArray(v) && v.length === 0)
+
+/**
+ * The bundled mod.json plus the NML-owned keys (steam_id, ai_*, tags) the installed copy has and
+ * the bundled one leaves blank. null when there's nothing to carry over.
+ */
+export function carryOverNmlKeys(bundledText: string, installedText: string): string | null {
+  const bundled = parseLenientJson(bundledText) as Record<string, unknown>
+  const installed = parseLenientJson(installedText) as Record<string, unknown>
+  if (!bundled || typeof bundled !== 'object' || !installed || typeof installed !== 'object') return null
+  const find = (o: Record<string, unknown>, k: string) => Object.keys(o).find(x => x.toLowerCase() === k)
+  let changed = false
+  for (const key of NML_OWNED_MOD_JSON_KEYS) {
+    const from = find(installed, key)
+    if (!from || blank(installed[from])) continue
+    const to = find(bundled, key)
+    if (to && !blank(bundled[to])) continue
+    bundled[to ?? from] = installed[from]
+    changed = true
+  }
+  return changed ? `${JSON.stringify(bundled, null, 2)}\n` : null
+}
+
 export interface InstallResult {
   uid: string
   folder: string
@@ -193,8 +217,10 @@ export interface InstallResult {
 
 /**
  * Install or update one suite mod from the bundled copy. Only the managed items (mod.json,
- * icon.png, Code, Locales, GameResources, WebClient) are replaced; the player's *_config.json,
- * chronicles/, portal_queue.json and anything else in the folder stay. New files are staged
+ * icon.png, Code, Locales, GameResources, WebClient) are replaced; anything else in the folder
+ * stays (1.1's *_config.json, chronicles/ and portal_queue.json until the mod moves them to its
+ * data folder, and the .pre-1.2 folder it moves them aside into). The Workshop id and AI
+ * disclosure NML's uploader wrote into the installed mod.json are kept. New files are staged
  * first and swapped in with renames; any failure puts the old files back.
  */
 export async function installSuiteMod(opts: {
@@ -250,6 +276,11 @@ export async function installSuiteMod(opts: {
       items.push(item)
     }
     if (!items.includes('mod.json')) throw new Error(`Bundled ${bundled.folder} has no mod.json`)
+    // keep what NML's uploader wrote into the installed mod.json (its Workshop id, AI disclosure)
+    try {
+      const merged = carryOverNmlKeys(await fs.readFile(path.join(newDir, 'mod.json'), 'utf8'), await fs.readFile(path.join(target, 'mod.json'), 'utf8'))
+      if (merged) await fs.writeFile(path.join(newDir, 'mod.json'), merged, 'utf8')
+    } catch { /* fresh install, or an unreadable old mod.json: the bundled one as it is */ }
 
     await fs.mkdir(target, { recursive: true })
     j.phase = 'swapping'

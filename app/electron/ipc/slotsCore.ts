@@ -564,7 +564,7 @@ export function worldModel(data: SaveData, slot: number, modifiedMs: number): Wo
   }
 }
 
-// ── EraChronicle (<Mods>/EraChronicle/chronicles/<World_Name>_chronicle.json) ────────────────
+// ── EraChronicle (mods_config/<UID>/chronicles/<World_Name>_chronicle.json; 1.1: Mods/EraChronicle/chronicles)────────────────
 
 export interface ChronicleKingdom { id: number; name: string; era: string; population: number; cities: number; king: string }
 export interface ChronicleEntry { year: number; worldTime: number; age: string; population: number; kingdoms: ChronicleKingdom[]; wars: { id: number; name: string; deaths: number }[]; events: string[] }
@@ -675,8 +675,9 @@ export function readChronicles(dirs: string[]): Chronicle[] {
     for (const name of readdirSync(dir)) {
       if (!name.endsWith('_chronicle.json')) continue
       const p = resolve(dir, name)
-      if (seen.has(p.toLowerCase())) continue
-      seen.add(p.toLowerCase())
+      // the same chronicle in a later folder (1.1's Mods/EraChronicle, say) is a stale copy
+      if (seen.has(name.toLowerCase())) continue
+      seen.add(name.toLowerCase())
       try {
         if (statSync(p).size > 64 * 1024 * 1024) continue
         const c = parseChronicle(name, readFileSync(p, 'utf8'))

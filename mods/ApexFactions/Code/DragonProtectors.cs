@@ -33,7 +33,7 @@ namespace ApexFactions
 
         public static DragonProtectorConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "apexfactions_dragons_config.json");
+            string path = SuiteData.ReadPath(modFolder, "apexfactions_dragons_config.json");
             try
             {
                 if (File.Exists(path))
@@ -55,7 +55,7 @@ namespace ApexFactions
         {
             try
             {
-                File.WriteAllText(Path.Combine(modFolder, "apexfactions_dragons_config.json"), JsonConvert.SerializeObject(this, Formatting.Indented));
+                File.WriteAllText(SuiteData.WritePath(modFolder, "apexfactions_dragons_config.json"), JsonConvert.SerializeObject(this, Formatting.Indented));
             }
             catch (Exception e)
             {

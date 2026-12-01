@@ -57,6 +57,7 @@
         "filter": [
           "*/mod.json",
           "*/icon.png",
+          "*/preview.png",
           "*/Code/**/*",
           "*/Locales/**/*",
           "*/GameResources/**/*",
@@ -69,6 +70,7 @@
         "filter": [
           "*/mod.json",
           "*/icon.png",
+          "*/preview.png",
           "*/Code/**/*",
           "*/Locales/**/*",
           "*/GameResources/**/*",

@@ -65,7 +65,7 @@ namespace CoreScale
 
         public static CoreScaleConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "corescale_config.json");
+            string path = SuiteData.ReadPath(modFolder, "corescale_config.json");
             try
             {
                 if (File.Exists(path))
@@ -89,7 +89,7 @@ namespace CoreScale
         {
             try
             {
-                string path = Path.Combine(modFolder, "corescale_config.json");
+                string path = SuiteData.WritePath(modFolder, "corescale_config.json");
                 File.WriteAllText(path, JsonConvert.SerializeObject(this, Formatting.Indented));
             }
             catch (Exception e)

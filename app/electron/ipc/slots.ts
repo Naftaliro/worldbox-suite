@@ -5,7 +5,7 @@
 import { app, BrowserWindow, dialog, ipcMain, utilityProcess, type UtilityProcess } from 'electron'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'fs'
 import { join } from 'path'
-import { defaultHost, detectUserData, type GameInstall } from '../../shared/mods'
+import { defaultHost, detectUserData, eraChronicleDirs, type GameInstall } from '../../shared/mods'
 import { SLOT_FILES, readMeta, slotDir } from '../../shared/wbox'
 import {
   DEFAULT_SLOTS_SETTINGS,
@@ -467,10 +467,11 @@ export async function importWorldFile(slot: number, file: string): Promise<{ nam
   return run<{ name: string; warnings: number; snapshot: string | null }>({ op: 'import', savesDir, slot, file, snapshotsRoot: snapshotsRoot(), keep: keep() })
 }
 
-/** Where EraChronicle writes chronicles (its folder in Mods, and the old disabled-mods folder) */
+/** Where EraChronicle writes chronicles (its data folder; before 1.2 its folder in Mods, or the old disabled-mods folder) */
 async function chronicleDirs(): Promise<string[]> {
   const install = await gameInstall()
-  return install ? [join(install.modsDir, 'EraChronicle', 'chronicles'), join(install.legacyDisabledDir, 'EraChronicle', 'chronicles')] : []
+  const d = await dirs().catch(() => null)
+  return eraChronicleDirs(d?.dataDir ?? null, install)
 }
 
 /** A world's history and legends, read in the slots worker (read only, no slot lock needed) */

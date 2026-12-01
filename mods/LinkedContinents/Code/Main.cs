@@ -45,7 +45,7 @@ namespace LinkedContinents
             _panelRunner.Configure(true, DrawPanelGui);
 
             Settings = LinkedContinentsConfig.LoadOrCreate(_declare.FolderPath);
-            _queuePath = Path.Combine(_declare.FolderPath, "portal_queue.json");
+            _queuePath = SuiteData.WritePath(_declare.FolderPath, "portal_queue.json");
             RefreshPendingCount();
 
             Debug.Log($"[LinkedContinents] Loaded v{_declare.Version} (queue={_queuePath})");

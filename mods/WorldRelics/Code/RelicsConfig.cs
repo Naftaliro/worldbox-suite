@@ -31,7 +31,7 @@ namespace WorldRelics
 
         public static WorldRelicsConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "worldrelics_config.json");
+            string path = SuiteData.ReadPath(modFolder, "worldrelics_config.json");
             try
             {
                 if (File.Exists(path))
@@ -55,7 +55,7 @@ namespace WorldRelics
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "worldrelics_config.json"),
+                    SuiteData.WritePath(modFolder, "worldrelics_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }

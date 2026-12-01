@@ -16,7 +16,7 @@ namespace CoopHost
 
         public static CoopHostConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "coophost_config.json");
+            string path = SuiteData.ReadPath(modFolder, "coophost_config.json");
             try
             {
                 if (File.Exists(path))
@@ -78,7 +78,7 @@ namespace CoopHost
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "coophost_config.json"),
+                    SuiteData.WritePath(modFolder, "coophost_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }

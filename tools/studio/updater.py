@@ -15,7 +15,7 @@ from .mod_manager import CORE_MOD_NAMES, REPO_ROOT, _mods_dirs
 
 COMMITS_API_URL = "https://api.github.com/repos/Naftaliro/worldbox-suite/commits/main"
 ARCHIVE_ZIP_URL = "https://github.com/Naftaliro/worldbox-suite/archive/refs/heads/main.zip"
-MOD_COPY_ITEMS = ("mod.json", "icon.png", "Code", "Locales", "GameResources", "WebClient")
+MOD_COPY_ITEMS = ("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources", "WebClient")
 
 _UPDATE_LOCK = threading.Lock()
 

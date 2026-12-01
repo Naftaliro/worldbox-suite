@@ -27,6 +27,8 @@ def make_env(root: Path) -> Env:
     (user / "autosaves" / "111").mkdir(parents=True)
     (user / "autosaves" / "111" / "map.wbax").write_bytes(b"auto")
     (user / "Player.log").write_text("log")
+    (user / "mods_config").mkdir()
+    (user / "mods_config" / "keep.config").write_text("someone else's BasicMod config")
     return Env(game_dir=game, user_dir=user, lock_dir=root / "GAME_LOCK")
 
 
@@ -49,6 +51,14 @@ class BackupRestoreTests(unittest.TestCase):
             (env.user_dir / "autosaves" / "111" / "map.wbax").unlink()  # rotated away
             (env.user_dir / "Player.log").write_text("session log")
             (env.user_dir / "Player-prev.log").write_text("log")  # didn't exist before
+            # a 1.2 mod moving its files into mods_config/<UID> and its old ones aside
+            moved = env.mods_config_dir / "DEV_3HZ_WORLDBOX_GRANDWARFARE"
+            moved.mkdir(parents=True)
+            (moved / "grandwarfare_config.json").write_text("{}")
+            (moved / "chronicles").mkdir()
+            aside = env.mods_dir / "GrandWarfare" / ".pre-1.2"
+            aside.mkdir()
+            (env.mods_dir / "GrandWarfare" / "grandwarfare_config.json").replace(aside / "grandwarfare_config.json")
             deploy.set_records(env, {"DEV_3HZ_WORLDBOX_MODERNAGE": False}, recompile=["DEV_3HZ_WORLDBOX_MODERNAGE"])
             self.assertTrue(safety.differences(env, b))
 
@@ -57,6 +67,10 @@ class BackupRestoreTests(unittest.TestCase):
             self.assertFalse((env.mods_dir / "BalanceLabQA").exists())
             self.assertFalse((env.user_dir / "autosaves" / "222").exists())
             self.assertFalse((env.user_dir / "Player-prev.log").exists())
+            self.assertFalse((env.mods_config_dir / "DEV_3HZ_WORLDBOX_GRANDWARFARE").exists())
+            self.assertTrue((env.mods_config_dir / "keep.config").is_file())
+            self.assertFalse((env.mods_dir / "GrandWarfare" / ".pre-1.2").exists())
+            self.assertTrue((env.mods_dir / "GrandWarfare" / "grandwarfare_config.json").is_file())
             self.assertEqual((env.user_dir / "autosaves" / "111" / "map.wbax").read_bytes(), b"auto")
             # .NET ticks survive exactly
             self.assertIn("639001234567890999", env.records_file.read_text())
@@ -90,9 +104,50 @@ class DeployTests(unittest.TestCase):
             env = make_env(Path(t))
             touched = deploy.apply_preset(env, "peaceful-sandbox")
             self.assertEqual(touched, ["GrandWarfare/grandwarfare_config.json"])  # only installed mods
-            cfg = json.loads((env.mods_dir / "GrandWarfare" / "grandwarfare_config.json").read_text())
+            # written where 1.2 mods read it, starting from the old copy in the mod folder
+            cfg = json.loads((env.mods_config_dir / "DEV_3HZ_WORLDBOX_GRANDWARFARE" / "grandwarfare_config.json").read_text())
             self.assertFalse(cfg["EnableEspionage"])
             self.assertEqual(cfg["NavalAttackRangeTiles"], 30.5)
+            # the old copy isn't touched
+            old = json.loads((env.mods_dir / "GrandWarfare" / "grandwarfare_config.json").read_text())
+            self.assertTrue(old["EnableEspionage"])
+
+    def test_preset_prefers_the_data_folder_copy(self) -> None:
+        with tempfile.TemporaryDirectory() as t:
+            env = make_env(Path(t))
+            d = env.mods_config_dir / "DEV_3HZ_WORLDBOX_GRANDWARFARE"
+            d.mkdir(parents=True)
+            (d / "grandwarfare_config.json").write_text(json.dumps({"NavalAttackRangeTiles": 12.0}))
+            deploy.apply_preset(env, "peaceful-sandbox")
+            cfg = json.loads((d / "grandwarfare_config.json").read_text())
+            self.assertEqual(cfg["NavalAttackRangeTiles"], 12.0)
+            self.assertFalse(cfg["EnableEspionage"])
+
+    def test_mod_sets(self) -> None:
+        from tools.balancelab.session import mod_sets
+
+        self.assertIsNone(mod_sets({}))
+        sets = mod_sets({"modSets": ["CoreScale", ["EraChronicle", "SuiteHub"], {"name": "vanilla", "mods": []}]})
+        self.assertEqual([s["name"] for s in sets], ["CoreScale", "EraChronicle_SuiteHub", "vanilla"])
+        self.assertEqual(sets[1]["mods"], ["EraChronicle", "SuiteHub"])
+        with self.assertRaises(ValueError):
+            mod_sets({"modSets": ["NotAMod"]})
+        with self.assertRaises(ValueError):
+            mod_sets({"modSets": []})
+
+    def test_only_some_mods_on(self) -> None:
+        from tools.balancelab.session import prepare_mods
+
+        with tempfile.TemporaryDirectory() as t:
+            env = make_env(Path(t))
+            on = prepare_mods(env, "classic", deploy_from_repo=True, only=["EraChronicle"])
+            self.assertEqual(on, ["EraChronicle"])
+            self.assertTrue((env.mods_dir / "EraChronicle" / "Code" / "SuiteData.cs").is_file())
+            rec = json.loads(env.records_file.read_text())
+            self.assertFalse(rec["DEV_3HZ_WORLDBOX_ERACHRONICLE"]["disabled"])
+            self.assertTrue(rec["DEV_3HZ_WORLDBOX_GRANDWARFARE"]["disabled"])  # installed, but not this time
+            # mods that weren't deployed keep their exact ticks
+            self.assertIn("639001234567890123", env.records_file.read_text())
 
     def test_presets_match_the_app_file(self) -> None:
         presets = deploy.load_presets()

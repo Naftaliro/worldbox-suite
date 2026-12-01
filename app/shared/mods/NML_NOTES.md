@@ -148,11 +148,41 @@ These are listed at the top of `diagnostics.ts`. Notes:
 
 ## Suite mod settings
 
-- Each suite mod writes `<folder lowercased>_config.json` inside its own `Mods/<Folder>`
-  folder, using Newtonsoft. LinkedContinents writes `linked_continents_config.json`.
+- Since 1.2 each suite mod keeps its player files in `<persistentDataPath>/mods_config/<UID>/`
+  (NML's own settings folder, keyed by the same UID; see `suiteData.ts` and any mod's
+  `Code/SuiteData.cs`): `<folder lowercased>_config.json` (LinkedContinents:
+  `linked_continents_config.json`; ApexFactions also `apexfactions_dragons_config.json`),
+  EraChronicle's `chronicles/`, LinkedContinents' `portal_queue.json`. Steam Cloud only syncs
+  `worldboxData`, `worldboxProgress`, `stats.json` and `saves/` (checked in
+  `userdata/<id>/1206560/remotecache.vdf`), so this folder stays on the PC.
+- Up to 1.1 they lived in `Mods/<Folder>`. On its first 1.2 start a mod copies them over
+  (byte-checked), moves the originals into `Mods/<Folder>/.pre-1.2/` and writes
+  `migrated.json` in its data folder. Workshop copies are never migrated from. The app reads the
+  data folder first and falls back to the mod folder; it always writes the data folder.
 - Floats are written as `2.0`. Enums and `KeyCode`s are written as numbers.
-- Per-player data also lives in the mod folders: `EraChronicle/chronicles/` and
-  `LinkedContinents/portal_queue.json`. Installs replace only the managed items, so all of these
-  survive.
-- The editor schema comes from the C# config classes in `Code/*.cs`: field types, defaults, enum
-  members, and `// range a..b` or `"A", "B"` choice comments.
+- The editor schema comes from the C# config classes in `Code/*.cs` (the class holding the
+  `SuiteData.ReadPath(..., "x_config.json")` call): field types, defaults, enum members, and
+  `// range a..b` or `"A", "B"` choice comments.
+
+## The Workshop uploader (services/ModWorkshopService.cs, ui/ModUpload*.cs)
+
+Checked against the same commit, f6017bd:
+- Reached from the in-game mod list: click a loaded mod's icon 8 times, wait 3 seconds
+  (`ModManagerRow.CountIconClick`). That opens the "Steam Workshop" window: Upload, Update, View
+  Workshop, Clear Steam ID.
+- Upload copies `FolderPath` (the folder the mod was loaded from) into
+  `SaveManager.generateMainPath("workshop_upload_mod")<UID>`, skipping files and folders whose
+  name starts with `.`, `bin`/`obj`/`Properties`/`packages*` folders, and folders the mod's
+  `.gitignore` lists (files are not checked against `.gitignore`). It then writes its own
+  `mod.json` there (the serialized `ModDeclare`).
+- Title: the text box (defaults to `name`). Description: `name` + "Uploaded by NeoModLoader" +
+  mod.json `description` + an authorship block from the AI disclosure window + NML's link. On an
+  update NML keeps the Workshop page's text and only swaps the authorship block. Tags: `Mod`, the
+  disclosure tag, and mod.json `tags` (categories from `CoreConstants.ModCategories`).
+- Preview: the mod's `iconPath` image, with NML's disclosure badge drawn on (standard style:
+  between 60 and 240 px wide, a third of the image), saved as `preview_tagged.png`; NML's logo
+  when there's no icon.
+- After a new upload or an update, `SaveModWorkshopId` writes `steam_id` into the mod's own
+  `mod.json` through `ModDeclare.Save`, which rewrites the whole file. Tag toggles and the
+  disclosure window save it the same way. The app's content hash ignores those keys
+  (`canonicalModJson`) and installs keep them (`carryOverNmlKeys`).

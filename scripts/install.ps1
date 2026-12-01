@@ -336,7 +336,7 @@ try {
         if (-not (Test-Path $Src)) { continue }
         New-Item -ItemType Directory -Force -Path $Dst | Out-Null
 
-        foreach ($item in @("mod.json", "icon.png", "Code", "Locales", "GameResources", "WebClient")) {
+        foreach ($item in @("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources", "WebClient")) {
             $SrcItem = Join-Path $Src $item
             $DstItem = Join-Path $Dst $item
             if (Test-Path $SrcItem) {
@@ -353,7 +353,7 @@ try {
         $Src = Join-Path $Extracted "expansions\ModernAge"
         if (Test-Path $Src) {
             New-Item -ItemType Directory -Force -Path $DstModern | Out-Null
-            foreach ($item in @("mod.json", "icon.png", "Code", "Locales", "GameResources")) {
+            foreach ($item in @("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources")) {
                 $SrcItem = Join-Path $Src $item
                 $DstItem = Join-Path $DstModern $item
                 if (Test-Path $SrcItem) {

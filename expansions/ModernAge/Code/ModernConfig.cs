@@ -47,7 +47,7 @@ namespace ModernAge
 
         public static ModernAgeConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "modernage_config.json");
+            string path = SuiteData.ReadPath(modFolder, "modernage_config.json");
             try
             {
                 if (File.Exists(path))
@@ -71,7 +71,7 @@ namespace ModernAge
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "modernage_config.json"),
+                    SuiteData.WritePath(modFolder, "modernage_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }

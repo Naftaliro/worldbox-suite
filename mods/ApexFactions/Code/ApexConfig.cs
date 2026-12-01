@@ -181,7 +181,7 @@ namespace ApexFactions
 
         public static ApexFactionsConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "apexfactions_config.json");
+            string path = SuiteData.ReadPath(modFolder, "apexfactions_config.json");
             try
             {
                 if (File.Exists(path))
@@ -210,7 +210,7 @@ namespace ApexFactions
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "apexfactions_config.json"),
+                    SuiteData.WritePath(modFolder, "apexfactions_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }

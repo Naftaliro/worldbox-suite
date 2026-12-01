@@ -53,7 +53,7 @@ export default function Mods() {
 
   const uninstall = (m: ModRow) => setConfirm({
     title: `Remove ${m.name}?`,
-    message: <>The mod is deleted from the game. Its settings and saved data (like chronicles) are kept in the app's folder, so you can bring them back. You can install it again any time.</>,
+    message: <>The mod is deleted from the game. Its settings and saved data (like chronicles) stay in WorldBox's data folder, with a copy in the app's archive, so they're back if you install it again (from here or the Steam Workshop).</>,
     label: 'Remove',
     danger: true,
     run: () => act(m.uid, () => window.electronAPI.mods.uninstallSuite(m.uid), `${m.name} removed.`),
@@ -117,7 +117,7 @@ export default function Mods() {
 
         <Section icon={<Package size={15} />} title="WorldBox Suite" subtitle="The core pack: bigger maps, wars, diplomacy, relics and co-op. No guns.">
           {core.map(m => (
-            <ModItem key={m.uid} m={m} pending={pending === m.uid} disabled={disabledAll} onToggle={() => toggle(m)} onSettings={() => setSettingsFor(m)} onUninstall={() => uninstall(m)} />
+            <ModItem key={m.path} m={m} pending={pending === m.uid} disabled={disabledAll} onToggle={() => toggle(m)} onSettings={() => setSettingsFor(m)} onUninstall={m.source === 'workshop' ? undefined : () => uninstall(m)} />
           ))}
           {missingCore.map(b => (
             <div key={b.uid} className="flex items-center gap-3 px-4 py-3">
@@ -186,6 +186,8 @@ function ModItem({ m, pending, disabled, onToggle, onSettings, onUninstall }: { 
           {m.shadowedBy && <Badge tone="yellow" icon={<Copy size={11} />}>Duplicate</Badge>}
         </div>
         {m.description && <p className="text-xs text-wb-subtext0 mt-0.5 line-clamp-2">{m.description}</p>}
+        {(m.source !== 'mods' || m.notes.length > 0) && <p className="text-[11px] text-wb-overlay1 mt-0.5" title={m.path}>From: {m.sourceLabel}</p>}
+        {m.notes.map(n => <p key={n} className="text-xs text-wb-blue mt-1 flex items-start gap-1"><Cloud size={12} className="mt-0.5 flex-shrink-0" />{n}</p>)}
         {m.error && <p className="text-xs text-wb-red mt-1">mod.json can't be read: {m.error}</p>}
         {m.problems.map(p => <p key={p} className="text-xs text-wb-yellow mt-1 flex items-start gap-1"><AlertTriangle size={12} className="mt-0.5 flex-shrink-0" />{p}</p>)}
       </div>
@@ -219,7 +221,7 @@ function ModernAgeCard({ list, expansion, disabled, pending, act, onSettings, on
   return (
     <Section icon={<Rocket size={15} />} title="ModernAge expansion" subtitle="Optional: firearms, tanks, jets, helicopters, radar and modern governments.">
       {installed ? (
-        <ModItem m={installed} pending={pending === installed.uid} disabled={disabled} onToggle={() => onToggle(installed)} onSettings={() => onSettings(installed)} onUninstall={() => onUninstall(installed)} />
+        <ModItem m={installed} pending={pending === installed.uid} disabled={disabled} onToggle={() => onToggle(installed)} onSettings={() => onSettings(installed)} onUninstall={installed.source === 'workshop' ? undefined : () => onUninstall(installed)} />
       ) : (
         <div className="flex items-center gap-4 px-4 py-4">
           <div className="flex-1 text-sm text-wb-subtext0">

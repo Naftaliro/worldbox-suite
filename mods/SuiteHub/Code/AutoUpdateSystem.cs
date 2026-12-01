@@ -13,7 +13,7 @@ namespace SuiteHub
 
         public static SuiteHubConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "suitehub_config.json");
+            string path = SuiteData.ReadPath(modFolder, "suitehub_config.json");
             try
             {
                 if (File.Exists(path))
@@ -34,7 +34,7 @@ namespace SuiteHub
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "suitehub_config.json"),
+                    SuiteData.WritePath(modFolder, "suitehub_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }
