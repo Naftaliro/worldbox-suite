@@ -101,8 +101,11 @@ namespace ApexFactions
             {
                 ActorAsset asset = lib.get(Infernal[i]);
                 if (asset?.units == null) continue;
+                int seen = 0;
                 foreach (Actor u in asset.units)
                 {
+                    // a world drowning in a horde is the population guard's job; a sample is plenty here
+                    if (++seen > 4000) break;
                     if (u == null || !u.isAlive() || u.current_tile == null) continue;
                     long key = Key(u.current_tile.x / Cell, u.current_tile.y / Cell);
                     if (!Grid.TryGetValue(key, out var list)) { list = new List<Actor>(8); Grid[key] = list; }
