@@ -2,6 +2,28 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## 1.2.0
+
+ready for the steam workshop.
+
+### mods
+
+* **your settings and chronicles moved out of the mod folders**, into WorldBox's data folder: `mods_config/<mod id>/` next to your saves (NeoModLoader's own folder for mod settings). a Workshop update or a reinstall replaces a mod's folder, and now nothing of yours is in it. on its first start each mod copies its old files over, checks every byte, and tucks the originals into a `.pre-1.2` folder inside the mod folder (moving them back gives you 1.1 exactly). Steam Cloud doesn't sync that folder, same as before.
+* every mod runs on its own, with just NeoModLoader: each one was loaded alone in the game, ran a world and opened its panels without an error.
+* every mod has a 512×512 Workshop preview (`preview.png`) and its Workshop categories in `mod.json`.
+
+### WorldBox Studio (the app)
+
+* mod settings, difficulty & pace presets (and their undo), History and Chronicle, the diagnostics report and removing a mod all use the new folder, and still find the old files until a mod has moved them.
+* **suite mods from the Steam Workshop:** they count as installed, Steam keeps them up to date and the app never writes into Steam's folders or puts a second copy in `Mods` over them. when you have both, each copy says where it comes from and which one loads. their settings can be edited like any other.
+* the Workshop id and disclosure NeoModLoader's uploader writes into `mod.json` survive updates and don't count as a change.
+* the diagnostics report lists where each suite mod's settings are and where it was loaded from.
+
+### for the repo
+
+* `scripts/workshop_stage.py` builds clean upload folders, checks them (and installed folders) the way Steam and NML's uploader will, makes the previews, and copies Workshop ids back into the repo. [docs/WORKSHOP.md](docs/WORKSHOP.md) walks through publishing every mod with NML's in-game uploader.
+* Balance Lab backs up and restores the new `mods_config` folder, writes presets where the mods read them, and can run several launches with one mod at a time under one lock (`modSets`, `probePanels`).
+
 ## 1.1.0
 
 a world that keeps changing, kingdoms of every kind, legends worth remembering, and a camera that watches it all for you.

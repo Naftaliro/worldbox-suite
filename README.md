@@ -44,6 +44,8 @@ then:
 
 that's it. the app keeps itself and the mods up to date in the background, and only touches the mods while the game is closed.
 
+**steam workshop:** each mod can also come from the Workshop on its own (subscribe to NeoModLoader too). the app sees Workshop copies and leaves them to Steam. either way, your mod settings and chronicles live in WorldBox's data folder (`mods_config/<mod id>/`, next to `saves/`), not in the mod folders, so updates and reinstalls never touch them. publishing: [docs/WORKSHOP.md](docs/WORKSHOP.md).
+
 <details>
 <summary>already have the old powershell install?</summary>
 
