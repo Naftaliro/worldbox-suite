@@ -26,7 +26,7 @@ from typing import Any, Iterable
 # the suite's own assets in a save, and what vanilla gets instead
 SUITE_SPECIES = {"warden": "human"}
 SUITE_TRAITS = {"suite_spy", "suite_counter_intel"}
-_SPECIES_KEYS = ("asset_id", "species_id", "original_actor_asset")
+_SPECIES_KEYS = ("asset_id", "species_id", "original_actor_asset", "creator_species_id")
 
 
 def vanilla_copy(src: Path, dst: Path) -> dict[str, int]:
@@ -39,8 +39,12 @@ def vanilla_copy(src: Path, dst: Path) -> dict[str, int]:
         raise FileNotFoundError(f"no map.wbox or map.wbax in {src}")
     data = load_wbox(world_file)
     changed: dict[str, int] = defaultdict(int)
-    for coll in ("actors_data", "subspecies", "kingdoms", "cities", "buildings"):
-        for obj in data.get(coll) or []:
+    for coll, objs in data.items():
+        if not isinstance(objs, list):
+            continue
+        for obj in objs:
+            if not isinstance(obj, dict):
+                continue
             for k in _SPECIES_KEYS:
                 v = obj.get(k)
                 if isinstance(v, str) and v in SUITE_SPECIES:

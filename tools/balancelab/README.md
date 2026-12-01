@@ -83,7 +83,9 @@ a run can also check what the mods do:
 
 ### vanilla vs suite benchmarks
 
-a `modSets` entry with no mods (`{ "name": "vanilla", "mods": [] }`) is the game with only NeoModLoader and the harness, so one session can measure vanilla and the full suite on the same worlds, speeds and camera. the player's worlds usually don't load without the suite (a Warden kingdom is enough), so `python -m tools.balancelab vanilla-copy <world folder> <new folder>` makes a copy both can load: Wardens become humans, the suite's own traits are dropped, everything else stays. `python -m tools.wbox stitch --layout grid --mode full ...` puts copies side by side for a bigger map.
+a `modSets` entry with no mods (`{ "name": "vanilla", "mods": [] }`) is the game with only NeoModLoader and the harness, so one session can measure vanilla and the full suite on the same worlds, speeds and camera. add `"launchPerRun": true` to give every run its own freshly started game: vanilla plays a second world loaded in one launch differently (its units start starving after the first load), so a benchmark should only ever measure the first world of a launch. the launches go run by run, each set in turn, so whatever drifts over a long session hits every set alike. the player's worlds usually don't load without the suite (a Warden kingdom is enough), so `python -m tools.balancelab vanilla-copy <world folder> <new folder>` makes a copy both can load: Wardens become humans, the suite's own traits are dropped, everything else stays. `python -m tools.wbox stitch --layout grid --mode full ...` puts copies side by side for a bigger map.
+
+a `modSets` entry can also say `"root": "<folder>"` to deploy its mods from another checkout (a folder with `mods/`, e.g. an older release from `git archive`) and `"overrides": { ... }` for settings on top of the preset in that launch only, so one session can line up vanilla, the last release and the new code, and the new code with a switch off.
 
 intensity scenes are actions too, all plain game calls so vanilla and the suite get the same load:
 

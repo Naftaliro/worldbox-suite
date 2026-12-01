@@ -57,7 +57,7 @@ namespace BalanceLabQA
         {
             lock (Gate)
             {
-                Buckets.Clear(); LastByActor.Clear();
+                Buckets.Clear(); LastByActor.Clear(); EmptyWhy.Clear(); EmptyGoalTypes.Clear(); LastFail.Clear(); _sameStartGoal = 0;
                 Array.Clear(NodeHist, 0, NodeHist.Length); Array.Clear(NodeHistTicks, 0, NodeHistTicks.Length);
                 _repeatSame = _repeatSameTicks = _repeatFailed = _repeatFailedTicks = _ticksSeen = 0;
             }
@@ -125,11 +125,54 @@ namespace BalanceLabQA
 
         private static void CalcPre(out long __state) { __state = Stopwatch.GetTimestamp(); }
 
-        private static void CalcPost(MapBox __instance, long __state)
+        // why an A* search came back empty: is its goal tile one it can never step on (by the same
+        // rules the search uses for every neighbour), and how long was the locked region corridor
+        private static readonly Dictionary<string, long> EmptyWhy = new Dictionary<string, long>();
+        private static readonly Dictionary<string, long> EmptyGoalTypes = new Dictionary<string, long>();
+        private static readonly Dictionary<long, long> LastFail = new Dictionary<long, long>();
+        private static long _sameStartGoal;
+
+        private static string Classify(WorldTile from, WorldTile goal, EpPathFinding.cs.AStarParam p)
+        {
+            WorldTile g = p.end_to_start_path ? from : goal, s = p.end_to_start_path ? goal : from;
+            if (g == s) return "same-tile";
+            var t = g.Type;
+            if (!p.block && t.block) return "goal-block";
+            if (p.use_global_path_lock && (g.region == null || !g.region.used_by_path_lock)) return "goal-region-unlocked";
+            if (p.boat) return g.isGoodForBoat() ? "enterable" : "goal-not-boat";
+            if (!p.lava && t.lava) return "goal-lava";
+            if ((p.block && t.block) || (p.lava && t.lava)) return "enterable";
+            if (p.ground && p.ocean) return t.ground || t.ocean ? "enterable" : "goal-neither";
+            if (p.ground && !t.ground) return "goal-not-ground";
+            if (p.ocean && !t.ocean) return "goal-not-ocean";
+            return "enterable";
+        }
+
+        private static void CalcPost(MapBox __instance, WorldTile pFrom, WorldTile pTargetTile, List<WorldTile> pSavePath, long __state)
         {
             _astarTicks += Stopwatch.GetTimestamp() - __state;
             _astarCalls++;
             try { _nodes += __instance._search_grid_ground.closed_list_count; } catch { }
+            if (pSavePath == null || pSavePath.Count > 0) return;
+            try
+            {
+                var p = __instance.pathfinding_param;
+                string why = Classify(pFrom, pTargetTile, p);
+                var gp = __instance.region_path_finder.last_globalPath;
+                string corridor = !p.use_global_path_lock ? "nolock" : gp == null ? "region" : gp.Count <= 4 ? "path<=4" : "path>4";
+                string key = why + "|" + corridor;
+                string type = (p.end_to_start_path ? pFrom : pTargetTile).Type?.id ?? "?";
+                long pair = ((long)pFrom.tile_id << 32) | (uint)pTargetTile.tile_id;
+                lock (Gate)
+                {
+                    EmptyWhy[key] = (EmptyWhy.TryGetValue(key, out long n) ? n : 0) + 1;
+                    string tk = why + ":" + type;
+                    EmptyGoalTypes[tk] = (EmptyGoalTypes.TryGetValue(tk, out long m) ? m : 0) + 1;
+                    if (LastFail.TryGetValue(pair, out long _)) _sameStartGoal++;
+                    LastFail[pair] = _tick;
+                }
+            }
+            catch { }
         }
 
         public static Dictionary<string, object> Results()
@@ -153,6 +196,9 @@ namespace BalanceLabQA
                 {
                     { "ticks", _ticksSeen }, { "buckets", rows }, { "astar_nodes", hist },
                     { "repeat_same_target", _repeatSame }, { "repeat_same_target_ms_per_tick", Math.Round(_repeatSameTicks * TickMs / ticks, 3) },
+                    { "empty_why", EmptyWhy.OrderByDescending(kv => kv.Value).ToDictionary(kv => kv.Key, kv => kv.Value) },
+                    { "empty_goal_types", EmptyGoalTypes.OrderByDescending(kv => kv.Value).Take(25).ToDictionary(kv => kv.Key, kv => kv.Value) },
+                    { "empty_same_start_and_goal_again", _sameStartGoal },
                     { "repeat_after_failure", _repeatFailed }, { "repeat_after_failure_ms_per_tick", Math.Round(_repeatFailedTicks * TickMs / ticks, 3) },
                 };
             }

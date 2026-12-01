@@ -43,18 +43,29 @@ def mod_sets(session: dict) -> list[dict] | None:
         if unknown:
             raise ValueError(f"modSets[{i}]: not suite mods: {', '.join(unknown)}")
         name = entry.get("name") if isinstance(entry, dict) else None
-        out.append({"name": re.sub(r"[^\w-]", "_", name or "+".join(mods) or "none"), "mods": mods})
+        item = {"name": re.sub(r"[^\w-]", "_", name or "+".join(mods) or "none"), "mods": mods}
+        if isinstance(entry, dict):
+            # "root": deploy these mods from another checkout (e.g. an older release) instead of the repo;
+            # "overrides": settings on top of the preset for this launch only
+            if entry.get("root"):
+                root = Path(entry["root"]).resolve()
+                if not (root / "mods").is_dir():
+                    raise ValueError(f"modSets[{i}]: no mods/ folder in {root}")
+                item["root"] = str(root)
+            if entry.get("overrides"):
+                item["overrides"] = entry["overrides"]
+        out.append(item)
     return out
 
 
-def prepare_mods(env: Env, profile: str, deploy_from_repo: bool, only: list[str] | None = None) -> list[str]:
+def prepare_mods(env: Env, profile: str, deploy_from_repo: bool, only: list[str] | None = None, root: str | None = None) -> list[str]:
     """Deploy the repo's mods and set NML's on/off flags. `only`: just these suite mods are on
     (and only they are deployed); the other installed suite mods are switched off. Returns the
     folders that are on."""
     if only is not None:
         if deploy_from_repo:
-            deploy.deploy_suite(env, only)
-            _log(f"deployed {', '.join(only) or 'no suite mods'} from the repo")
+            deploy.deploy_suite(env, only, Path(root) if root else None)
+            _log(f"deployed {', '.join(only) or 'no suite mods'} from {root or 'the repo'}")
         uids = {f: deploy.mod_uid(env.mods_dir / f / "mod.json") for f in SUITE_FOLDERS if (env.mods_dir / f / "mod.json").is_file()}
         deploy.set_records(env, {uid: f not in only for f, uid in uids.items()}, recompile=[uids[f] for f in only if f in uids] if deploy_from_repo else [])
         return [f for f in only if f in uids]
@@ -156,21 +167,33 @@ def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: floa
             _log(f"preset {session.get('preset', 'classic')} -> {len(touched)} settings files")
             play_once(env, {**request, "expectMods": on}, out)
         else:
-            for i, s in enumerate(sets, 1):
+            # launchPerRun: every run gets a freshly started game (vanilla can play a second world
+            # loaded in one launch differently); launches go run by run, each mod set in turn, so
+            # anything drifting over the session hits every set alike
+            runs_all = request["runs"]
+            per_run = bool(session.get("launchPerRun", False))
+            launches = [(i, s, j) for j in range(len(runs_all)) for i, s in enumerate(sets, 1)] if per_run else [(i, s, None) for i, s in enumerate(sets, 1)]
+            for n, (i, s, j) in enumerate(launches, 1):
                 if safety.game_running():
                     raise RuntimeError("WorldBox is still running; stopping before the next launch")
                 set_out = out / f"{i:02d}-{s['name']}"
-                _log(f"launch {i}/{len(sets)}: {', '.join(s['mods']) or 'no suite mods'} on")
-                on = prepare_mods(env, profile, deploy_from_repo, only=s["mods"])
+                runs = runs_all
+                if j is not None:
+                    set_out = out / f"{j + 1:02d}-{re.sub(r'[^\w-]', '_', runs_all[j]['name'])}" / f"{i:02d}-{s['name']}"
+                    runs = [runs_all[j]]
+                _log(f"launch {n}/{len(launches)}: {', '.join(s['mods']) or 'no suite mods'} on" + (f", run {runs[0]['name']}" if j is not None else ""))
+                on = prepare_mods(env, profile, deploy_from_repo, only=s["mods"], root=s.get("root"))
                 if session.get("preset"):
                     deploy.apply_preset(env, session["preset"], session.get("overrides"))
+                if s.get("overrides"):
+                    deploy.apply_settings(env, s["overrides"])
                 set_out.mkdir(parents=True, exist_ok=True)
                 (set_out / "set.json").write_text(json.dumps({**s, "on": on}, indent=2), encoding="utf-8")
                 try:
-                    play_once(env, {**request, "label": f"{label} {s['name']}", "expectMods": on}, set_out)
+                    play_once(env, {**request, "runs": runs, "label": f"{label} {s['name']}", "expectMods": on}, set_out)
                 except RuntimeError as e:
                     # one launch failing shouldn't cost the others; the restore at the end still runs
-                    _log(f"launch {i} failed: {e}")
+                    _log(f"launch {n} failed: {e}")
                     (set_out / "launch_error.txt").write_text(repr(e), encoding="utf-8")
                     if safety.game_running():
                         safety.kill_game()

@@ -236,13 +236,21 @@ namespace BalanceLabQA
             var world = MapBox.instance;
             var ks = CivKingdomsBySize();
             var started = new List<string>();
-            for (int i = 0; i < ks.Count && started.Count < n; i++)
-                for (int j = i + 1; j < ks.Count && started.Count < n; j++)
-                {
-                    if (world.wars.isInWarWith(ks[i], ks[j])) continue;
-                    War w = world.diplomacy.startWar(ks[i], ks[j], WarTypeLibrary.normal, true);
-                    if (w != null) started.Add($"{ks[i].name}({ks[i].getPopulationPeople()}) vs {ks[j].name}({ks[j].getPopulationPeople()})");
-                }
+            // first pass: neighbours whose capitals stand on the same island (they can actually march);
+            // second pass: anyone, biggest first
+            for (int pass = 0; pass < 2 && started.Count < n; pass++)
+                for (int i = 0; i < ks.Count && started.Count < n; i++)
+                    for (int j = i + 1; j < ks.Count && started.Count < n; j++)
+                    {
+                        if (world.wars.isInWarWith(ks[i], ks[j])) continue;
+                        if (pass == 0)
+                        {
+                            WorldTile a = ks[i].capital?.getTile(), b = ks[j].capital?.getTile();
+                            if (a == null || b == null || !a.isSameIsland(b)) continue;
+                        }
+                        War w = world.diplomacy.startWar(ks[i], ks[j], WarTypeLibrary.normal, true);
+                        if (w != null) started.Add($"{ks[i].name}({ks[i].getPopulationPeople()}) vs {ks[j].name}({ks[j].getPopulationPeople()}){(pass == 0 ? " same island" : "")}");
+                    }
             return "wars=" + started.Count + ": " + string.Join("; ", started);
         }
 
