@@ -1,7 +1,7 @@
 {
   "name": "CoreScale",
   "author": "naftaliro",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "GUID": "dev.3hz.worldbox.corescale",
   "description": "Keeps giant, fast, crowded worlds playable: map sizes up to 24x24 chunks, 10x to 60x speed, automatic detail tiers with an F8 performance HUD, army battalions, wildlife carrying capacity, a population guard, a fire budget, and crash and save guards.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",

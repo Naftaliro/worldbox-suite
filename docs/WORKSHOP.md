@@ -104,7 +104,7 @@ every mod was loaded by itself (just it and NeoModLoader), ran a fresh world for
 | **WorldRelics** (`Alt+R`) | yes | GrandWarfare | highways, bridges, citadels, walls, dense cities, ruins and tectonic events. |
 | **LivingWorld** (`Alt+L`) | yes | CoreScale, EraChronicle, VisualPolish | climate eras, land and sea reclamation, new islands; stored in the save. |
 | **GrandWarfare** (`F10`) | yes | ApexFactions (spies avoid Wardens), ModernAge (governments) | governments, trade, espionage, naval combat, supply lines, defense pacts. |
-| **ApexFactions** (`F12`) | yes | GrandWarfare, EraChronicle, CoreScale (keeps big creature kingdoms in check) | Wardens, living kingdoms for almost every creature, dragon protectors. |
+| **ApexFactions** (`Alt+A`) | yes | GrandWarfare, EraChronicle, CoreScale (keeps big creature kingdoms in check) | Wardens, living kingdoms for almost every creature, dragon protectors. |
 | **LinkedContinents** (`F11`) | yes, but it needs two or more saved worlds to link | GrandWarfare (fleets) | links separate worlds across ocean edges; expeditions wait in a queue kept in WorldBox's data folder. |
 | **CoopHost** (`Alt+C`) | yes | anything (guests see whatever the host runs) | co-op god mode in a browser over LAN, Tailscale or playit.gg, with a join PIN. the host needs the mod; guests only a browser. |
 | **ModernAge** (`Alt+M`) | yes, but its governments and trade come from GrandWarfare | GrandWarfare (needed for the government systems), CoreScale | the opt-in modern warfare expansion: 3 tech tiers, vehicles, radar and SAMs. not for medieval-only worlds. |
