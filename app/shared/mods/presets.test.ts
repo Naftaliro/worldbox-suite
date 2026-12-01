@@ -72,6 +72,22 @@ describe('legendary ascensions', () => {
   })
 })
 
+describe('fire', () => {
+  const core = (id: string) => findPreset(id)!.settings.CoreScale?.['corescale_config.json'] ?? {}
+  const classicShare = core('classic').FireElementalLandShare as number
+
+  it('fire elementals get less land than generalists by default, and Chaos keeps it high', () => {
+    expect(classicShare).toBeLessThan(0.25)
+    expect(core('chaos').FireElementalLandShare as number).toBeGreaterThanOrEqual(0.25)
+    expect(core('chaos').FireBudgetPer1000Tiles as number).toBeGreaterThan(core('classic').FireBudgetPer1000Tiles as number)
+  })
+
+  it('Long Chronicle burns less than Classic', () => {
+    expect(core('long-chronicle').FireElementalLandShare as number).toBeLessThan(classicShare)
+    expect(core('long-chronicle').FireBudgetPer1000Tiles as number).toBeLessThan(core('classic').FireBudgetPer1000Tiles as number)
+  })
+})
+
 describe('presetChanges', () => {
   const preset = {
     id: 't', name: 'T', tagline: '', description: '',

@@ -65,6 +65,10 @@ describe('config schemas from the suite source', () => {
     expect(f('SafetySlowFrameMs')).toMatchObject({ type: 'float', default: 250, min: 50, max: 2000 })
     expect(f('WildDensityPer100Tiles').section).toMatch(/carrying capacity/i)
     expect(f('WildDensityPer100Tiles').description).toMatch(/home biome/)
+    expect(f('FireElementalLandShare')).toMatchObject({ type: 'float', default: 0.08, min: 0, max: 1 })
+    expect(f('EnableFireBudget')).toMatchObject({ type: 'bool', default: true })
+    expect(f('FireBudgetPer1000Tiles')).toMatchObject({ type: 'float', default: 3, min: 0.1, max: 100 })
+    expect(f('FireBudgetMin').section).toMatch(/fire budget/i)
   })
 
   it('reads enums, ranges and choices from comments', async () => {

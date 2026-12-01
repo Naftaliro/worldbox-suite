@@ -183,6 +183,9 @@ def build_request(session: dict, staged: list[tuple[dict, Path]]) -> dict:
             "settings": spec.get("settings", {}),
             "zoom": spec.get("zoom", ""),
             "warmup": float(spec.get("warmup", 30)),
+            # fire stress: set this many random burnable tiles alight every igniteSeconds (0 = off)
+            "ignite": int(spec.get("ignite", 0)),
+            "igniteSeconds": float(spec.get("igniteSeconds", 10)),
         })
     return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True,
             "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])), "runs": runs}

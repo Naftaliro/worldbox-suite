@@ -25,6 +25,7 @@ namespace CoreScale
             try { CarryingCapacity.OnWorldLoaded(); } catch { }
             try { PerformanceSafety.OnWorldLoaded(); } catch { }
             try { PerformanceLod.OnWorldLoaded(); } catch { }
+            try { FireBudget.OnWorldLoaded(); } catch { }
         }
 
         // One call per simulation tick (hyper speed runs two or three ticks per frame)

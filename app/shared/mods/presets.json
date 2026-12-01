@@ -15,7 +15,10 @@
             "EnableCarryingCapacity": true,
             "EnablePerformanceSafety": true,
             "WildCapacityMax": 1600,
-            "WildShareOfBudget": 0.5
+            "WildShareOfBudget": 0.5,
+            "EnableFireBudget": true,
+            "FireBudgetPer1000Tiles": 3.0,
+            "FireElementalLandShare": 0.08
           }
         },
         "GrandWarfare": {
@@ -30,7 +33,8 @@
             "EnableEspionage": true,
             "EnableAutoEspionage": false,
             "ChaoticEspionageMode": false,
-            "EnableGeopoliticsAndTrade": true
+            "EnableGeopoliticsAndTrade": true,
+            "EnableFlamewardens": true
           }
         },
         "ApexFactions": {
@@ -48,7 +52,8 @@
             "KinMuster": true,
             "MaxLivingKingdoms": 40,
             "AscendedRealmMaxPopulation": 600,
-            "AscendedLegendaryChance": 0.1
+            "AscendedLegendaryChance": 0.1,
+            "EnableWhiteMageOrder": true
           }
         },
         "WorldRelics": {
@@ -160,7 +165,9 @@
             "EnablePerformanceSafety": true,
             "WildCapacityMax": 1000,
             "WildShareOfBudget": 0.35,
-            "SafetySlowSeconds": 15.0
+            "SafetySlowSeconds": 15.0,
+            "FireBudgetPer1000Tiles": 2.0,
+            "FireElementalLandShare": 0.06
           }
         },
         "GrandWarfare": {
@@ -201,13 +208,15 @@
       "id": "chaos",
       "name": "Chaos",
       "tagline": "Anything that lives, rules",
-      "description": "Tiny packs found kingdoms, lone mages ascend young and half of them become legends with no limit at all, spies run wild, continents drift on their own and ModernAge races ahead. The population guard stays on so it doesn't melt your PC.",
+      "description": "Tiny packs found kingdoms, lone mages ascend young and half of them become legends with no limit at all, spies run wild, continents drift on their own, fire elementals roam far more land and ModernAge races ahead. The population guard stays on so it doesn't melt your PC.",
       "settings": {
         "CoreScale": {
           "corescale_config.json": {
             "EnablePopulationGuard": true,
             "EnablePerformanceSafety": true,
-            "WildCapacityMax": 2400
+            "WildCapacityMax": 2400,
+            "FireBudgetPer1000Tiles": 5.0,
+            "FireElementalLandShare": 0.25
           }
         },
         "GrandWarfare": {

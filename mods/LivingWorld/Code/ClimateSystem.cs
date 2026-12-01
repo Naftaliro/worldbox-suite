@@ -103,13 +103,16 @@ namespace LivingWorld
         public static ClimateEra PickEra(MapBox world, WorldState s, LivingWorldConfig cfg, System.Random rng)
         {
             bool gaia = cfg.RespectGaiasCovenant && TileKit.LawEnabled(world, "world_law_gaias_covenant");
+            // a big fire elemental outbreak during the calm makes the cold (and the rains) likelier
+            InfernalClimate.OutbreakWeights(s, cfg, out float iceTilt, out float verdantTilt);
             var bag = new List<KeyValuePair<ClimateEra, int>>
             {
-                new KeyValuePair<ClimateEra, int>(ClimateEra.IceAge, gaia ? 0 : cfg.IceAgeWeight),
+                new KeyValuePair<ClimateEra, int>(ClimateEra.IceAge, gaia ? 0 : Mathf.RoundToInt(cfg.IceAgeWeight * iceTilt)),
                 new KeyValuePair<ClimateEra, int>(ClimateEra.Drought, gaia ? 0 : cfg.DroughtWeight),
                 new KeyValuePair<ClimateEra, int>(ClimateEra.Volcanic, gaia ? 0 : cfg.VolcanicWeight),
-                new KeyValuePair<ClimateEra, int>(ClimateEra.Verdant, cfg.VerdantWeight),
+                new KeyValuePair<ClimateEra, int>(ClimateEra.Verdant, Mathf.RoundToInt(cfg.VerdantWeight * verdantTilt)),
             };
+            if (iceTilt > 1f) Debug.Log($"[LivingWorld] {s.InfernalPeak} fire elementals at the height of the outbreak: the next era leans toward an Ice Age.");
             int total = 0;
             foreach (var kv in bag) if (kv.Key != s.LastEra) total += kv.Value;
             if (total <= 0)
@@ -144,6 +147,7 @@ namespace LivingWorld
             s.PhaseStartYear = year;
             s.PhaseEndYear = year + Math.Max(5, (int)(length * 0.6f));
             s.EraChanged = 0;
+            s.InfernalPeak = 0;
             s.EraTargetTiles = Mathf.Clamp(
                 (int)(Engine.LandTiles * cfg.EraLandShare * cfg.ClimateIntensity),
                 50,
