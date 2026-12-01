@@ -47,6 +47,8 @@ namespace GrandWarfare
         public static int TotalTrained { get; private set; }
         public static int TotalStoodDown { get; private set; }
         public static int VengeanceHits;
+        /// <summary>The most grief any kingdom has carried this session (for Balance Lab).</summary>
+        public static float MaxGrief { get; private set; }
 
         private sealed class State
         {
@@ -172,6 +174,7 @@ namespace GrandWarfare
                 State st = GetState(k);
                 st.Grief *= decay;
                 if (pending.TryGetValue(k.id, out float lost)) st.Grief += lost;
+                if (st.Grief > MaxGrief) MaxGrief = st.Grief;
 
                 if (CitiesBurning(k, now, out City burned))
                 {

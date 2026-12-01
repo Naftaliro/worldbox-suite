@@ -516,7 +516,7 @@ namespace BalanceLabQA
                 ("ApexFactions.WhiteMageOrder", "InfernalsSlain"), ("LivingWorld.InfernalClimate", "ChillHits"), ("LivingWorld.InfernalClimate", "BirthsChilled"),
                 ("CoreScale.FireBudget", "TotalMs"), ("CoreScale.FireBudget", "WorstMs"), ("GrandWarfare.Flamewardens", "TotalMs"), ("GrandWarfare.Flamewardens", "WorstMs"),
                 ("ApexFactions.WhiteMageOrder", "TotalMs"), ("ApexFactions.WhiteMageOrder", "WorstMs"), ("LivingWorld.InfernalClimate", "TotalMs"), ("LivingWorld.InfernalClimate", "WorstMs"),
-                ("LivingWorld.Engine", "TotalMs"), ("BalanceLabQA.Runner", "Ignited"),
+                ("LivingWorld.Engine", "TotalMs"), ("BalanceLabQA.Runner", "Ignited"), ("GrandWarfare.Flamewardens", "MaxGrief"),
             }) counters[type + "." + member] = Stat(type, member);
             _run["counters"] = counters;
             _run["autosaves_blocked"] = Main.AutosavesBlocked;
