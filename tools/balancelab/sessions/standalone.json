@@ -1,0 +1,9 @@
+{
+  "label": "standalone",
+  "probePanels": true,
+  "sampleSeconds": 15,
+  "modSets": ["SuiteHub", "CoreScale", "EraChronicle", "GrandWarfare", "ApexFactions", "LivingWorld", "VisualPolish", "WorldRelics", "LinkedContinents", "CoopHost", "ModernAge"],
+  "runs": [
+    { "name": "tick", "template": "template:continents", "minutes": 1.0, "speed": "x20", "seed": "default" }
+  ]
+}
