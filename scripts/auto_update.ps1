@@ -91,7 +91,7 @@ try {
         $Dst = if ((Test-Path (Join-Path $DisabledDir $mod)) -and -not (Test-Path (Join-Path $ModsDir $mod))) { Join-Path $DisabledDir $mod } else { Join-Path $ModsDir $mod }
         New-Item -ItemType Directory -Force -Path $Dst | Out-Null
 
-        foreach ($item in @("mod.json", "icon.png", "Code", "Locales", "GameResources", "WebClient")) {
+        foreach ($item in @("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources", "WebClient")) {
             $SrcItem = Join-Path $Src $item
             $DstItem = Join-Path $Dst $item
             if (Test-Path $SrcItem) {
@@ -104,7 +104,7 @@ try {
     foreach ($modernDst in @((Join-Path $ModsDir "ModernAge"), (Join-Path $DisabledDir "ModernAge"))) {
         if (Test-Path $modernDst) {
             $SrcM = Join-Path $Extracted "expansions\ModernAge"
-            foreach ($item in @("mod.json", "icon.png", "Code", "Locales", "GameResources")) {
+            foreach ($item in @("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources")) {
                 $SrcItem = Join-Path $SrcM $item
                 $DstItem = Join-Path $modernDst $item
                 if (Test-Path $SrcItem) {

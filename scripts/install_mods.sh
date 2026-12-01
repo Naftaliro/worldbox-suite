@@ -51,7 +51,7 @@ for mod in SuiteHub CoreScale VisualPolish GrandWarfare LinkedContinents EraChro
   DST="$MODS_DIR/$mod"
   rm -rf "$DST"
   mkdir -p "$DST"
-  for item in mod.json icon.png Code Locales GameResources WebClient; do
+  for item in mod.json icon.png preview.png Code Locales GameResources WebClient; do
     if [ -e "$SRC/$item" ]; then
       cp -R "$SRC/$item" "$DST/$item"
     fi
@@ -64,7 +64,7 @@ if [ "$INCLUDE_MODERN" -eq 1 ]; then
   DST="$MODS_DIR/ModernAge"
   rm -rf "$DST"
   mkdir -p "$DST"
-  for item in mod.json icon.png Code Locales GameResources; do
+  for item in mod.json icon.png preview.png Code Locales GameResources; do
     if [ -e "$SRC/$item" ]; then
       cp -R "$SRC/$item" "$DST/$item"
     fi

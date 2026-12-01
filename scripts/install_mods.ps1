@@ -72,7 +72,7 @@ foreach ($mod in $SuiteMods) {
     $Dst = Join-Path $ModsDir $mod
     New-Item -ItemType Directory -Force -Path $Dst | Out-Null
 
-    foreach ($item in @("mod.json", "icon.png", "Code", "Locales", "GameResources", "WebClient")) {
+    foreach ($item in @("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources", "WebClient")) {
         $SrcItem = Join-Path $Src $item
         $DstItem = Join-Path $Dst $item
         if (Test-Path $SrcItem) {
@@ -88,7 +88,7 @@ if ($IncludeModern) {
     $Dst = Join-Path $ModsDir "ModernAge"
     if (Test-Path $Dst) { Remove-Item -Recurse -Force $Dst }
     New-Item -ItemType Directory -Force -Path $Dst | Out-Null
-    foreach ($item in @("mod.json", "icon.png", "Code", "Locales", "GameResources")) {
+    foreach ($item in @("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources")) {
         $SrcItem = Join-Path $Src $item
         if (Test-Path $SrcItem) {
             Copy-Item -Recurse -Force $SrcItem (Join-Path $Dst $item)

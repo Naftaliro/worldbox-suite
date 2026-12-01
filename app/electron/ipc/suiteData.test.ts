@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { cleanupTemp, makeGame, REPO_ROOT, tempDir, write } from '../../shared/mods/testUtil'
 import {
   canonicalModJson, carryOverNmlKeys, discoverMods, eraChronicleDirs, findConfigDeclarations, hashManagedContent,
-  readConfigSchemas, readModConfig, resolveDataFile, writeModConfig, type GameInstall,
+  MANAGED_ITEMS, readConfigSchemas, readModConfig, resolveDataFile, writeModConfig, type GameInstall,
 } from '../../shared/mods'
 import {
   autoUpdateSuite, bundledMods, installFromBundle, modRows, modsStatus, outdatedSuiteFolders, readModSettings, runSetup,
@@ -36,7 +36,7 @@ function subscribe(g: GameInstall, folder: string, itemId: string): string {
   const src = ['mods', 'expansions'].map(s => path.join(REPO_ROOT, s, folder)).find(p => existsSync(p))!
   const dst = path.join(g.workshopDir, itemId)
   mkdirSync(dst, { recursive: true })
-  for (const item of ['mod.json', 'icon.png', 'Code', 'Locales', 'GameResources', 'WebClient']) {
+  for (const item of MANAGED_ITEMS) {
     if (existsSync(path.join(src, item))) cpSync(path.join(src, item), path.join(dst, item), { recursive: true })
   }
   return dst
@@ -97,7 +97,7 @@ describe('reading and writing settings', () => {
     expect(rows.find(r => r.uid === GW)!.hasSettings).toBe(true)
     expect((await readModSettings(d, GW))!.find(f => f.fileName === 'grandwarfare_config.json')!.values.EnableEspionage).toBe(false)
     expect((await saveModSettings(d, GW, 'grandwarfare_config.json', { EnableEspionage: true })).success).toBe(true)
-    expect(readdirSync(ws).sort()).toEqual(['Code', 'icon.png', 'mod.json'])
+    expect(readdirSync(ws).sort()).toEqual(['Code', 'icon.png', 'mod.json', 'preview.png'])
   })
 
   it('presets back up and undo the data folder copy', async () => {
@@ -177,7 +177,7 @@ describe('mod.json written by NML\'s uploader', () => {
   const nmlJson = (steamId: number) => JSON.stringify({
     name: 'CoreScale', GUID: 'DEV_3HZ_WORLDBOX_CORESCALE', author: 'naftaliro', version: JSON.parse(repoJson()).version,
     description: JSON.parse(repoJson()).description, RepoUrl: 'https://github.com/naftaliro/worldbox-suite', Dependencies: [],
-    OptionalDependencies: [], IncompatibleWith: [], targetGameBuild: 0, iconPath: 'icon.png', ModType: 0, UsePublicizedAssembly: true,
+    OptionalDependencies: [], IncompatibleWith: [], targetGameBuild: 0, iconPath: 'preview.png', ModType: 0, UsePublicizedAssembly: true,
     ai_attribution: 'not_ai', ai_badge_corner: 'bottom_right', ai_badge_style: 'standard', ai_check_code: false, ai_check_art: false,
     ai_check_translation: false, ai_check_audio: false, steam_id: steamId, tags: ['Gameplay'],
   }, null, 2)
@@ -205,6 +205,27 @@ describe('mod.json written by NML\'s uploader', () => {
     await installFromBundle(d, ['CoreScale'])
     expect(JSON.parse(readFileSync(path.join(g.modsDir, 'CoreScale', 'mod.json'), 'utf8')).steam_id).toBe(3400000002)
     expect(await outdatedSuiteFolders(d)).toEqual([])
+  })
+})
+
+describe('release files', () => {
+  it('the packaged app ships every managed item, and every mod has its Workshop preview', () => {
+    const pkg = JSON.parse(readFileSync(path.join(REPO_ROOT, 'app', 'package.json'), 'utf8'))
+    for (const res of pkg.build.extraResources) {
+      for (const item of MANAGED_ITEMS) {
+        expect(res.filter.some((f: string) => f === `*/${item}` || f.startsWith(`*/${item}/`)), `${res.from}: ${item}`).toBe(true)
+      }
+    }
+    for (const parent of ['mods', 'expansions']) {
+      for (const folder of readdirSync(path.join(REPO_ROOT, parent))) {
+        const json = path.join(REPO_ROOT, parent, folder, 'mod.json')
+        if (!existsSync(json)) continue
+        const decl = JSON.parse(readFileSync(json, 'utf8'))
+        expect(decl.iconPath, folder).toBe('preview.png')
+        expect(existsSync(path.join(REPO_ROOT, parent, folder, 'preview.png')), folder).toBe(true)
+        expect(existsSync(path.join(REPO_ROOT, parent, folder, 'icon.png')), folder).toBe(true)
+      }
+    }
   })
 })
 

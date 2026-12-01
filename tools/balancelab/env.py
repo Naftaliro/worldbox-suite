@@ -19,7 +19,7 @@ SUITE_FOLDERS: dict[str, Path] = {
     **{p.name: p for p in sorted((REPO_ROOT / "mods").iterdir()) if (p / "mod.json").is_file()},
     **{p.name: p for p in sorted((REPO_ROOT / "expansions").iterdir()) if (p / "mod.json").is_file()},
 }
-MANAGED_ITEMS = ("mod.json", "icon.png", "Code", "Locales", "GameResources", "WebClient")
+MANAGED_ITEMS = ("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources", "WebClient")
 
 
 def _default_game_dir() -> Path:

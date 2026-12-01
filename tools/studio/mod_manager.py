@@ -242,7 +242,7 @@ def deploy_suite_mod(cfg: dict[str, Any], folder_name: str) -> dict[str, Any]:
     if (disabled_dir / folder_name).exists():
         shutil.rmtree(disabled_dir / folder_name)
     dst.mkdir(parents=True, exist_ok=True)
-    for item in ("mod.json", "icon.png", "Code", "Locales", "GameResources", "WebClient"):
+    for item in ("mod.json", "icon.png", "preview.png", "Code", "Locales", "GameResources", "WebClient"):
         s_item = src / item
         d_item = dst / item
         if s_item.is_dir():

@@ -10,7 +10,7 @@ import { parseModJson, type ModDeclaration } from './modJson'
 import { isDisabled, readRecordsFile, type RecordsFile } from './nmlRecords'
 
 /** Files/folders a suite mod release owns. Anything else in the folder is the player's. */
-export const MANAGED_ITEMS = ['mod.json', 'icon.png', 'Code', 'Locales', 'GameResources', 'WebClient'] as const
+export const MANAGED_ITEMS = ['mod.json', 'icon.png', 'preview.png', 'Code', 'Locales', 'GameResources', 'WebClient'] as const
 
 export const SUITE_GUID_PREFIX = 'dev.3hz.worldbox.'
 export const SUITE_UID_PREFIX = 'DEV_3HZ_WORLDBOX_'
