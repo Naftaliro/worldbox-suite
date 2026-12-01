@@ -14,8 +14,9 @@ namespace CoreScale
     /// answer it with a habitat-based limit:
     ///   capacity = base + density * habitat tiles, clamped, where habitat = the tiles of every biome
     ///   that naturally spawns the species (infernal land for demons, snow for ice spirits, ...).
-    ///   Species with no home biome (fire elementals, skeletons, things the player spawned) share the
-    ///   world's vegetated land at a lower density.
+    ///   Species with no home biome (skeletons, things the player spawned) share the world's vegetated
+    ///   land at a lower density. Fire elementals get their own, smaller share (FireElementalLandShare):
+    ///   they set the land that feeds them alight, and a few hundred of them can burn a world down.
     /// Births slow down smoothly from TaperStart of capacity and stop at capacity (a logistic curve),
     /// and every capacity shrinks when wild life as a whole crowds the world. Kingdoms are untouched:
     /// sapient species already have their city and world-law limits. Units the player spawns with
@@ -72,11 +73,17 @@ namespace CoreScale
             int max = Math.Max(min, Math.Min(s.WildCapacityMax, s.WildSpeciesHardCap));
             float density = Mathf.Max(0f, s.WildDensityPer100Tiles) / 100f;
             float generalist = Mathf.Clamp01(s.GeneralistLandShare);
+            // the five kinds of fire elemental are separate species to the game; they share one slice of
+            // land between them, so a world with all five doesn't get five times the fire
+            int fireKinds = 0;
+            foreach (var kv in wildBySpecies) if (IsFireElemental(kv.Key)) fireKinds++;
+            float fireShare = Mathf.Clamp01(s.FireElementalLandShare) / Math.Max(1, fireKinds);
 
             var cap = new Dictionary<string, int>(wildBySpecies.Count);
             foreach (var kv in wildBySpecies)
             {
-                int tiles = _habitat.TryGetValue(kv.Key, out int h) && h > 0 ? h : (int)(_vegetatedTiles * generalist);
+                float share = IsFireElemental(kv.Key) ? fireShare : generalist;
+                int tiles = _habitat.TryGetValue(kv.Key, out int h) && h > 0 ? h : (int)(_vegetatedTiles * share);
                 float k = s.WildCapacityBase + density * tiles;
                 k = Mathf.Clamp(k, min, max) * PressureFactor;
                 cap[kv.Key] = Math.Max(min / 2, (int)k);
@@ -84,6 +91,10 @@ namespace CoreScale
             _wild = new Dictionary<string, int>(wildBySpecies);
             _capacity = cap;
         }
+
+        /// <summary>fire_elemental, fire_elemental_horse, _snake, _blob, _slug (and any future kind)</summary>
+        public static bool IsFireElemental(string species) =>
+            species != null && species.StartsWith("fire_elemental", StringComparison.Ordinal);
 
         // Tiles per biome from the game's own per-tile-type lists, then tiles per species from the
         // biomes that spawn it
