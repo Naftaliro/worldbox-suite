@@ -230,10 +230,18 @@ namespace CoreScale
                         drops = RainOnZone(world, nz, drops);
                     }
                 }
+                // a rain cloud for the look, a little upwind (clouds drift east), gone again in a while
+                // like the ones a rain plot summons, so it doesn't rain across half the map
                 WorldTile center = zone.centerTile;
-                if (center != null)
+                WorldTile from = center != null ? world.GetTile(Math.Max(0, center.x - 8), center.y) ?? center : null;
+                if (from != null)
                 {
-                    try { EffectsLibrary.spawn("fx_cloud", center, "cloud_rain", null, 0f, -1f, -1f, null); } catch { }
+                    try
+                    {
+                        if (EffectsLibrary.spawn("fx_cloud", from, "cloud_rain", null, 0f, -1f, -1f, null) is Cloud cloud)
+                            cloud.setLifespan(20f + (float)(_rng?.NextDouble() ?? 0.5) * 20f);
+                    }
+                    catch { }
                 }
                 RainsCalled++;
             }
