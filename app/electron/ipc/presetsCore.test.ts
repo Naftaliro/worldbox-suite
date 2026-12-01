@@ -28,7 +28,7 @@ describe('presets', () => {
   it('previews what changes and skips mods that are not installed', async () => {
     const g = await gameWith(['GrandWarfare', 'ApexFactions'])
     const pv = (await previewPreset(deps(g), 'peaceful-sandbox'))!
-    expect(pv.skipped.sort()).toEqual(['ModernAge', 'WorldRelics'])
+    expect(pv.skipped.sort()).toEqual(['LivingWorld', 'ModernAge'])
     const keys = pv.changes.map(c => `${c.folder}.${c.key}`)
     expect(keys).toContain('GrandWarfare.EnableEspionage')
     expect(keys).toContain('ApexFactions.MaxLivingKingdoms')
@@ -48,7 +48,7 @@ describe('presets', () => {
 
     const res = await applyPreset(deps(g), 'peaceful-sandbox', backups)
     expect(res.success).toBe(true)
-    expect(res.skipped?.sort()).toEqual(['ModernAge', 'WorldRelics'])
+    expect(res.skipped?.sort()).toEqual(['LivingWorld', 'ModernAge'])
     const after = JSON.parse(readFileSync(gwConfig(g), 'utf8'))
     expect(after.EnableEspionage).toBe(false)
     expect(after.EnableNavalCombat).toBe(false)

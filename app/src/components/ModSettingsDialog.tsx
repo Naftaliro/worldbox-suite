@@ -8,7 +8,8 @@ import type { ModSettingsFile } from '../../electron/ipc/modsCore'
 type Field = ModSettingsFile['fields'][number]
 type KeyCode = { name: string; value: number }
 
-// Fields the app looks after itself, so they aren't offered here
+// Fields the app looks after itself, so they aren't offered here (AutoUpdateMods only exists in
+// SuiteHub before 1.2; the app still switches the old in-game updater off in such installs)
 const MANAGED_BY_APP: Record<string, string> = {
   AutoUpdateMods: 'WorldBox Studio keeps the suite up to date, so the in-game updater stays off.',
 }

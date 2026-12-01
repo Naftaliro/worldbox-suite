@@ -147,17 +147,19 @@ describe('config JSON', () => {
     const [schema] = await readConfigSchemas(modDir('CoreScale'))
     const dir = tempDir()
     write(path.join(dir, 'corescale_config.json'), `{\n  "FutureSetting": "x",\n${REAL.slice(2)}`)
-    const res = await writeModConfig(dir, schema, { ZoomInMin: 5, BattalionPopThreshold: '9000', TurboMode: true })
+    const res = await writeModConfig(dir, schema, { ZoomOutMultiplier: 5, BattalionPopThreshold: '9000', TurboMode: true })
     expect(res.ok).toBe(true)
     const text = readFileSync(path.join(dir, 'corescale_config.json'), 'utf8')
     expect(text.startsWith('{\n  "FutureSetting": "x",')).toBe(true)
-    expect(text).toContain('"ZoomInMin": 5.0')
+    expect(text).toContain('"ZoomOutMultiplier": 5.0')
+    // a key the mod dropped (ZoomInMin, gone in 1.2) is kept as it was
+    expect(text).toContain('"ZoomInMin": 4.0')
     expect(text).toContain('"BattalionPopThreshold": 9000,')
     expect(text).toContain('"TurboMode": true')
     // fields missing from the file get their defaults, written with the right kind
     expect(text).toContain('"ThrottleParticlesAndFlashes": true')
     const back = await readModConfig(dir, schema)
-    expect(back.values.ZoomInMin).toBe(5)
+    expect(back.values.ZoomOutMultiplier).toBe(5)
     expect(back.values.FutureSetting).toBe('x')
   })
 

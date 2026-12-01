@@ -58,8 +58,7 @@
         },
         "WorldRelics": {
           "worldrelics_config.json": {
-            "EnableRuinDecay": true,
-            "EnableNaturalTectonicEvents": false
+            "EnableRuinDecay": true
           }
         },
         "EraChronicle": {
@@ -76,6 +75,11 @@
             "Tier1Pop": 140,
             "Tier2Pop": 320,
             "Tier3Pop": 580
+          }
+        },
+        "LivingWorld": {
+          "livingworld_config.json": {
+            "EnableNaturalTectonicEvents": false
           }
         }
       }
@@ -106,14 +110,14 @@
             "AscendedLegendaryChance": 0.02
           }
         },
-        "WorldRelics": {
-          "worldrelics_config.json": {
-            "EnableNaturalTectonicEvents": false
-          }
-        },
         "ModernAge": {
           "modernage_config.json": {
             "EnableAutoProgression": false
+          }
+        },
+        "LivingWorld": {
+          "livingworld_config.json": {
+            "EnableNaturalTectonicEvents": false
           }
         }
       }
@@ -191,8 +195,7 @@
         },
         "WorldRelics": {
           "worldrelics_config.json": {
-            "EnableRuinDecay": true,
-            "EnableNaturalTectonicEvents": false
+            "EnableRuinDecay": true
           }
         },
         "ModernAge": {
@@ -200,6 +203,11 @@
             "Tier1Pop": 200,
             "Tier2Pop": 480,
             "Tier3Pop": 900
+          }
+        },
+        "LivingWorld": {
+          "livingworld_config.json": {
+            "EnableNaturalTectonicEvents": false
           }
         }
       }
@@ -238,16 +246,16 @@
             "AscendedLegendaryChance": 0.5
           }
         },
-        "WorldRelics": {
-          "worldrelics_config.json": {
-            "EnableNaturalTectonicEvents": true
-          }
-        },
         "ModernAge": {
           "modernage_config.json": {
             "Tier1Pop": 80,
             "Tier2Pop": 180,
             "Tier3Pop": 320
+          }
+        },
+        "LivingWorld": {
+          "livingworld_config.json": {
+            "EnableNaturalTectonicEvents": true
           }
         }
       }
