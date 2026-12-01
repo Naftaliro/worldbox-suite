@@ -412,6 +412,14 @@ namespace GrandWarfare
                     {
                         cap.addResourcesToRandomStockpile("gold", 8);
                     }
+
+                    // Research hubs school their people: a few of the kingdom's units learn a little every
+                    // pulse. That's all a Research Hub does on its own; with ModernAge it also shares
+                    // tech tiers with allies.
+                    if (st.Specialty == TradeSpecialty.ResearchHub)
+                    {
+                        TrainScholars(k, UnitsOf(unitsByKingdom, k));
+                    }
                 }
                 catch (Exception e)
                 {
@@ -510,6 +518,26 @@ namespace GrandWarfare
                 if (dirty) u.setStatsDirty();
                 u.setMaxStamina();
                 trained++;
+            }
+        }
+
+        private const int ScholarsPerPulse = 6;
+        private const int ScholarExperience = 8;
+
+        private static void TrainScholars(Kingdom k, List<Actor> units)
+        {
+            int taught = 0;
+            for (int i = 0; i < units.Count && taught < ScholarsPerPulse; i++)
+            {
+                Actor u = units[i];
+                if (u == null || !u.isAlive() || u.kingdom != k) continue;
+                if (u.asset == null || u.asset.is_boat) continue;
+                try
+                {
+                    u.addExperience(ScholarExperience);
+                    taught++;
+                }
+                catch { }
             }
         }
 
