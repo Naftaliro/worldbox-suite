@@ -295,9 +295,19 @@ namespace CoreScale
             int atLeast = Mathf.Clamp(settings.PopulationGuardRemovalsPerFrame, 10, 5000);
             float frameMs = Time.unscaledDeltaTime * 1000f;
             float budgetMs = Mathf.Clamp(Mathf.Max(settings.PopulationGuardFrameBudgetMs, frameMs * 0.25f), 1f, 250f);
+            int maxThisFrame = 50000;
+            // A world that already takes over half a second per frame (a save loaded with a 200k horde)
+            // is effectively frozen while the excess lives: every frame simulates all of it again.
+            // Then the guard may take as long as one such frame to finish, so it recovers in one or
+            // two long frames instead of half a minute of them.
+            if (frameMs > 500f && _removalQueue.Count > maxThisFrame)
+            {
+                budgetMs = Mathf.Min(frameMs, 4000f);
+                maxThisFrame = 400000;
+            }
             var clock = System.Diagnostics.Stopwatch.StartNew();
             int done = 0;
-            while (_removalQueue.Count > 0 && done < 50000 && (done < atLeast || clock.Elapsed.TotalMilliseconds < budgetMs))
+            while (_removalQueue.Count > 0 && done < maxThisFrame && (done < atLeast || clock.Elapsed.TotalMilliseconds < budgetMs))
             {
                 Actor a = _removalQueue.Dequeue();
                 // re-check: it may have joined a kingdom, been favorited or died since the scan
