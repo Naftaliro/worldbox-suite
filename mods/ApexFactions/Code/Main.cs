@@ -97,6 +97,7 @@ namespace ApexFactions
                 LivingKingdomsSystem.ResetWorldState();
                 DragonProtectors.ResetWorldState();
                 AscendedRealms.ResetWorldState();
+                WhiteMageOrder.ResetWorldState();
             }
             catch (Exception e)
             {
@@ -148,6 +149,8 @@ namespace ApexFactions
                     return Settings.EnableLivingKingdoms;
                 case "dragon_protectors":
                     return DragonProtectors.Config.EnableDragonProtectors;
+                case "white_mage_order":
+                    return Settings.EnableWhiteMageOrder;
                 default:
                     return false;
             }
@@ -326,6 +329,8 @@ namespace ApexFactions
                     LivingKingdomsSystem.Scan();
                     AscendedRealms.Census();
                 }
+
+                WhiteMageOrder.Tick(dt);
 
                 _musterTimer += dt;
                 if (_musterTimer >= 10.0f)
@@ -725,6 +730,15 @@ namespace ApexFactions
                 $"Solitary Ascension|A lone mage, necromancer, druid or plague doctor founds a kingdom (with {Settings.SolitaryFollowers} followers) once {Settings.SolitaryAscensionAgeYears}+ years old or after {Settings.SolitaryAscensionKills}+ kills."))
             {
                 Settings.SolitaryAscension = !Settings.SolitaryAscension;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Order of White Mages: {(Settings.EnableWhiteMageOrder ? "ON" : "OFF")} ({WhiteMageOrder.MagesAlive}/{Settings.WhiteMageMaxServing} serving, {WhiteMageOrder.BandsCalled} bands)",
+                Settings.EnableWhiteMageOrder,
+                $"Order of White Mages|When fire elementals and demons seriously threaten a city ({Settings.WhiteMageThreat}+ around it), a band of {Settings.WhiteMageBandSize} fire-warded white mages appears there and hunts them. At most {Settings.WhiteMageMaxServing} serve at once, and the same kingdom waits {Settings.WhiteMageKingdomCooldownYears:0} years for the next band. A mage who slays enough may found a realm of its own."))
+            {
+                Settings.EnableWhiteMageOrder = !Settings.EnableWhiteMageOrder;
                 Settings.Save(_declare.FolderPath);
             }
 

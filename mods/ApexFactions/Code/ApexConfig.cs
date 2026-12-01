@@ -48,6 +48,14 @@ namespace ApexFactions
         public float AscendedLegendaryChance = 0.1f; // Chance that an ascension is a Legendary Ascension: no cap at all, announced, and written into the Hall of Legends (range 0 to 1)
         public Dictionary<string, bool> CreatureAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
 
+        // Order of White Mages: answers when fire elementals and demons seriously threaten a city
+        public bool EnableWhiteMageOrder = true; // A small band of fire-warded white mages appears at a city that fire elementals and demons seriously threaten and fights them; a mage who slays enough may later found a realm of its own
+        public int WhiteMageThreat = 10; // Fire elementals and demons around a city (every 8 burning tiles in it count as one more) before the order answers (range 2 to 500)
+        public int WhiteMageBandSize = 3; // White mages in one band (range 1 to 12)
+        public int WhiteMageMaxServing = 12; // Most white mages serving the order at once in the whole world (range 1 to 200)
+        public float WhiteMageKingdomCooldownYears = 30f; // Years before the order answers the same kingdom again (range 0 to 1000)
+        public float WhiteMageWorldCooldownYears = 8f; // Years between any two bands anywhere in the world (range 0 to 500)
+
         public KeyCode HudToggleKey = KeyCode.F12;
 
         public void EnsureDefaults()
