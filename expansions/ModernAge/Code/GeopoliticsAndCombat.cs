@@ -226,6 +226,18 @@ namespace ModernAge
             }
         }
 
+        /// <summary>How many vehicles a kingdom may have at once (a Military Junta keeps more).</summary>
+        public static int VehicleCap(KingdomModernState st) => st != null && st.Government == GovernmentType.MilitaryJunta ? 6 : 4;
+
+        /// <summary>Free vehicle slots a kingdom has right now, for drops from the power bar or the panel.</summary>
+        public static int FreeVehicleSlots(MapBox world, Kingdom k)
+        {
+            if (world == null || k == null) return 0;
+            TickIndex index = BuildIndex(world);
+            int free = VehicleCap(GetOrCreateState(k)) - CountKingdomVehicles(index, k);
+            return Math.Max(0, Math.Min(free, MaxAutoVehiclesWorld - index.TotalVehicles));
+        }
+
         /// <summary>Vehicles counting against a kingdom: its own, plus ones it was given that drifted elsewhere.</summary>
         private static int CountKingdomVehicles(TickIndex index, Kingdom k)
         {
@@ -505,7 +517,7 @@ namespace ModernAge
             if (world?.units == null || k.capital?.getTile() == null) return;
             if (index.TotalVehicles >= MaxAutoVehiclesWorld) return;
 
-            int capLimit = st.Government == GovernmentType.MilitaryJunta ? 6 : 4;
+            int capLimit = VehicleCap(st);
             int currentVehicles = CountKingdomVehicles(index, k);
 
             if (currentVehicles >= capLimit) return;

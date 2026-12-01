@@ -126,28 +126,11 @@ namespace ModernAge
             return $"{top.name} advanced to Tech Tier {st.TechTier}!";
         }
 
-        public string DeployArmorAtTile(WorldTile tile)
-        {
-            Kingdom top = GetTopKingdom();
-            WorldTile target = tile ?? top?.capital?.getTile();
-            if (top == null || target == null) return "Need a kingdom and valid ground tile.";
-            ModernAssetRegistry.RegisterAll();
-            GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.MainBattleTank, target);
-            GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.MainBattleTank, target);
-            GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.LightTank, target);
-            return $"Deployed Armored Column for {top.name}!";
-        }
+        // Power-bar drops (a clicked tile) and the panel's buttons (no tile: the largest kingdom's
+        // capital) deploy the same column, for the same kingdom rules and within the same cap.
+        public string DeployArmorAtTile(WorldTile tile) => Deployments.DeployArmor(tile);
 
-        public string ScrambleAirAtTile(WorldTile tile)
-        {
-            Kingdom top = GetTopKingdom();
-            WorldTile target = tile ?? top?.capital?.getTile();
-            if (top == null || target == null) return "Need a kingdom and valid tile.";
-            ModernAssetRegistry.RegisterAll();
-            GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.SupersonicJet, target);
-            GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.AttackHeli, target);
-            return $"Scrambled Air Wing for {top.name}!";
-        }
+        public string ScrambleAirAtTile(WorldTile tile) => Deployments.ScrambleAir(tile);
 
         private void Update()
         {
@@ -243,36 +226,16 @@ namespace ModernAge
 
             if (GameUiStyle.Button(
                 "Deploy Armored Column (2 MBTs + 2 Light Tanks)",
-                "Spawn Armored Division|Deploys 2 Main Battle Tanks and 2 Light Tanks at the largest kingdom's capital."))
+                "Spawn Armored Division|Deploys 2 Main Battle Tanks and 2 Light Tanks at the largest kingdom's capital, as far as its vehicle limit allows (4, or 6 for a Military Junta)."))
             {
-                Kingdom top = GetTopKingdom();
-                WorldTile cap = top?.capital?.getTile();
-                if (top != null && cap != null)
-                {
-                    ModernAssetRegistry.RegisterAll();
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.MainBattleTank, cap);
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.MainBattleTank, cap);
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.LightTank, cap);
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.LightTank, cap);
-                    _status = $"Deployed Armored Column for {top.name}!";
-                }
+                _status = Deployments.DeployArmor(null);
             }
 
             if (GameUiStyle.Button(
                 "Scramble Air Wing (2 Jets + 2 Attack Helis)",
-                "Spawn Air Squadron|Scrambles 2 Supersonic Jets and 2 Attack Helicopters over the largest kingdom's capital."))
+                "Spawn Air Squadron|Scrambles 2 Supersonic Jets and 2 Attack Helicopters over the largest kingdom's capital, as far as its vehicle limit allows (4, or 6 for a Military Junta)."))
             {
-                Kingdom top = GetTopKingdom();
-                WorldTile cap = top?.capital?.getTile();
-                if (top != null && cap != null)
-                {
-                    ModernAssetRegistry.RegisterAll();
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.SupersonicJet, cap);
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.SupersonicJet, cap);
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.AttackHeli, cap);
-                    GeopoliticsAndTradeSystem.SpawnVehicleForKingdom(MapBox.instance, top, ModernIds.AttackHeli, cap);
-                    _status = $"Scrambled Air Wing for {top.name}!";
-                }
+                _status = Deployments.ScrambleAir(null);
             }
 
             GUILayout.Space(8);
@@ -310,7 +273,7 @@ namespace ModernAge
             GUI.DragWindow();
         }
 
-        private static Kingdom GetTopKingdom()
+        internal static Kingdom GetTopKingdom()
         {
             var world = MapBox.instance;
             if (world?.kingdoms == null) return null;
