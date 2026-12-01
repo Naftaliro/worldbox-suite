@@ -93,6 +93,18 @@ def play_once(env: Env, request: dict, out: Path) -> None:
             shutil.copy2(p, out / p.name)
     if (env.user_dir / "Player.log").is_file():
         shutil.copy2(env.user_dir / "Player.log", out / "Player.log")
+    # what the mods did with their player files (names and sizes only; restore() undoes it all)
+    lines = []
+    for root in (env.mods_config_dir, env.mods_dir):
+        for p in sorted(root.rglob("*")) if root.is_dir() else []:
+            rel = p.relative_to(root).as_posix()
+            if root == env.mods_dir and ".pre-1.2" not in rel and not rel.endswith("_config.json"):
+                continue
+            if p.is_file():
+                lines.append(f"{root.name}/{rel}\t{p.stat().st_size}")
+    (out / "player_files.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+    for marker in env.mods_config_dir.glob("*/migrated.json") if env.mods_config_dir.is_dir() else []:
+        shutil.copy2(marker, out / f"migrated-{marker.parent.name}.json")
 
 
 def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: float = 0, deploy_from_repo: bool = True, after: list[Path] | None = None) -> Path:
