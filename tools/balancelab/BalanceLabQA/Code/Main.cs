@@ -39,6 +39,10 @@ namespace BalanceLabQA
         public float warmup = 30f;     // real seconds after loading left out of the frame-time summary
         public int ignite = 0;             // fire stress: random burnable tiles set alight every igniteSeconds
         public float igniteSeconds = 10f;
+        public List<LabAction> actions = new List<LabAction>(); // calls into the mods at set times (Checks.Call)
+        public List<string> probes = new List<string>();        // values read at the end (and around a save-and-reload)
+        public List<string> traits = new List<string>();        // trait ids counted on living units at the end
+        public bool saveReload = false; // at the end: save the lab's world copy, load it again, read the probes once more
     }
 
     public class LabRequest
@@ -207,6 +211,7 @@ namespace BalanceLabQA
                     _runs.Add(_run);
                     _wars.Clear(); _kingdoms.Clear();
                     _probeStage = 0;
+                    _actionsDone = 0;
                     _samples = new List<Dictionary<string, object>>();
                     _run["samples"] = _samples;
                     _loaded = false;
@@ -258,11 +263,42 @@ namespace BalanceLabQA
                     }
                     if (_sampleTimer >= _req.sampleSeconds) { _sampleTimer = 0f; Sample(); Flush(); _skipFrame = true; }
                     if (_req.probePanels) ProbePanels();
+                    RunActions(cur);
                     int yearsPassed = MapBox.instance.map_stats.history_current_year - _startYear;
                     if (_timer > cur.seconds || (cur.years > 0 && yearsPassed >= cur.years))
                     {
                         Sample();
+                        if (_probeStage == 1) ProbePanelsClose();
+                        _run["checks_end"] = ReadChecks(cur);
+                        if (cur.saveReload)
+                        {
+                            // save the lab's copy (never a slot), then load it back and look again
+                            try { _run["save"] = Checks.SaveLabCopy(cur.folder); }
+                            catch (Exception e) { _run["save"] = "error: " + e; }
+                            CloseRun();
+                            Flush();
+                            _loaded = false;
+                            SaveManager.setCurrentPath(cur.folder);
+                            MapBox.instance.save_manager.startLoadSlot();
+                            _state = 4; _timer = 0f;
+                            break;
+                        }
                         CloseRun();
+                        _state = 1; _timer = 0f;
+                        Flush();
+                    }
+                    break;
+                case 4: // waiting for the reloaded copy
+                    if (_timer > 1f && !SmoothLoader.isLoading() && !SaveManager.isLoadingSaveAnimationActive() && (_loaded || _timer > 300f))
+                    {
+                        _state = 5; _timer = 0f;
+                    }
+                    else if (_timer > 600f) { _run["reload_error"] = "load timeout"; _state = 1; _timer = 0f; Flush(); }
+                    break;
+                case 5: // let the mods settle a few seconds, then read the checks again
+                    if (_timer > 5f)
+                    {
+                        _run["checks_after_reload"] = ReadChecks(_req.runs[_idx]);
                         _state = 1; _timer = 0f;
                         Flush();
                     }
@@ -314,6 +350,7 @@ namespace BalanceLabQA
                         try { f.SetValue(main, true); _probed.Add(new KeyValuePair<MonoBehaviour, FieldInfo>(main, f)); opened.Add(ns + "." + f.Name); }
                         catch (Exception e) { _run["panel_error_" + ns] = e.Message; }
                     }
+                    EnableRunners(main);
                 }
                 _run["panels_opened"] = opened;
                 lock (_errors) { _probeErrors = _errors.Count; }
@@ -322,13 +359,84 @@ namespace BalanceLabQA
             }
             else if (_probeStage == 1 && _timer - _probeStart > 6f)
             {
-                foreach (var kv in _probed)
-                {
-                    try { if (kv.Key != null) kv.Value.SetValue(kv.Key, false); } catch { }
-                }
-                lock (_errors) { _run["panel_errors"] = _errors.Count - _probeErrors; }
-                _probeStage = 2;
+                ProbePanelsClose();
             }
+        }
+
+        private void ProbePanelsClose()
+        {
+            foreach (var kv in _probed)
+            {
+                try { if (kv.Key != null) kv.Value.SetValue(kv.Key, false); } catch { }
+            }
+            foreach (var kv in _probedRunners)
+            {
+                try { if (kv.Key != null) kv.Key.enabled = kv.Value; } catch { }
+            }
+            _probedRunners.Clear();
+            lock (_errors) { _run["panel_errors"] = _errors.Count - _probeErrors; }
+            _probeStage = 2;
+        }
+
+        // Most panels only draw while their GuiOverlayRunner component is enabled (the hotkey turns
+        // both on), so switching the _show flag alone draws nothing: turn the mod's runners on too
+        // for the probe and put each back as it was.
+        private readonly List<KeyValuePair<Behaviour, bool>> _probedRunners = new List<KeyValuePair<Behaviour, bool>>();
+
+        private void EnableRunners(MonoBehaviour main)
+        {
+            foreach (var f in main.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public))
+            {
+                if (f.FieldType.Name != "GuiOverlayRunner") continue;
+                try
+                {
+                    if (f.GetValue(main) is Behaviour b && b != null)
+                    {
+                        _probedRunners.Add(new KeyValuePair<Behaviour, bool>(b, b.enabled));
+                        b.enabled = true;
+                    }
+                }
+                catch { }
+            }
+        }
+
+        // ---------- actions, probes, save-and-reload ----------
+
+        private int _actionsDone;
+
+        private void RunActions(LabRun run)
+        {
+            if (run.actions == null) return;
+            var log = _run.ContainsKey("actions") ? (List<Dictionary<string, object>>)_run["actions"] : null;
+            while (_actionsDone < run.actions.Count && _timer >= run.actions[_actionsDone].at)
+            {
+                var a = run.actions[_actionsDone++];
+                if (!Checks.Applies(a)) continue;
+                string res;
+                try
+                {
+                    if (a.call == "lab.addRuinSite") res = Checks.AddRuinSite();
+                    else if (a.call == "lab.zoomIn") res = Checks.ZoomIn();
+                    else if (a.call.StartsWith("lab.worldBuilder:")) res = Checks.WorldBuilder(int.Parse(a.call.Split(':')[1]));
+                    else if (a.call.StartsWith("lab.giveTrait:")) { var p = a.call.Split(':'); res = "given=" + Checks.GiveTrait(p[1], p.Length > 2 ? int.Parse(p[2]) : 3); }
+                    else res = Checks.Call(a);
+                }
+                catch (Exception e) { res = "error: " + (e.InnerException ?? e).Message; }
+                if (log == null) { log = new List<Dictionary<string, object>>(); _run["actions"] = log; }
+                log.Add(new Dictionary<string, object> { { "at", Math.Round(_timer, 1) }, { "call", a.call }, { "arg", a.arg }, { "result", res } });
+            }
+        }
+
+        private Dictionary<string, object> ReadChecks(LabRun run)
+        {
+            var d = new Dictionary<string, object>();
+            foreach (string p in run.probes ?? new List<string>()) d[p] = p == "lab:modernTiers" ? Checks.ModernTiers() : Checks.Probe(p);
+            foreach (string t in run.traits ?? new List<string>()) d["trait:" + t] = Checks.UnitsWithTrait(t);
+            d["custom_data"] = Checks.CustomDataKeys();
+            d["year"] = MapBox.instance?.map_stats?.history_current_year ?? -1;
+            d["units"] = MapBox.instance?.units?.units_only_alive?.Count ?? -1;
+            lock (_errors) { d["errors_so_far"] = _errors.Count; }
+            return d;
         }
 
         // ---------- fire stress ----------

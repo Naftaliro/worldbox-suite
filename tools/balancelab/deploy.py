@@ -186,6 +186,12 @@ def build_request(session: dict, staged: list[tuple[dict, Path]]) -> dict:
             # fire stress: set this many random burnable tiles alight every igniteSeconds (0 = off)
             "ignite": int(spec.get("ignite", 0)),
             "igniteSeconds": float(spec.get("igniteSeconds", 10)),
+            # checks: calls into the mods at set times, values read at the end, trait counts, and
+            # saving the lab's own copy and loading it back (never a save slot)
+            "actions": list(spec.get("actions", [])),
+            "probes": list(spec.get("probes", [])),
+            "traits": list(spec.get("traits", [])),
+            "saveReload": bool(spec.get("saveReload", False)),
         })
     return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True,
             "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])), "runs": runs}
