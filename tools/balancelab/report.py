@@ -62,6 +62,7 @@ class RunSummary:
     worst_frame_ms: float = 0.0
     errors: int = 0
     alien_threat_share: float = 0.0
+    perf: dict = field(default_factory=dict)  # the harness's steady-state frame summary (after warm-up)
     flags: list[str] = field(default_factory=list)
 
     @property
@@ -120,6 +121,7 @@ def fill(s: RunSummary, rows: list[dict], run: dict) -> None:
         threat = [str(r.get("alien_threat", "")).lower() == "true" for r in rows if "alien_threat" in r]
         s.alien_threat_share = round(sum(threat) / len(threat), 2) if threat else 0.0
 
+    s.perf = run.get("perf") or {}
     wars = run.get("wars", [])
     start_year = int(run.get("start_year", 0) or 0)
     end_year = int(run.get("end_year", start_year) or start_year)
@@ -219,6 +221,8 @@ COLUMNS = [
     ("ModernAge tiers 0-3", lambda s: "-".join(map(str, s.tier_end))),
     ("fps", lambda s: s.fps_mean),
     ("worst frame ms", lambda s: int(s.worst_frame_ms)),
+    ("steady fps / p99 ms", lambda s: f"{s.perf.get('fps', '')} / {s.perf.get('frame_ms_p99', '')}" if s.perf else ""),
+    ("years per minute", lambda s: s.perf.get("years_per_minute", "") if s.perf else ""),
 ]
 
 

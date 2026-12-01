@@ -42,6 +42,8 @@ emergency only: `python -m tools.balancelab restore <backup-folder>` puts the ga
 }
 ```
 
+a run can also carry `"settings": { "CoreScale": { "TurboMode": true } }` (set on that mod's live settings for this run only and put back afterwards, so one session can compare Turbo off / on / adaptive on the same world), `"zoom": "far"` (whole map) or `"near"` (close on the biggest city), and `"warmup": 30` (seconds after loading left out of the frame-time summary). `"profile_timing": true` at the top level times the game's own Bench sections, every actor/building batch job and every suite patch and Update method; it costs a little fps, so compare fps from runs without it.
+
 `world` is a folder holding `map.wbox` (a slot) or `map.wbax` (an autosave); the lab copies it first. `template` makes a fresh world with `tools.wbox`, and `"seed": "default"` drops in humans, elves, orcs, dwarves, demon/ice-spirit/skeleton/bandit packs, lone mages, animals, fire elementals and a Warden colony so every system has something to do. `years` stops a run early once that many game years have passed.
 
 the presets come from `app/shared/mods/presets.json`, the same file the app's Mods page uses, so every preset the app offers can be measured here.
@@ -50,6 +52,6 @@ the presets come from `app/shared/mods/presets.json`, the same file the app's Mo
 
 per sample (`lab_<run>.csv`): year, units (in kingdoms / wild), fps and worst frame, kingdoms (classic / creature / Warden), creature share of all people, the largest kingdom's share, active wars, wars started/ended, alliances, spy missions, coups and peaceful takeovers, living kingdoms founded, ModernAge tiers and vehicles, EraChronicle eras, governments, and the CoreScale guard's counters.
 
-per run (`lab_result.json`): every war (start, end, attacker/defender and their species, winner, deaths, Warden or creature involvement), every kingdom (species, birth, fall, peak size), and the mods' own counters.
+per run (`lab_result.json`): a steady-state `perf` summary after the warm-up (fps, mean/p50/p95/p99/worst frame, frames over 100 and 250 ms, game years per real minute, units, GC collections and managed memory, CoreScale's LOD tier share), the `profile` table when timing is on, every war (start, end, attacker/defender and their species, winner, deaths, Warden or creature involvement), every kingdom (species, birth, fall, peak size), and the mods' own counters.
 
 `report` turns result folders into one table and a card per run with small charts, plus flags for things worth a look: one kingdom holding most people (**dominance**), **creature takeover**, **collapse**, long stretches with **no war at all**, **war spam**, espionage merging too many realms, a **tier 3 sweep**, Wardens losing most of their wars, low fps and logged errors.

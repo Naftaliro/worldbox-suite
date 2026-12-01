@@ -33,6 +33,10 @@ namespace BalanceLabQA
         public string speed = "x40";
         public List<SeedGroup> seed = new List<SeedGroup>();
         public bool seedWardens = false;
+        // mod settings for this run only, by mod: { "CoreScale": { "TurboMode": true } } (set on <Mod>.Main.Settings, put back afterwards)
+        public Dictionary<string, Dictionary<string, object>> settings = new Dictionary<string, Dictionary<string, object>>();
+        public string zoom = "";       // "far" (whole map), "near" (close on a city) or "" (as loaded)
+        public float warmup = 30f;     // real seconds after loading left out of the frame-time summary
     }
 
     public class LabRequest
@@ -40,6 +44,7 @@ namespace BalanceLabQA
         public string label = "";
         public float sampleSeconds = 20f;
         public bool quitWhenDone = true;
+        public bool profile = false;   // time the game's sections, batch jobs and suite patches (costs a little fps)
         public List<LabRun> runs = new List<LabRun>();
     }
 
@@ -98,6 +103,13 @@ namespace BalanceLabQA
         private float _timer, _sampleTimer, _worst, _frameSum;
         private bool _loaded;
         private StreamWriter _csv;
+        private readonly List<float> _frameMs = new List<float>(65536);
+        private readonly List<KeyValuePair<string, object>> _restore = new List<KeyValuePair<string, object>>();
+        private readonly int[] _tierFrames = new int[4];
+        private readonly int[] _gcStart = new int[3];
+        private long _memStart;
+        private bool _skipFrame;
+        private PropertyInfo _tierProp;
         private readonly Dictionary<string, object> _result = new Dictionary<string, object>();
         private readonly List<string> _errors = new List<string>();
         private readonly List<Dictionary<string, object>> _runs = new List<Dictionary<string, object>>();
@@ -124,6 +136,10 @@ namespace BalanceLabQA
             _result["runs"] = _runs;
             _result["errors"] = _errors;
             _result["started"] = DateTime.Now.ToString("o");
+            if (_req.profile)
+            {
+                try { Profiler.Install(); } catch (Exception e) { _result["profiler_error"] = e.ToString(); }
+            }
             Flush();
         }
 
@@ -159,6 +175,13 @@ namespace BalanceLabQA
             catch (Exception e) { _result["harness_error"] = e.ToString(); Finish(); }
         }
 
+        void LateUpdate()
+        {
+            if (!Profiler.Installed || _req == null) return;
+            bool count = _state == 3 && _idx >= 0 && _idx < _req.runs.Count && _timer > _req.runs[_idx].warmup;
+            Profiler.EndFrame(count);
+        }
+
         private void Step(float dt)
         {
             switch (_state)
@@ -192,8 +215,13 @@ namespace BalanceLabQA
                         _run["speed"] = speed;
                         _startYear = MapBox.instance.map_stats.history_current_year;
                         _run["start_year"] = _startYear;
+                        ApplySettings(run);
+                        try { ApplyZoom(run.zoom); } catch (Exception e) { _run["zoom_error"] = e.Message; }
                         OpenCsv(run.name);
                         _state = 3; _timer = 0f; _sampleTimer = 0f; _worst = 0f; _frameSum = 0f; _frames = 0;
+                        _frameMs.Clear(); Array.Clear(_tierFrames, 0, 4); _skipFrame = false;
+                        _perfStarted = false;
+                        if (Profiler.Installed) Profiler.Reset();
                         Sample();
                     }
                     else if (_timer > 600f) { _run["error"] = "load timeout"; _state = 1; }
@@ -201,9 +229,18 @@ namespace BalanceLabQA
                 case 3: // run and sample
                     if (Config.paused) Config.paused = false;
                     _worst = Mathf.Max(_worst, dt); _frameSum += dt; _frames++;
+                    if (_timer > _req.runs[_idx].warmup)
+                    {
+                        if (!_perfStarted) StartPerf();
+                        // the frame after a sample carries the harness's own counting; leave it out
+                        if (!_skipFrame) _frameMs.Add(dt * 1000f);
+                        int tier = LodTier();
+                        if (tier >= 0 && tier < 4) _tierFrames[tier]++;
+                    }
+                    _skipFrame = false;
                     _sampleTimer += dt;
                     var cur = _req.runs[_idx];
-                    if (_sampleTimer >= _req.sampleSeconds) { _sampleTimer = 0f; Sample(); Flush(); }
+                    if (_sampleTimer >= _req.sampleSeconds) { _sampleTimer = 0f; Sample(); Flush(); _skipFrame = true; }
                     int yearsPassed = MapBox.instance.map_stats.history_current_year - _startYear;
                     if (_timer > cur.seconds || (cur.years > 0 && yearsPassed >= cur.years))
                     {
@@ -434,8 +471,168 @@ namespace BalanceLabQA
             _worst = 0f; _frameSum = 0f; _frames = 0;
         }
 
+        // ---------- frame time, settings and camera ----------
+
+        private bool _perfStarted;
+        private int _perfYear, _perfUnits;
+        private float _perfTime;
+
+        private void StartPerf()
+        {
+            _perfStarted = true;
+            for (int g = 0; g < 3; g++) _gcStart[g] = GC.CollectionCount(g);
+            _memStart = GC.GetTotalMemory(false);
+            _perfYear = MapBox.instance.map_stats.history_current_year;
+            _perfUnits = MapBox.instance.units.units_only_alive.Count;
+            _perfTime = _timer;
+        }
+
+        private Dictionary<string, object> PerfSummary()
+        {
+            var d = new Dictionary<string, object>();
+            if (!_perfStarted || _frameMs.Count == 0) return d;
+            var sorted = new List<float>(_frameMs);
+            sorted.Sort();
+            float P(double q) => sorted[Math.Min(sorted.Count - 1, (int)(q * sorted.Count))];
+            double sum = 0; foreach (var f in _frameMs) sum += f;
+            float secs = Mathf.Max(1f, _timer - _perfTime);
+            int years = MapBox.instance.map_stats.history_current_year - _perfYear;
+            d["seconds"] = Math.Round(secs, 1);
+            d["frames"] = _frameMs.Count;
+            d["fps"] = Math.Round(_frameMs.Count * 1000.0 / Math.Max(1.0, sum), 1);
+            d["frame_ms_mean"] = Math.Round(sum / _frameMs.Count, 1);
+            d["frame_ms_p50"] = Math.Round(P(0.50), 1);
+            d["frame_ms_p95"] = Math.Round(P(0.95), 1);
+            d["frame_ms_p99"] = Math.Round(P(0.99), 1);
+            d["frame_ms_worst"] = Math.Round(sorted[sorted.Count - 1], 1);
+            d["frames_over_100ms"] = _frameMs.Count(f => f > 100f);
+            d["frames_over_250ms"] = _frameMs.Count(f => f > 250f);
+            d["years"] = years;
+            d["years_per_minute"] = Math.Round(years * 60.0 / secs, 2);
+            d["units_start"] = _perfUnits;
+            d["units_end"] = MapBox.instance.units.units_only_alive.Count;
+            d["gc_gen0"] = GC.CollectionCount(0) - _gcStart[0];
+            d["gc_gen1"] = GC.CollectionCount(1) - _gcStart[1];
+            d["gc_gen2"] = GC.CollectionCount(2) - _gcStart[2];
+            d["managed_mb_start"] = Math.Round(_memStart / 1048576.0, 1);
+            d["managed_mb_end"] = Math.Round(GC.GetTotalMemory(false) / 1048576.0, 1);
+            int tf = _tierFrames.Sum();
+            if (tf > 0) d["lod_tier_share"] = _tierFrames.Select(x => Math.Round((double)x / tf, 3)).ToList();
+            d["corescale"] = CoreScaleState();
+            return d;
+        }
+
+        private int LodTier()
+        {
+            try
+            {
+                if (_tierProp == null)
+                {
+                    var t = T("CoreScale.Main");
+                    _tierProp = t?.GetProperty("EffectiveLodTier", BindingFlags.Public | BindingFlags.Static);
+                    if (_tierProp == null) return -1;
+                }
+                return Convert.ToInt32(_tierProp.GetValue(null));
+            }
+            catch { return -1; }
+        }
+
+        private static Dictionary<string, string> CoreScaleState()
+        {
+            var d = new Dictionary<string, string>();
+            foreach (var m in new[] { "EffectiveLodTier", "CurrentLodTier", "LivePopulation", "LodReason" })
+            {
+                string v = Stat("CoreScale.Main", m);
+                if (v != "") d[m] = v;
+            }
+            foreach (var m in new[] { "Interventions", "BudgetFactor" }) d["safety_" + m] = Stat("CoreScale.PerformanceSafety", m);
+            return d;
+        }
+
+        private static object ModSettings(string mod)
+        {
+            var t = T(mod + ".Main");
+            var p = t?.GetProperty("Settings", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static);
+            if (p != null) return p.GetValue(null);
+            return t?.GetField("Settings", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)?.GetValue(null);
+        }
+
+        private void ApplySettings(LabRun run)
+        {
+            _restore.Clear();
+            if (run.settings == null || run.settings.Count == 0) return;
+            var applied = new List<string>();
+            foreach (var mod in run.settings)
+            {
+                object cfg = ModSettings(mod.Key);
+                if (cfg == null) { applied.Add($"{mod.Key}: no settings object"); continue; }
+                foreach (var kv in mod.Value)
+                {
+                    var f = cfg.GetType().GetField(kv.Key, BindingFlags.Public | BindingFlags.Instance);
+                    if (f == null) { applied.Add($"{mod.Key}.{kv.Key}: no such field"); continue; }
+                    try
+                    {
+                        object v = f.FieldType.IsEnum ? Enum.Parse(f.FieldType, Convert.ToString(kv.Value, Inv)) : Convert.ChangeType(kv.Value, f.FieldType, Inv);
+                        _restore.Add(new KeyValuePair<string, object>(mod.Key + "|" + kv.Key, f.GetValue(cfg)));
+                        f.SetValue(cfg, v);
+                        applied.Add($"{mod.Key}.{kv.Key}={v}");
+                    }
+                    catch (Exception e) { applied.Add($"{mod.Key}.{kv.Key}: {e.Message}"); }
+                }
+            }
+            _run["settings_applied"] = applied;
+        }
+
+        private void RestoreSettings()
+        {
+            foreach (var kv in _restore)
+            {
+                try
+                {
+                    string[] parts = kv.Key.Split('|');
+                    object cfg = ModSettings(parts[0]);
+                    cfg?.GetType().GetField(parts[1], BindingFlags.Public | BindingFlags.Instance)?.SetValue(cfg, kv.Value);
+                }
+                catch { }
+            }
+            _restore.Clear();
+        }
+
+        private void ApplyZoom(string zoom)
+        {
+            var cam = MoveCamera.instance;
+            if (cam == null || string.IsNullOrEmpty(zoom)) return;
+            Vector3 pos = cam.main_camera.transform.position;
+            float size;
+            if (zoom == "far")
+            {
+                pos = new Vector3(MapBox.width / 2f, MapBox.height / 2f, pos.z);
+                size = cam.orthographic_size_max;
+            }
+            else
+            {
+                // close on the biggest city, like a player watching one place
+                City best = null;
+                foreach (City c in MapBox.instance.cities)
+                    if (c != null && c.isAlive() && (best == null || c.getPopulationPeople() > best.getPopulationPeople())) best = c;
+                Actor a = best?.units?.FirstOrDefault(u => u != null && u.isAlive());
+                if (a != null) pos = new Vector3(a.current_position.x, a.current_position.y, pos.z);
+                size = 20f;
+            }
+            cam.main_camera.transform.position = pos;
+            cam.forceZoom(size);
+            _run["zoom"] = $"{zoom} ({size:0})";
+        }
+
         private void CloseRun()
         {
+            _run["perf"] = PerfSummary();
+            if (Profiler.Installed)
+            {
+                _run["profile"] = Profiler.Results();
+                _run["profile_frames"] = Profiler.Frames;
+            }
+            RestoreSettings();
             _csv?.Dispose(); _csv = null;
             var world = MapBox.instance;
             _run["end_year"] = world?.map_stats.history_current_year ?? -1;
@@ -498,13 +695,19 @@ namespace BalanceLabQA
             return t;
         }
 
+        private static readonly Dictionary<string, MethodInfo> MethodCache = new Dictionary<string, MethodInfo>();
+
         private static object CallStatic(string type, string method, params object[] args)
         {
             try
             {
-                var t = T(type);
-                var m = t?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
-                    .FirstOrDefault(x => x.Name == method && x.GetParameters().Length == args.Length);
+                string key = type + "::" + method + "/" + args.Length;
+                if (!MethodCache.TryGetValue(key, out var m))
+                {
+                    m = T(type)?.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+                        .FirstOrDefault(x => x.Name == method && x.GetParameters().Length == args.Length);
+                    MethodCache[key] = m;
+                }
                 return m?.Invoke(null, args);
             }
             catch { return null; }
