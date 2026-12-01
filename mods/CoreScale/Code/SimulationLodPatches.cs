@@ -1,6 +1,5 @@
 using System;
 using System.Reflection;
-using System.Threading.Tasks;
 using HarmonyLib;
 using UnityEngine;
 
@@ -26,6 +25,8 @@ namespace CoreScale
             try { PerformanceSafety.OnWorldLoaded(); } catch { }
             try { PerformanceLod.OnWorldLoaded(); } catch { }
             try { FireBudget.OnWorldLoaded(); } catch { }
+            try { SmoothSpeed.OnWorldLoaded(); } catch { }
+            try { PathfindingShortcuts.OnWorldLoaded(); } catch { }
         }
 
         // One call per simulation tick (hyper speed runs two or three ticks per frame)
@@ -40,9 +41,6 @@ namespace CoreScale
     [HarmonyPatch(typeof(BatchActors))]
     public static class SimulationLodPatches
     {
-        private static readonly FieldInfo ParallelOptionsField =
-            AccessTools.Field(typeof(MapBox), "parallel_options");
-
         private static readonly FieldInfo QualityChangerField =
             AccessTools.Field(typeof(MapBox), "quality_changer");
 
@@ -84,14 +82,15 @@ namespace CoreScale
 
         public static void ApplyParallelSettings()
         {
-            if (Main.Settings == null || !Main.Settings.KeepParallelJobsOff) return;
+            var world = MapBox.instance;
+            if (world != null)
+            {
+                _cachedWorld = world;
+                _cachedQualityChanger = GetQualityChanger(world);
+            }
+            if (Main.Settings == null || !Main.Settings.ShortGcSlices) return;
 
-            // Keep both parallel flags off: parallel_jobs_updater races EnemyFinderContainer.getData
-            // on disposed kingdoms on high-thread CPUs, and parallel_chunk_manager races RegionPathFinder.
-            Config.parallel_jobs_updater = false;
-            Config.parallel_chunk_manager = false;
-
-            // Tune Unity incremental GC slice to 2ms so Mono avoids big stop-the-world hitches
+            // Unity's incremental GC slice: 2 ms instead of the game's 3 (boot.config gc-max-time-slice)
             try
             {
                 Type gcType = AccessTools.TypeByName("UnityEngine.Scripting.GarbageCollector");
@@ -102,17 +101,18 @@ namespace CoreScale
                 }
             }
             catch { }
+        }
 
-            var world = MapBox.instance;
-            if (world != null)
-            {
-                _cachedWorld = world;
-                _cachedQualityChanger = GetQualityChanger(world);
-                if (ParallelOptionsField?.GetValue(world) is ParallelOptions opts)
-                {
-                    opts.MaxDegreeOfParallelism = Math.Max(2, Environment.ProcessorCount - 1);
-                }
-            }
+        /// <summary>The game sets Config.parallel_jobs_updater from its own debug option at the start
+        /// of every MapBox.Update (on by default), so turning it off once never lasted. With
+        /// ForceParallelJobsOff it's turned off again right before each frame's simulation runs.
+        /// (Config.parallel_chunk_manager is never read by the game.)</summary>
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(MapBox), "checkMainSimulationUpdate")]
+        [HarmonyPriority(Priority.First)]
+        private static void ForceParallelOffPrefix()
+        {
+            if (Main.Settings != null && Main.Settings.ForceParallelJobsOff) Config.parallel_jobs_updater = false;
         }
 
         // Skip micro-sprite frame updates when zoomed far out into strategic/low-res view (zero reflection)
