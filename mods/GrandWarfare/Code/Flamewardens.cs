@@ -131,7 +131,22 @@ namespace GrandWarfare
             _timer += dt;
             if (_timer < 6f) return;
             _timer = 0f;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try { Check(world, settings); }
+            finally
+            {
+                double ms = clock.Elapsed.TotalMilliseconds;
+                TotalMs += ms;
+                if (ms > WorstMs) WorstMs = ms;
+            }
+        }
 
+        /// <summary>Real time spent on the checks (for Balance Lab).</summary>
+        public static double TotalMs { get; private set; }
+        public static double WorstMs { get; private set; }
+
+        private static void Check(MapBox world, GrandWarfareConfig settings)
+        {
             double now = world.getCurWorldTime();
             float years = _lastTick < 0 || now < _lastTick ? 0f : (float)((now - _lastTick) / WorldSecondsPerYear);
             _lastTick = now;

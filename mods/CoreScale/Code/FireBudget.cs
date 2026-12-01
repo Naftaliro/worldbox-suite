@@ -135,6 +135,22 @@ namespace CoreScale
             _rainTimer += dt;
             if (_countTimer < 0.25f) return;
             _countTimer = 0f;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try { Check(world, s); }
+            finally
+            {
+                double ms = clock.Elapsed.TotalMilliseconds;
+                TotalMs += ms;
+                if (ms > WorstMs) WorstMs = ms;
+            }
+        }
+
+        /// <summary>Real time the budget itself has spent (for Balance Lab).</summary>
+        public static double TotalMs { get; private set; }
+        public static double WorstMs { get; private set; }
+
+        private static void Check(MapBox world, CoreScaleConfig s)
+        {
 
             int n = CountFires();
             int budget = BudgetFor(s);
