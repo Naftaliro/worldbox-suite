@@ -293,7 +293,7 @@ namespace ApexFactions
             var world = MapBox.instance;
             var dragons = DragonActorAsset()?.units;
             if (world == null || tile == null || dragons == null) return "Click near a dragon.";
-            if (!Config.EnableDragonProtectors) return "Dragon protectors are off (ApexFactions F12 panel).";
+            if (!Config.EnableDragonProtectors) return "Dragon protectors are off (ApexFactions panel, Alt+A).";
             Actor best = null;
             float bestD = 20f * 20f;
             foreach (Actor d in new List<Actor>(dragons))

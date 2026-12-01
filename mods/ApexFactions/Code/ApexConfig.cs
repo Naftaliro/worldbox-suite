@@ -25,7 +25,6 @@ namespace ApexFactions
 
         // Wild Sovereignty / Feral Pack Domains
         public bool EnableFeralDomains = true;
-        public bool ShowFeralDomainRings = false;
         public int MinPackSizeForDomain = 5;
         public float FeralDomainRadiusTiles = 26f;
 
@@ -56,7 +55,13 @@ namespace ApexFactions
         public float WhiteMageKingdomCooldownYears = 50f; // Years before the order answers the same kingdom again (range 0 to 1000)
         public float WhiteMageWorldCooldownYears = 20f; // Years between any two bands anywhere in the world (range 0 to 500)
 
-        public KeyCode HudToggleKey = KeyCode.F12;
+        public KeyCode PanelKey = KeyCode.A; // Opens the panel: a letter or number key together with Alt (Alt+A), an F key on its own
+
+        // Up to 1.2 the panel key was HudToggleKey = F12, which is also Steam's screenshot key. An
+        // older file's F12 becomes the new default (Alt+A); any other key a player chose is kept.
+        // ShowFeralDomainRings (never drawn) is gone; an old file's key is ignored.
+        [JsonProperty("HudToggleKey")]
+        private KeyCode LegacyHudToggleKey { set { if (value != KeyCode.F12 && value != KeyCode.None) PanelKey = value; } }
 
         public void EnsureDefaults()
         {

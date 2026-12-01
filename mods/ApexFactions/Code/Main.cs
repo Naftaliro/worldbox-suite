@@ -140,8 +140,6 @@ namespace ApexFactions
                 case "snake":
                 case "snakes":
                     return Settings.DeceitfulSnakesMode;
-                case "domain_rings":
-                    return Settings.ShowFeralDomainRings;
                 case "alien_defense":
                     return Settings.EnableAlienCountermeasures;
                 case "living_kingdoms":
@@ -155,6 +153,17 @@ namespace ApexFactions
                     return false;
             }
         }
+
+        private static bool IsFunctionKey(KeyCode k) => k >= KeyCode.F1 && k <= KeyCode.F15;
+
+        // F keys work on their own; anything else needs Alt, like the suite's other Alt panels
+        private static bool PanelKeyPressed(KeyCode k)
+        {
+            if (k == KeyCode.None || !Input.GetKeyDown(k)) return false;
+            return IsFunctionKey(k) || Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+        }
+
+        internal static string PanelKeyLabel(KeyCode k) => k == KeyCode.None ? "no key" : (IsFunctionKey(k) ? k.ToString() : "Alt+" + k);
 
         public string GetWarCause(long warId)
         {
@@ -255,14 +264,6 @@ namespace ApexFactions
             return msg;
         }
 
-        public string ToggleDomainRings()
-        {
-            if (Settings == null) return "Config not ready.";
-            Settings.ShowFeralDomainRings = !Settings.ShowFeralDomainRings;
-            Settings.Save(_declare.FolderPath);
-            SyncRunners();
-            return $"Feral Domain Borders: {(Settings.ShowFeralDomainRings ? "ON" : "OFF")}";
-        }
 
         public string ToggleAlienCountermeasures()
         {
@@ -278,7 +279,7 @@ namespace ApexFactions
         {
             if (Settings == null) return;
 
-            if (Input.GetKeyDown(Settings.HudToggleKey))
+            if (PanelKeyPressed(Settings.PanelKey))
             {
                 ToggleHud();
             }
@@ -392,7 +393,7 @@ namespace ApexFactions
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941212, _windowRect, DrawHud, "ApexFactions (F12)", GameUiStyle.WindowStyle);
+            _windowRect = GUI.Window(941212, _windowRect, DrawHud, $"ApexFactions ({PanelKeyLabel(Settings.PanelKey)})", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949007);
         }
 
