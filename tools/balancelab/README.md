@@ -42,7 +42,7 @@ emergency only: `python -m tools.balancelab restore <backup-folder>` puts the ga
 }
 ```
 
-a run can also carry `"settings": { "CoreScale": { "TurboMode": true } }` (set on that mod's live settings for this run only and put back afterwards, so one session can compare Turbo off / on / adaptive on the same world), `"zoom": "far"` (whole map) or `"near"` (close on the biggest city), and `"warmup": 30` (seconds after loading left out of the frame-time summary). `"profile_timing": true` at the top level times the game's own Bench sections, every actor/building batch job and every suite patch and Update method; it costs a little fps, so compare fps from runs without it.
+a run can also carry `"settings": { "CoreScale": { "TurboMode": true } }` (set on that mod's live settings for this run only and put back afterwards, so one session can compare Turbo off / on / adaptive on the same world), `"zoom": "far"` (whole map) or `"near"` (close on the biggest city), and `"warmup": 30` (seconds after loading left out of the frame-time summary). `"profile_timing": true` at the top level times the game's own Bench sections, every actor/building batch job and every suite patch and Update method; it costs a little fps, so compare fps from runs without it. `"profile_methods": ["ActorMove.goTo"]` times extra game methods (every overload).
 
 `world` is a folder holding `map.wbox` (a slot) or `map.wbax` (an autosave); the lab copies it first. `template` makes a fresh world with `tools.wbox`, and `"seed": "default"` drops in humans, elves, orcs, dwarves, demon/ice-spirit/skeleton/bandit packs, lone mages, animals, fire elementals and a Warden colony so every system has something to do. `years` stops a run early once that many game years have passed.
 

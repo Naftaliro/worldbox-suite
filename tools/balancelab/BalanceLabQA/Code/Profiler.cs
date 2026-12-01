@@ -75,7 +75,7 @@ namespace BalanceLabQA
             return null;
         }
 
-        public static void Install()
+        public static void Install(List<string> extra = null)
         {
             if (Installed) return;
             Installed = true;
@@ -134,6 +134,17 @@ namespace BalanceLabQA
             {
                 foreach (var m in typeof(MapBox).GetMethods(BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
                     if (m.Name == name) Add(m, $"game:MapBox.{name}");
+            }
+
+            // extra game methods named in the request ("Actor.goTo"): every overload
+            foreach (var spec in extra ?? new List<string>())
+            {
+                int dot = spec.LastIndexOf('.');
+                if (dot <= 0) continue;
+                var t = AccessTools.TypeByName(spec.Substring(0, dot));
+                if (t == null) continue;
+                foreach (var m in t.GetMethods(BindingFlags.Instance | BindingFlags.Static | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                    if (m.Name == spec.Substring(dot + 1)) Add(m, "extra:" + spec + "(" + m.GetParameters().Length + ")");
             }
 
             // the game's own benchmark sections

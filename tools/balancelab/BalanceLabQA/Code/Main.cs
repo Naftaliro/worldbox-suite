@@ -45,6 +45,7 @@ namespace BalanceLabQA
         public float sampleSeconds = 20f;
         public bool quitWhenDone = true;
         public bool profile = false;   // time the game's sections, batch jobs and suite patches (costs a little fps)
+        public List<string> profileMethods = new List<string>(); // extra game methods to time, "Type.method"
         public List<LabRun> runs = new List<LabRun>();
     }
 
@@ -138,7 +139,7 @@ namespace BalanceLabQA
             _result["started"] = DateTime.Now.ToString("o");
             if (_req.profile)
             {
-                try { Profiler.Install(); } catch (Exception e) { _result["profiler_error"] = e.ToString(); }
+                try { Profiler.Install(_req.profileMethods); } catch (Exception e) { _result["profiler_error"] = e.ToString(); }
             }
             Flush();
         }

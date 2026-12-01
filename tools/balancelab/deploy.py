@@ -175,4 +175,4 @@ def build_request(session: dict, staged: list[tuple[dict, Path]]) -> dict:
             "warmup": float(spec.get("warmup", 30)),
         })
     return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True,
-            "profile": bool(session.get("profile_timing", False)), "runs": runs}
+            "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])), "runs": runs}
