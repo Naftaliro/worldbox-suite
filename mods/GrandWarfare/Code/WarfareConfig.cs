@@ -30,7 +30,7 @@ namespace GrandWarfare
 
         public static GrandWarfareConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "grandwarfare_config.json");
+            string path = SuiteData.ReadPath(modFolder, "grandwarfare_config.json");
             try
             {
                 if (File.Exists(path))
@@ -54,7 +54,7 @@ namespace GrandWarfare
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "grandwarfare_config.json"),
+                    SuiteData.WritePath(modFolder, "grandwarfare_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }

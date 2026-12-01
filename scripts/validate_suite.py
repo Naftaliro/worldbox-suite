@@ -686,8 +686,51 @@ def validate_versions(root: Path) -> tuple[str, list[str]]:
     return f"{len(manifests)} mods at app version {app_version}", errors
 
 
+def _nml_uid(raw: str) -> str:
+    """NML's ParseDepenNameToPreprocessSymbol for ASCII ids."""
+    return re.sub(r"[^A-Za-z0-9]", "_", raw).upper()
+
+
+_SUITE_DATA_VARYING = re.compile(r'^(namespace \w+|\s*internal const string Uid = "[^"]*";|\s*private static readonly string\[\] Legacy = .*)$', re.M)
+# writing a player file straight into the mod folder (1.1 style) instead of through SuiteData
+_MOD_FOLDER_PLAYER_FILE = re.compile(r'Path\.Combine\(\s*(?:modFolder|_declare\.FolderPath|pModDecl\.FolderPath)\s*,\s*"(?:[\w.-]*_config\.json|chronicles|portal_queue\.json)"')
+
+
+def validate_suite_data(repo_root: Path) -> tuple[str, list[str]]:
+    """Every mod keeps player files in mods_config/<UID>/ through an identical Code/SuiteData.cs."""
+    errors: list[str] = []
+    shapes: dict[str, Path] = {}
+    mod_dirs = _discover_mod_dirs(repo_root)
+    for mod_dir in mod_dirs:
+        helper = mod_dir / "Code" / "SuiteData.cs"
+        if not helper.is_file():
+            errors.append(f"{_rel(mod_dir)}: missing Code/SuiteData.cs (player files must live outside the mod folder)")
+            continue
+        text = helper.read_text(encoding="utf-8")
+        try:
+            guid = json.loads((mod_dir / "mod.json").read_text(encoding="utf-8")).get("GUID", "")
+        except Exception:  # noqa: BLE001 - reported by the manifest check
+            guid = ""
+        m = re.search(r'internal const string Uid = "([^"]*)";', text)
+        if not m or m.group(1) != _nml_uid(str(guid)):
+            errors.append(f"{_rel(helper)}: Uid must be NML's UID for GUID '{guid}' ({_nml_uid(str(guid))})")
+        ns = re.search(r"^namespace (\w+)", text, re.M)
+        if not ns or ns.group(1) != mod_dir.name:
+            errors.append(f"{_rel(helper)}: namespace should be {mod_dir.name}")
+        shapes.setdefault(_SUITE_DATA_VARYING.sub("", text), helper)
+        for cs in sorted((mod_dir / "Code").rglob("*.cs")):
+            stripped = _strip_cs_comments(cs.read_text(encoding="utf-8"))
+            for hit in _MOD_FOLDER_PLAYER_FILE.finditer(stripped):
+                line = stripped.count("\n", 0, hit.start()) + 1
+                errors.append(f"{_rel(cs)}:{line}: player file written into the mod folder; use SuiteData")
+    if len(shapes) > 1:
+        errors.append("Code/SuiteData.cs differs between mods beyond namespace/Uid/Legacy: " + ", ".join(_rel(p) for p in shapes.values()))
+    return f"{len(mod_dirs)} mods keep player files in mods_config/<UID>", errors
+
+
 def main() -> int:
     checks = [
+        ("Player data folder", validate_suite_data),
         ("mod.json manifests", validate_mod_manifests),
         ("Locales & tooltips", validate_locales),
         ("GameResources PNGs", validate_game_resources),

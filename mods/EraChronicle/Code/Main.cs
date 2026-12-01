@@ -35,7 +35,7 @@ namespace EraChronicle
 
         public static EraChronicleConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "erachronicle_config.json");
+            string path = SuiteData.ReadPath(modFolder, "erachronicle_config.json");
             try
             {
                 if (File.Exists(path))
@@ -59,7 +59,7 @@ namespace EraChronicle
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "erachronicle_config.json"),
+                    SuiteData.WritePath(modFolder, "erachronicle_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }
@@ -171,7 +171,7 @@ namespace EraChronicle
             _panelRunner.Configure(true, DrawPanelGui);
             Settings = EraChronicleConfig.LoadOrCreate(_declare.FolderPath);
 
-            _chroniclesDir = Path.Combine(_declare.FolderPath, "chronicles");
+            _chroniclesDir = SuiteData.SubFolder(_declare.FolderPath, "chronicles");
             Directory.CreateDirectory(_chroniclesDir);
             ChronicleStore.Init(_chroniclesDir);
             try
@@ -526,7 +526,7 @@ namespace EraChronicle
 
             if (GameUiStyle.Button(
                 "Record Chronicle Snapshot Now",
-                "Save Snapshot Immediately|Captures a fresh history entry for the current year and saves it to EraChronicle/chronicles/.") && stats != null)
+                "Save Snapshot Immediately|Captures a fresh history entry for the current year and saves it to the mod's chronicles folder (in WorldBox's data folder, under mods_config).") && stats != null)
             {
                 RecordSnapshot(stats);
                 _lastSnapshotYear = year;

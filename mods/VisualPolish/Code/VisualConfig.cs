@@ -53,7 +53,7 @@ namespace VisualPolish
 
         public static VisualPolishConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "visualpolish_config.json");
+            string path = SuiteData.ReadPath(modFolder, "visualpolish_config.json");
             try
             {
                 if (File.Exists(path))
@@ -77,7 +77,7 @@ namespace VisualPolish
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "visualpolish_config.json"),
+                    SuiteData.WritePath(modFolder, "visualpolish_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }

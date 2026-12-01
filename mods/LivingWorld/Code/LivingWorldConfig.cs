@@ -70,7 +70,7 @@ namespace LivingWorld
 
         public static LivingWorldConfig LoadOrCreate(string modFolder)
         {
-            string path = Path.Combine(modFolder, "livingworld_config.json");
+            string path = SuiteData.ReadPath(modFolder, "livingworld_config.json");
             try
             {
                 if (File.Exists(path))
@@ -143,7 +143,7 @@ namespace LivingWorld
             try
             {
                 File.WriteAllText(
-                    Path.Combine(modFolder, "livingworld_config.json"),
+                    SuiteData.WritePath(modFolder, "livingworld_config.json"),
                     JsonConvert.SerializeObject(this, Formatting.Indented)
                 );
             }
