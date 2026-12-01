@@ -425,10 +425,21 @@ namespace CoopHost
             civs.Sort((a, b) => b.getPopulationPeople().CompareTo(a.getPopulationPeople()));
             if (civs.Count >= 2 && !civs[0].isInWarWith(civs[1]))
             {
-                world.wars.newWar(civs[0], civs[1], WarTypeLibrary.normal);
-                AddLog($"{who} sparked war: {civs[0].name} vs {civs[1].name}!");
+                // the game's normal way to start a war (DiplomacyManager.startWar), so every hook on it
+                // runs too: ApexFactions' doctrines and truces, GrandWarfare's defense pacts. One of
+                // them may refuse the war; then nothing starts.
+                War war = null;
+                try { war = StartWarMethod?.Invoke(world.diplomacy, new object[] { civs[0], civs[1], WarTypeLibrary.normal, true }) as War; }
+                catch (Exception e) { Debug.LogWarning($"[CoopHost] Starting a war failed: {e.Message}"); }
+                if (war != null) AddLog($"{who} sparked war: {civs[0].name} vs {civs[1].name}!");
+                else AddLog($"{who} tried to spark a war between {civs[0].name} and {civs[1].name}, but it didn't start.");
             }
         }
+
+        // DiplomacyManager.startWar isn't public in the game's own assembly
+        private static readonly System.Reflection.MethodInfo StartWarMethod =
+            HarmonyLib.AccessTools.Method(typeof(DiplomacyManager), "startWar",
+                new[] { typeof(Kingdom), typeof(Kingdom), typeof(WarTypeAsset), typeof(bool) });
 
         private void AddLog(string msg, bool writeToGameLog = true)
         {
