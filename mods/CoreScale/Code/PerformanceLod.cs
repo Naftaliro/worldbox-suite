@@ -137,8 +137,8 @@ namespace CoreScale
             switch (tier)
             {
                 case 0: return turbo ? "" : "Full detail: nothing you can see is trimmed (at 40x and 60x, picture-only work runs once per frame instead of once per tick).";
-                case 1: return "Tier 1: no hit wobble, slash or status sparkles, no unit shadows; idle hovering every 2nd frame; flora spread staggered across frames (same speed); effects capped at 24 per frame.";
-                case 2: return "Tier 2: tier 1, plus walk animations every 2nd frame, enemy search and new decisions every 2nd tick, no tile flashes or building shadows, hovering every 4th frame, effects capped at 12.";
+                case 1: return "Tier 1: no building wobble, slash or status sparkles, no unit shadows; flora spread staggered across frames (same speed); effects capped at 24 per frame.";
+                case 2: return "Tier 2: tier 1, plus walk animations every 2nd frame, enemy search and new decisions every 2nd tick, no tile flashes or building shadows, effects capped at 12.";
                 default: return "Tier 3: tier 2, plus behaviour updates every 2nd tick and new decisions every 4th.";
             }
         }

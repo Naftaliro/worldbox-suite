@@ -169,7 +169,7 @@ namespace CoreScale
             return true;
         }
 
-        /// <summary>Cosmetic hit wobble is trimmed: in strategic zoom, at tier 1+, or in Turbo Mode.</summary>
+        /// <summary>Cosmetic building wobble is trimmed: in strategic zoom, at tier 1+, or in Turbo Mode.</summary>
         public static bool TrimShakes()
         {
             var s = Main.Settings;
@@ -177,28 +177,8 @@ namespace CoreScale
             return s.TurboMode || Main.EffectiveLodTier >= 1 || (s.SkipAnimationsInStrategicZoom && IsStrategicZoom());
         }
 
-        // Throttle ambient cosmetic checks at LOD Tier 1+
-        [HarmonyPrefix]
-        [HarmonyPatch("updateHovering")]
-        private static bool HoveringPrefix(BatchActors __instance)
-        {
-            if (__instance == null) return true;
-            int tier = Main.EffectiveLodTier;
-            if (tier < 1) return true;
-            int stride = tier >= 2 ? 4 : 2;
-            return ((Main.CurrentFrameCount + __instance.batch_id) % stride) == 0;
-        }
-
-        [HarmonyPrefix]
-        [HarmonyPatch("updatePollinating")]
-        private static bool PollinatingPrefix(BatchActors __instance)
-        {
-            if (__instance == null) return true;
-            int tier = Main.EffectiveLodTier;
-            if (tier < 1) return true;
-            int stride = tier >= 2 ? 4 : 2;
-            return ((Main.CurrentFrameCount + __instance.batch_id) % stride) == 0;
-        }
+        // Hovering and pollinating are left alone: the hover height feeds the game's in-liquid and
+        // falling checks, and timing showed them far too cheap to be worth trimming
 
         // Stagger expensive target-search scans in mega-wars
         [HarmonyPrefix]
@@ -232,15 +212,15 @@ namespace CoreScale
         }
     }
 
-    // Hit wobble: while trimmed, new shakes don't start; shakes already running always finish, so
-    // nothing is left frozen half-way off its spot (skipping the shake update itself did that)
+    // Building wobble (purely cosmetic): while trimmed, new shakes don't start; shakes already
+    // running always finish, so nothing is left frozen half-way off its spot.
+    // A unit's shake is NOT cosmetic: while it shakes it can't take tile damage (water, blocks)
+    // or another skip-if-shaking hit, so unit shakes always run exactly as in vanilla. An earlier
+    // version skipped the unit shake update while trimming, which left every unit that had been
+    // hit once immune to that damage for good.
     [HarmonyPatch]
     public static class ShakeLodPatches
     {
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(Actor), nameof(Actor.startShake))]
-        private static bool ActorStartShakePrefix() => !SimulationLodPatches.TrimShakes();
-
         [HarmonyPrefix]
         [HarmonyPatch(typeof(Building), nameof(Building.startShake))]
         private static bool BuildingStartShakePrefix() => !SimulationLodPatches.TrimShakes();

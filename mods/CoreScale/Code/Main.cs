@@ -263,7 +263,7 @@ namespace CoreScale
         private void DrawLodSection()
         {
             int tier = EffectiveLodTier;
-            const string tierHelp = "Detail Tiers|Tier 0: full detail. Tier 1: cosmetic trims (wobble, sparkles, unit shadows, flora spread). Tier 2: also staggers enemy search, new decisions and walk animations. Tier 3: also staggers behaviour updates. Population, Auto (frame time) and Turbo Mode can each raise the tier; the highest wins.";
+            const string tierHelp = "Detail Tiers|Tier 0: full detail. Tier 1: cosmetic trims (building wobble, sparkles, unit shadows, flora spread staggered). Tier 2: also staggers enemy search, new decisions and walk animations. Tier 3: also staggers behaviour updates. Population, Auto (frame time) and Turbo Mode can each raise the tier; the highest wins.";
             GameUiStyle.Label($"Detail tier {tier}: {PerformanceLod.Reason}", tierHelp, isHeader: true);
             string effects = PerformanceLod.TierEffects(tier, Settings.TurboMode);
             if (Settings.TurboMode) effects = (effects.Length > 0 ? effects + " " : "") + "Turbo: also no shadows and at most 6 effects per frame.";
