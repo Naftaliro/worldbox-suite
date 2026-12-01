@@ -179,5 +179,10 @@ def build_request(session: dict, staged: list[tuple[dict, Path]]) -> dict:
             "speed": spec.get("speed", "x40"),
             "seed": seed or [],
             "seedWardens": bool(spec.get("seedWardens", seed is not None and seed != [])),
+            # per-run mod settings, camera and warm-up (frame-time summary leaves the first seconds out)
+            "settings": spec.get("settings", {}),
+            "zoom": spec.get("zoom", ""),
+            "warmup": float(spec.get("warmup", 30)),
         })
-    return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True, "runs": runs}
+    return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True,
+            "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])), "runs": runs}

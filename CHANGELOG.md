@@ -4,13 +4,22 @@ all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod i
 
 ## 1.2.0
 
-ready for the steam workshop.
+ready for the steam workshop, with steadier long worlds and big populations.
 
 ### mods
 
 * **your settings and chronicles moved out of the mod folders**, into WorldBox's data folder: `mods_config/<mod id>/` next to your saves (NeoModLoader's own folder for mod settings). a Workshop update or a reinstall replaces a mod's folder, and now nothing of yours is in it. on its first start each mod copies its old files over, checks every byte, and tucks the originals into a `.pre-1.2` folder inside the mod folder (moving them back gives you 1.1 exactly). Steam Cloud doesn't sync that folder, same as before.
 * every mod runs on its own, with just NeoModLoader: each one was loaded alone in the game, ran a world and opened its panels without an error.
 * every mod has a 512×512 Workshop preview (`preview.png`) and its Workshop categories in `mod.json`.
+* **CoreScale: detail tiers you can read.** the F8 HUD now says which detail tier the world is on, why (how many units, slow frames, or Turbo Mode), and exactly what that tier trims, with Adaptive, Auto and Turbo switches side by side. every LOD setting in the app has a plain description.
+* **CoreScale: Auto** (on by default) watches how long frames take on your PC: slower than its target (`AutoTargetFps`, 30) for a couple of seconds and it trims one tier more, plenty of room for ten seconds and it gives one back. it used to jump straight to the heaviest tier the moment fps dipped under 28.
+* **CoreScale:** behaviour throttles (enemy search, new decisions, behaviour updates) take turns per simulation tick instead of per frame, so at 40x/60x a unit waits at most one tick, not a whole frame of three. at 40x and 60x, work that only feeds the picture (walk animations, what's on screen, the zoomed-out map's unit pixels) runs once per drawn frame instead of once per tick, with Adaptive or Turbo on.
+* **CoreScale: Turbo Mode** now always runs the most-trimmed tier (3) instead of tier 2, so it's actually faster than what Auto does on its own.
+* **CoreScale: fixed units turning immune while zoomed out or on a busy world.** the hit wobble CoreScale skipped is also the game's short damage cooldown, so a unit hit once while trimming was on stayed immune to water, block and other skip-if-shaking damage for good. unit shakes now always run like vanilla (only building wobble is trimmed). worlds lose a few more units to the sea and to hazards than in 1.1, exactly as many as vanilla does.
+* **CoreScale:** forests, plants and fungi spread exactly as fast as in vanilla on crowded worlds again (the old stagger quietly slowed them to a half or a quarter), and buildings hit just as trimming kicked in no longer stay stuck half-way off their spot. hovering creatures bob like vanilla again (their height feeds the game's in-water checks).
+* **CoreScale: saves never fail because of one broken plot.** a plot that still pointed at a city (kingdom, war) the game had already recycled made every autosave and manual save of a long world fail ("error while auto saving"). the broken reference is now saved as "none"; the live plot is left alone.
+* **CoreScale:** no more `InputField.GenerateCaret` error spam (and the error console popping open) when a text field still has focus while the game switches its interface canvas off, e.g. during a world load.
+* ApexFactions, GrandWarfare, LinkedContinents, WorldRelics and ModernAge wait for a world to finish loading before their periodic ticks (ApexFactions could throw on a half-loaded world).
 
 ### WorldBox Studio (the app)
 
@@ -23,6 +32,7 @@ ready for the steam workshop.
 
 * `scripts/workshop_stage.py` builds clean upload folders, checks them (and installed folders) the way Steam and NML's uploader will, makes the previews, and copies Workshop ids back into the repo. [docs/WORKSHOP.md](docs/WORKSHOP.md) walks through publishing every mod with NML's in-game uploader.
 * Balance Lab backs up and restores the new `mods_config` folder, writes presets where the mods read them, and can run several launches with one mod at a time under one lock (`modSets`, `probePanels`).
+* Balance Lab: a steady-state frame summary per run (fps, p50/p95/p99/worst frame, years per minute, GC collections, LOD tier share), per-run mod settings and camera, and optional timing of the game's own sections, every batch job and every suite patch.
 
 ## 1.1.0
 

@@ -29,7 +29,7 @@ namespace CoreScale
         private float _statsTimer = 0f;
         private float _battalionTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
-        private Rect _windowRect = new Rect(18, 86, 315, 420);
+        private Rect _windowRect = new Rect(18, 86, 340, 500);
 
         public ModDeclare GetDeclaration() => _declare;
         public GameObject GetGameObject() => _gameObject;
@@ -128,7 +128,7 @@ namespace CoreScale
             Settings.Save(_declare.FolderPath);
             RefreshLodState();
             return Settings.TurboMode
-                ? "CoreScale Turbo Mode: ON (Aggressive particle, flash, flora & animation culling)"
+                ? "CoreScale Turbo Mode: ON (detail tier 3, no shadows, very few effects)"
                 : "CoreScale Turbo Mode: OFF";
         }
 
@@ -205,9 +205,10 @@ namespace CoreScale
                 {
                     _fpsSmoothed = Mathf.Lerp(_fpsSmoothed, 1f / dt, 0.05f);
                 }
+                PerformanceLod.Sample(dt);
 
                 _statsTimer += dt;
-                if (_statsTimer >= 0.75f)
+                if (_statsTimer >= 0.5f)
                 {
                     _statsTimer = 0f;
                     RefreshLodState();
@@ -251,29 +252,51 @@ namespace CoreScale
                 ? world.units.units_only_alive.Count
                 : 0;
 
-            if (!Settings.EnableAdaptiveLOD && !Settings.TurboMode)
-            {
-                CurrentLodTier = 0;
-                EffectiveLodTier = 0;
-                return;
-            }
+            // population, the Auto frame-time governor and Turbo Mode: see PerformanceLod
+            EffectiveLodTier = PerformanceLod.Decide(Settings, LivePopulation);
+            CurrentLodTier = PerformanceLod.PopulationTier;
+        }
 
-            if (LivePopulation >= Settings.LodTier3Population) CurrentLodTier = 3;
-            else if (LivePopulation >= Settings.LodTier2Population) CurrentLodTier = 2;
-            else if (LivePopulation >= Settings.LodTier1Population) CurrentLodTier = 1;
-            else CurrentLodTier = 0;
+        public static string LodReason => PerformanceLod.Reason;
 
-            int eff = CurrentLodTier;
-            if (Settings.TurboMode)
+        // Tier, why, what it trims, and the three switches that drive it
+        private void DrawLodSection()
+        {
+            int tier = EffectiveLodTier;
+            const string tierHelp = "Detail Tiers|Tier 0: full detail. Tier 1: cosmetic trims (building wobble, sparkles, unit shadows, flora spread staggered). Tier 2: also staggers enemy search, new decisions and walk animations. Tier 3: also staggers behaviour updates. Population, Auto (frame time) and Turbo Mode can each raise the tier; the highest wins.";
+            GameUiStyle.Label($"Detail tier {tier}: {PerformanceLod.Reason}", tierHelp, isHeader: true);
+            string effects = PerformanceLod.TierEffects(tier, Settings.TurboMode);
+            if (Settings.TurboMode) effects = (effects.Length > 0 ? effects + " " : "") + "Turbo: also no shadows and at most 6 effects per frame.";
+            if (effects.Length > 0) GameUiStyle.Subtle(effects, tierHelp);
+            GameUiStyle.Subtle(
+                $"Frames {PerformanceLod.FrameMs:0} ms · Auto aims for {Settings.AutoTargetFps:0} fps ({PerformanceLod.TargetMs(Settings):0} ms)",
+                "Frame Time|Smoothed over about a second. Auto steps the tier up after a couple of seconds slower than its target and back down after about ten seconds with room to spare.");
+
+            GUILayout.BeginHorizontal();
+            if (GameUiStyle.ToggleButton(
+                $"Adaptive: {(Settings.EnableAdaptiveLOD ? "ON" : "OFF")}",
+                Settings.EnableAdaptiveLOD,
+                $"Adaptive Detail|Raises the tier as the world fills up ({Settings.LodTier1Population:N0} / {Settings.LodTier2Population:N0} / {Settings.LodTier3Population:N0} units for tiers 1 / 2 / 3) and, with Auto, when frames get slow.|Saved automatically"))
             {
-                eff = Math.Max(eff, 2);
+                ToggleAdaptiveLod();
             }
-            if (Settings.EnableFpsGovernor && !Config.paused)
+            if (GameUiStyle.ToggleButton(
+                $"Auto: {(Settings.EnableFpsGovernor ? "ON" : "OFF")}",
+                Settings.EnableFpsGovernor && Settings.EnableAdaptiveLOD,
+                $"Auto (Frame-Time Governor)|Watches how long frames take on this PC. Slower than {Settings.AutoTargetFps:0} fps for a couple of seconds: one tier more. Plenty of headroom for ten seconds: one tier less. Needs Adaptive on.|Saved automatically"))
             {
-                if (_fpsSmoothed < 28f) eff = 3;
-                else if (_fpsSmoothed < 44f) eff = Math.Max(eff, 1);
+                Settings.EnableFpsGovernor = !Settings.EnableFpsGovernor;
+                Settings.Save(_declare.FolderPath);
+                RefreshLodState();
             }
-            EffectiveLodTier = eff;
+            if (GameUiStyle.ToggleButton(
+                $"Turbo: {(Settings.TurboMode ? "ON" : "OFF")}",
+                Settings.TurboMode,
+                "Turbo Mode|Always tier 3 (the most trimming), with no shadows and very few effects: the fastest hyper speed on huge worlds. Turn it off to get full detail back.|Saved automatically"))
+            {
+                ToggleTurboMode();
+            }
+            GUILayout.EndHorizontal();
         }
 
         private void DrawGui()
@@ -291,7 +314,7 @@ namespace CoreScale
 
             GameUiStyle.Label($"FPS: {_fpsSmoothed:0.0}   |   Pop: {LivePopulation:N0}", "Live Telemetry|Smoothed frame rate and total living units currently simulated in this world.", isHeader: true);
             GameUiStyle.Label($"Map: {mapDims}", "Map Dimensions|Current world size in tiles. CoreScale unlocks giant presets up to 24x24 chunks (1536x1536 tiles).");
-            GameUiStyle.Label($"LOD Tier: {CurrentLodTier}  (Parallel: {Config.parallel_jobs_updater})", "Simulation LOD Tier|Tier 0 (<3k pop): full speed. Tier 1 (3k+): lighter cosmetics. Tier 2 (8k+): time-sliced AI. Tier 3 (15k+): max throttling.");
+            DrawLodSection();
             GUILayout.Space(4);
 
             string curSpeed = HyperSpeedSystem.GetCurrentSpeedId();
@@ -317,16 +340,6 @@ namespace CoreScale
             }
 
             GUILayout.Space(4);
-
-            if (GameUiStyle.ToggleButton(
-                $"Adaptive LOD: {(Settings.EnableAdaptiveLOD ? "ON" : "OFF")}",
-                Settings.EnableAdaptiveLOD,
-                "Adaptive Simulation LOD|Progressively throttles heavy background AI batches at 3k, 8k, and 15k population so giant worlds stay playable.|Saved automatically"))
-            {
-                Settings.EnableAdaptiveLOD = !Settings.EnableAdaptiveLOD;
-                Settings.Save(_declare.FolderPath);
-                RefreshLodState();
-            }
 
             if (GameUiStyle.ToggleButton(
                 $"Strategic Anim Cull: {(Settings.SkipAnimationsInStrategicZoom ? "ON" : "OFF")}",

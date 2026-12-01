@@ -158,7 +158,7 @@ namespace ModernAge
                 ToggleHud();
             }
 
-            if (Config.paused || MapBox.instance == null) return;
+            if (Config.paused || MapBox.instance == null || SmoothLoader.isLoading()) return;
 
             _tickTimer += Time.deltaTime;
             if (_tickTimer >= 9f)
