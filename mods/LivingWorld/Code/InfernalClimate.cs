@@ -106,40 +106,44 @@ namespace LivingWorld
             if (lib == null) return;
 
             int count = 0;
-            var units = new List<Actor>();
-            for (int i = 0; i < Kinds.Length; i++)
-            {
-                ActorAsset asset = lib.get(Kinds[i]);
-                if (asset?.units == null) continue;
-                count += asset.units.Count;
-                units.AddRange(asset.units);
-            }
+            for (int i = 0; i < Kinds.Length; i++) count += lib.get(Kinds[i])?.units?.Count ?? 0;
             FireElementalsNow = count;
             // an outbreak during the calm tilts the next era (remembered in the save)
             if (s.Phase == ClimatePhase.Calm && count > s.InfernalPeak) s.InfernalPeak = count;
-            if (units.Count == 0) return;
+            if (count == 0) return;
 
             float dmgShare = Mathf.Clamp(cfg.FireElementalChillDamage, 0f, 0.5f);
             if (dmgShare <= 0f) return;
-            int n = Math.Min(MaxPerPass, units.Count);
-            if (_cursor >= units.Count) _cursor = 0;
-            for (int k = 0; k < n; k++)
+            // a few hundred a pass at most, starting with a different kind each time; the hits are taken
+            // after the walk, since a hit can kill and change the game's unit sets
+            var hit = new List<Actor>();
+            int visited = 0;
+            _cursor = (_cursor + 1) % Kinds.Length;
+            for (int k = 0; k < Kinds.Length && visited < MaxPerPass; k++)
             {
-                Actor a = units[(_cursor + k) % units.Count];
-                if (a == null || !a.isAlive() || a.current_tile == null) continue;
-                bool cold = IsCold(a.current_tile);
-                if (!cold && !chilly) continue;
-                double chance = (cold ? 0.25 : 0.08) * scale;
-                if (Roll() >= chance) continue;
+                var set = lib.get(Kinds[(_cursor + k) % Kinds.Length])?.units;
+                if (set == null) continue;
+                foreach (Actor a in set)
+                {
+                    if (++visited > MaxPerPass) break;
+                    if (a == null || !a.isAlive() || a.current_tile == null) continue;
+                    bool cold = IsCold(a.current_tile);
+                    if (!cold && !chilly) continue;
+                    if (Roll() < (cold ? 0.25 : 0.08) * scale) hit.Add(a);
+                }
+            }
+            for (int i = 0; i < hit.Count; i++)
+            {
+                Actor a = hit[i];
                 try
                 {
+                    if (!a.isAlive()) continue;
                     float dmg = Mathf.Max(1f, a.getMaxHealth() * dmgShare);
                     a.getHit(dmg, true, AttackType.Water, null, true, false, true);
                     ChillHits++;
                 }
                 catch { }
             }
-            _cursor = (_cursor + n) % Math.Max(1, units.Count);
         }
 
         /// <summary>
