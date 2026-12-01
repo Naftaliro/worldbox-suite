@@ -180,7 +180,7 @@ namespace SuiteHub
             {
                 Type t = ResolveCompanionType(mainTypeName);
                 object inst = ResolveCompanionInstance(t);
-                if (t == null || inst == null) return $"{mainTypeName.Split('.')[0]} is not loaded.";
+                if (t == null || inst == null) return NeedsMod(mainTypeName);
                 MethodInfo m = ResolveCompanionMethod(t, methodName);
                 if (m == null) return "";
                 object res = m.Invoke(inst, args);
@@ -193,13 +193,30 @@ namespace SuiteHub
             }
         }
 
+        /// <summary>What a button says when the mod it belongs to isn't there.</summary>
+        public static string NeedsMod(string mainTypeName)
+        {
+            string mod = string.IsNullOrEmpty(mainTypeName) ? "another suite mod" : mainTypeName.Split('.')[0];
+            return $"This needs {mod}, which isn't installed or is switched off.";
+        }
+
+        /// <summary>
+        /// Tectonics moved from WorldRelics to LivingWorld in 1.2. Pangaea Drift asks LivingWorld for
+        /// its second-click confirmation; without LivingWorld the buttons say where tectonics went.
+        /// </summary>
+        public static string InvokeTectonics(string methodName)
+        {
+            if (IsCompanionLoaded("LivingWorld.Main")) return InvokeCompanionAction("LivingWorld.Main", methodName);
+            return "Tectonics (Pangaea Drift, Tectonic Rift) moved to LivingWorld in 1.2: this needs LivingWorld, which isn't installed or is switched off.";
+        }
+
         public static string InvokeFirstCompanionAction(string mainTypeName, string[] methodNames, params object[] args)
         {
             try
             {
                 Type t = ResolveCompanionType(mainTypeName);
                 object inst = ResolveCompanionInstance(t);
-                if (t == null || inst == null) return $"{mainTypeName.Split('.')[0]} is not loaded.";
+                if (t == null || inst == null) return NeedsMod(mainTypeName);
                 if (methodNames != null)
                 {
                     for (int i = 0; i < methodNames.Length; i++)
@@ -281,10 +298,13 @@ namespace SuiteHub
 
         private void Update()
         {
-            if (Input.GetKeyDown(KeyCode.F5)) ToggleHub();
-            if (Input.GetKeyDown(KeyCode.F4)) ToggleWarMatrix();
-            if (Input.GetKeyDown(KeyCode.F3)) ShowToast(ToggleWarTicker());
-            if (Input.GetKeyDown(KeyCode.F2)) ToggleWorldBuilder();
+            if (Settings != null)
+            {
+                if (KeyDown(Settings.HubKey)) ToggleHub();
+                if (KeyDown(Settings.WarMonitorKey)) ToggleWarMatrix();
+                if (KeyDown(Settings.WarTickerKey)) ShowToast(ToggleWarTicker());
+                if (KeyDown(Settings.WorldBuilderKey)) ToggleWorldBuilder();
+            }
 
             try
             {
@@ -320,6 +340,24 @@ namespace SuiteHub
             }
         }
 
+        private static bool KeyDown(KeyCode key) => key != KeyCode.None && Input.GetKeyDown(key);
+
+        private static string KeyName(KeyCode key) => key == KeyCode.None ? "no key" : key.ToString();
+
+        // One row of the hub's module list: a button when the mod is loaded, otherwise a quiet line saying so.
+        private void ModuleButton(string mainType, string label, string tooltip)
+        {
+            if (IsCompanionLoaded(mainType))
+            {
+                if (GameUiStyle.Button(label, tooltip)) ToggleCompanionHud(mainType);
+            }
+            else
+            {
+                string mod = mainType.Split('.')[0];
+                GameUiStyle.Subtle($"{mod}: not installed", $"{mod}|This panel needs {mod}, which isn't installed or is switched off. Every suite mod works on its own; install it to get its panel here.");
+            }
+        }
+
         private void DrawPanelsGui()
         {
             if (!_showHub && !_showWarMatrix && !_showWorldBuilder) return;
@@ -327,7 +365,7 @@ namespace SuiteHub
 
             if (_showHub)
             {
-                _hubRect = GUI.Window(941209, _hubRect, DrawHubWindow, "WorldBox Suite Hub (F5)", GameUiStyle.WindowStyle);
+                _hubRect = GUI.Window(941209, _hubRect, DrawHubWindow, $"WorldBox Suite Hub ({KeyName(Settings?.HubKey ?? KeyCode.F5)})", GameUiStyle.WindowStyle);
             }
             if (_showWarMatrix)
             {
@@ -369,38 +407,38 @@ namespace SuiteHub
             GUILayout.Space(6);
 
             if (GameUiStyle.ToggleButton(
-                $"War & Diplomacy Monitor (F4): {(_showWarMatrix ? "OPEN" : "CLOSED")}",
+                $"War & Diplomacy Monitor ({KeyName(Settings.WarMonitorKey)}): {(_showWarMatrix ? "OPEN" : "CLOSED")}",
                 _showWarMatrix,
                 "War & Diplomacy Monitor|View all active wars, war reasons, opinion drivers, casualties, and kingdom relations with Jump and Force Peace controls.|Hotkey: F4"))
                 ToggleWarMatrix();
 
             if (GameUiStyle.ToggleButton(
-                $"Live War Ticker (F3): {(WarTickerOverlay.Visible ? "ON" : "OFF")}",
+                $"Live War Ticker ({KeyName(Settings.WarTickerKey)}): {(WarTickerOverlay.Visible ? "ON" : "OFF")}",
                 WarTickerOverlay.Visible,
                 "Live War Ticker|Compact collapsible top-right feed showing active wars, causes, casualties, and instant Go jump buttons. Zero overhead when at peace or hidden.|Hotkey: F3"))
                 ShowToast(ToggleWarTicker());
 
             if (GameUiStyle.ToggleButton(
-                $"Multi-Continent World Builder (F2): {(_showWorldBuilder ? "OPEN" : "CLOSED")}",
+                $"Multi-Continent World Builder ({KeyName(Settings.WorldBuilderKey)}): {(_showWorldBuilder ? "OPEN" : "CLOSED")}",
                 _showWorldBuilder,
                 "Multi-Continent World Builder|Sculpt a brand-new multi-continent world right in-game with custom sizes, biomes, and ocean divides.|Hotkey: F2"))
                 ToggleWorldBuilder();
 
             GUILayout.Space(6);
-            GameUiStyle.Label($"Updates: {AutoUpdateSystem.StatusLabel}", "Mod Updates|WorldBox Studio keeps the suite up to date from signed releases while WorldBox is closed, and keeps your settings.", isHeader: true);
+            GameUiStyle.Label($"Updates: {AutoUpdateSystem.StatusLabel(_declare?.FolderPath)}", AutoUpdateSystem.StatusTooltip(_declare?.FolderPath), isHeader: true);
 
             GUILayout.Space(8);
             GameUiStyle.Label("Detailed Module Panels:", "Optional Detail Panels|Open a mod's full settings panel if you want fine-grained sliders or live logs.", isHeader: true);
 
-            if (GameUiStyle.Button("CoreScale Perf & Battalions (F8)", "CoreScale Details|Open FPS telemetry and LOD status.|Hotkey: F8")) ToggleCompanionHud("CoreScale.Main");
-            if (GameUiStyle.Button("VisualPolish Lighting & Daylight (F9)", "VisualPolish Details|Open Always Day, Lock Age of Hope, vignette, and atmosphere controls.|Hotkey: F9")) ToggleCompanionHud("VisualPolish.Main");
-            if (GameUiStyle.Button("GrandWarfare War Room (F10)", "GrandWarfare Details|Open naval volley & blockade telemetry.|Hotkey: F10")) ToggleCompanionHud("GrandWarfare.Main");
-            if (GameUiStyle.Button("LinkedContinents Portal (F11)", "LinkedContinents Details|Set target continent name and outbound edge.|Hotkey: F11")) ToggleCompanionHud("LinkedContinents.Main");
-            if (GameUiStyle.Button("EraChronicle History (F7)", "EraChronicle Details|Inspect recent era milestones.|Hotkey: F7")) ToggleCompanionHud("EraChronicle.Main");
-            if (GameUiStyle.Button("ApexFactions Species & Wardens (F12)", "ApexFactions Details|Open the Species Kingdom Manager, Sentinel Wardens, and Snake Mode controls.|Hotkey: F12")) ToggleCompanionHud("ApexFactions.Main");
-            if (GameUiStyle.Button("WorldRelics Walls, Bridges & Ruins (Alt+R)", "WorldRelics Details|Browse fallen city ruin sites with Go buttons.|Hotkey: Alt+R")) ToggleCompanionHud("WorldRelics.Main");
-            if (GameUiStyle.Button("LivingWorld Climate & Reclamation (Alt+L)", "LivingWorld Details|Climate era, reclamation projects and artificial islands.|Hotkey: Alt+L")) ToggleCompanionHud("LivingWorld.Main");
-            if (GameUiStyle.Button("CoopHost Shared God Mode (Alt+C)", "CoopHost Details|Inspect LAN URL, PIN, and live co-op activity feed.|Hotkey: Alt+C")) ToggleCompanionHud("CoopHost.Main");
+            ModuleButton("CoreScale.Main", "CoreScale Perf & Battalions (F8)", "CoreScale Details|Open FPS telemetry and LOD status.|Hotkey: F8");
+            ModuleButton("VisualPolish.Main", "VisualPolish Lighting & Camera (F9)", "VisualPolish Details|Open Always Day, lighting presets, vignette, HD zoom and WorldBox TV controls.|Hotkey: F9");
+            ModuleButton("GrandWarfare.Main", "GrandWarfare War Room (F10)", "GrandWarfare Details|Naval combat, supply, pacts, spies, governments, and its divine interventions.|Hotkey: F10");
+            ModuleButton("LinkedContinents.Main", "LinkedContinents Portal (F11)", "LinkedContinents Details|Set target continent name and outbound edge.|Hotkey: F11");
+            ModuleButton("EraChronicle.Main", "EraChronicle History (F7)", "EraChronicle Details|Inspect recent era milestones.|Hotkey: F7");
+            ModuleButton("ApexFactions.Main", "ApexFactions Species & Wardens (Alt+A)", "ApexFactions Details|Open the Species Kingdom Manager, Sentinel Wardens, and Snake Mode controls.|Hotkey: Alt+A");
+            ModuleButton("WorldRelics.Main", "WorldRelics Walls, Bridges & Ruins (Alt+R)", "WorldRelics Details|Browse fallen city ruin sites with Go buttons.|Hotkey: Alt+R");
+            ModuleButton("LivingWorld.Main", "LivingWorld Climate, Tectonics & Rules (Alt+L)", "LivingWorld Details|Climate eras, reclamation, artificial islands, tectonics (Pangaea Drift, rifts) and Lock Age of Hope.|Hotkey: Alt+L");
+            ModuleButton("CoopHost.Main", "CoopHost Shared God Mode (Alt+C)", "CoopHost Details|Inspect LAN URL, PIN, and live co-op activity feed.|Hotkey: Alt+C");
             if (IsCompanionLoaded("ModernAge.Main"))
             {
                 if (GameUiStyle.Button("ModernAge Expansion (Alt+M)", "ModernAge Details|Inspect governments, trade specialties, and counter stats.|Hotkey: Alt+M")) ToggleCompanionHud("ModernAge.Main");

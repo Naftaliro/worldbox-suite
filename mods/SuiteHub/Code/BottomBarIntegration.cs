@@ -59,7 +59,23 @@ namespace SuiteHub
                 Sprite iconModern         = LoadButtonSprite(Path.Combine(resDir, "btn_modern.png")) ?? tabIcon;
                 Sprite iconLivingWorld    = LoadButtonSprite(Path.Combine(resDir, "btn_living_world.png")) ?? iconWorld;
 
+                // Every companion mod is optional: a mod's buttons only appear when it's loaded
+                // (a Workshop subscriber with SuiteHub alone gets SuiteHub's own tools, not a bar
+                // of buttons that do nothing). Anything still clicked without its mod says which
+                // mod it needs (Main.InvokeCompanionAction).
                 bool hasModern = Main.IsCompanionLoaded("ModernAge.Main");
+                bool hasApex = Main.IsCompanionLoaded("ApexFactions.Main");
+                bool hasWarfare = Main.IsCompanionLoaded("GrandWarfare.Main");
+                bool hasRelics = Main.IsCompanionLoaded("WorldRelics.Main");
+                bool hasLiving = Main.IsCompanionLoaded("LivingWorld.Main");
+                bool hasLinked = Main.IsCompanionLoaded("LinkedContinents.Main");
+                bool hasChronicle = Main.IsCompanionLoaded("EraChronicle.Main");
+                bool hasCore = Main.IsCompanionLoaded("CoreScale.Main");
+                bool hasVisual = Main.IsCompanionLoaded("VisualPolish.Main");
+                bool hasCoop = Main.IsCompanionLoaded("CoopHost.Main");
+                // tectonics moved from WorldRelics to LivingWorld in 1.2: with WorldRelics alone the
+                // buttons stay and say that they need LivingWorld now
+                bool showTectonics = hasLiving || hasRelics;
 
                 // =========================================================================
                 // TAB 1: SUITE POWERS (Direct click-on-map brushes & 1-click god actions!)
@@ -73,146 +89,175 @@ namespace SuiteHub
 
                 if (powersTab != null)
                 {
-                    var pGroups = new List<string> { "p_factions", "p_war", "p_relics", "p_worlds" };
+                    var pGroups = new List<string>();
+                    if (hasApex) pGroups.Add("p_factions");
+                    pGroups.Add("p_war");
+                    if (hasRelics) pGroups.Add("p_relics");
+                    pGroups.Add("p_worlds");
                     if (hasModern) pGroups.Add("p_modern");
                     powersTab.SetLayout(pGroups);
 
-                    // Group 1: Factions & Creatures
-                    AddDropPower(powersTab, "p_factions", "suite_drop_wardens", iconWardenDrop, (tile, _) =>
+                    // Group 1: Factions & Creatures (ApexFactions)
+                    if (hasApex)
                     {
-                        if (tile == null || tile.Type == null || tile.Type.liquid)
+                        AddDropPower(powersTab, "p_factions", "suite_drop_wardens", iconWardenDrop, (tile, _) =>
                         {
-                            Main.ShowToast("Click on solid land to drop a Sentinel Warden Colony.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "SpawnWardenAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null || tile.Type == null || tile.Type.liquid)
+                            {
+                                Main.ShowToast("Click on solid land to drop a Sentinel Warden Colony.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "SpawnWardenAtTile", tile));
+                            return true;
+                        });
 
-                    AddDropPower(powersTab, "p_factions", "suite_drop_wolfkin", iconApex, (tile, _) =>
-                    {
-                        if (tile == null || tile.Type == null || tile.Type.liquid)
+                        AddDropPower(powersTab, "p_factions", "suite_drop_wolfkin", iconApex, (tile, _) =>
                         {
-                            Main.ShowToast("Click on solid land to drop Wolfkin settlers.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "SpawnWolfkinAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null || tile.Type == null || tile.Type.liquid)
+                            {
+                                Main.ShowToast("Click on solid land to drop Wolfkin settlers.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "SpawnWolfkinAtTile", tile));
+                            return true;
+                        });
 
-                    AddDropPower(powersTab, "p_factions", "suite_bless_dragon", iconBlessDragon, (tile, _) =>
-                    {
-                        if (tile == null)
+                        AddDropPower(powersTab, "p_factions", "suite_bless_dragon", iconBlessDragon, (tile, _) =>
                         {
-                            Main.ShowToast("Click near a wild dragon.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "BlessDragonAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null)
+                            {
+                                Main.ShowToast("Click near a wild dragon.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "BlessDragonAtTile", tile));
+                            return true;
+                        });
 
-                    AddAction(powersTab, "p_factions", "suite_open_species", iconSpeciesPanel,
-                        () => Main.Instance?.ToggleCompanionHud("ApexFactions.Main"));
+                        AddAction(powersTab, "p_factions", "suite_open_species", iconSpeciesPanel,
+                            () => Main.Instance?.ToggleCompanionHud("ApexFactions.Main"));
 
-                    AddAction(powersTab, "p_factions", "suite_awaken_animals", iconAnimalKingdoms,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "AwakenAllAnimals")));
+                        AddAction(powersTab, "p_factions", "suite_awaken_animals", iconAnimalKingdoms,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "AwakenAllAnimals")));
+                    }
 
                     // Group 2: Warfare, Heroes & Mercenaries
                     AddAction(powersTab, "p_war", "suite_open_war_monitor", iconWar,
                         () => Main.Instance?.ToggleWarMatrix());
 
-                    AddDropPower(powersTab, "p_war", "suite_armory_blessing", iconArmoryBlessing, (tile, _) =>
+                    if (hasWarfare)
                     {
-                        if (tile == null)
+                        AddDropPower(powersTab, "p_war", "suite_armory_blessing", iconArmoryBlessing, (tile, _) =>
                         {
-                            Main.ShowToast("Click on a city or army to bestow an Armory Blessing.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "ArmoryBlessingAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null)
+                            {
+                                Main.ShowToast("Click on a city or army to bestow an Armory Blessing.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "ArmoryBlessingAtTile", tile));
+                            return true;
+                        });
 
-                    AddDropPower(powersTab, "p_war", "suite_anoint_hero", iconAnointHero, (tile, _) =>
-                    {
-                        if (tile == null)
+                        AddDropPower(powersTab, "p_war", "suite_anoint_hero", iconAnointHero, (tile, _) =>
                         {
-                            Main.ShowToast("Click near a warrior or city to anoint a War Hero.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "AnointWarHeroAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null)
+                            {
+                                Main.ShowToast("Click near a warrior or city to anoint a War Hero.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "AnointWarHeroAtTile", tile));
+                            return true;
+                        });
 
-                    AddDropPower(powersTab, "p_war", "suite_bless_king", iconBlessKing, (tile, _) =>
-                    {
-                        if (tile == null)
+                        AddDropPower(powersTab, "p_war", "suite_bless_king", iconBlessKing, (tile, _) =>
                         {
-                            Main.ShowToast("Click inside a kingdom to bestow a Royal Dynasty Blessing.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "BlessKingAndDynastyAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null)
+                            {
+                                Main.ShowToast("Click inside a kingdom to bestow a Royal Dynasty Blessing.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "BlessKingAndDynastyAtTile", tile));
+                            return true;
+                        });
 
-                    AddDropPower(powersTab, "p_war", "suite_merc_drop", iconMercDrop, (tile, _) =>
-                    {
-                        if (tile == null || tile.Type == null || tile.Type.liquid)
+                        AddDropPower(powersTab, "p_war", "suite_merc_drop", iconMercDrop, (tile, _) =>
                         {
-                            Main.ShowToast("Click on solid land to deploy a Mercenary Company.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "DeployMercenariesAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null || tile.Type == null || tile.Type.liquid)
+                            {
+                                Main.ShowToast("Click on solid land to deploy a Mercenary Company.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "DeployMercenariesAtTile", tile));
+                            return true;
+                        });
 
-                    AddDropPower(powersTab, "p_war", "suite_dispatch_spy", iconDispatchSpy, (tile, _) =>
-                    {
-                        if (tile == null)
+                        AddDropPower(powersTab, "p_war", "suite_dispatch_spy", iconDispatchSpy, (tile, _) =>
                         {
-                            Main.ShowToast("1st click: Spy Origin Kingdom · 2nd click: Target Kingdom to infiltrate.");
-                            return false;
-                        }
-                        Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "SelectSpyKingdomAtTile", tile));
-                        return true;
-                    });
+                            if (tile == null)
+                            {
+                                Main.ShowToast("1st click: Spy Origin Kingdom · 2nd click: Target Kingdom to infiltrate.");
+                                return false;
+                            }
+                            Main.ShowToast(Main.InvokeCompanionAction("GrandWarfare.Main", "SelectSpyKingdomAtTile", tile));
+                            return true;
+                        });
+                    }
 
                     AddAction(powersTab, "p_war", "suite_jump_battle", iconRadar,
                         () => Main.ShowToast(Main.JumpToActiveBattle()));
 
-                    // Group 3: Highways, Citadels, Walls, Bridges & Ruins
-                    AddAction(powersTab, "p_relics", "suite_build_infra", iconHighways,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "BuildInfrastructureNow")));
+                    // Group 3: Highways, Citadels, Walls, Bridges & Ruins (WorldRelics)
+                    if (hasRelics)
+                    {
+                        AddAction(powersTab, "p_relics", "suite_build_infra", iconHighways,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "BuildInfrastructureNow")));
 
-                    AddAction(powersTab, "p_relics", "suite_fortify_now", iconRelics,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "FortifyNow")));
+                        AddAction(powersTab, "p_relics", "suite_fortify_now", iconRelics,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "FortifyNow")));
 
-                    AddAction(powersTab, "p_relics", "suite_bridges_now", iconRelics,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "BuildBridgesNow")));
+                        AddAction(powersTab, "p_relics", "suite_bridges_now", iconRelics,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "BuildBridgesNow")));
 
-                    AddAction(powersTab, "p_relics", "suite_age_ruins", iconRelics,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "AgeRuinsNow")));
+                        AddAction(powersTab, "p_relics", "suite_age_ruins", iconRelics,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "AgeRuinsNow")));
+                    }
 
                     // Group 4: Tectonics, Multi-Continent Builder, Portals & Chronicles
-                    AddAction(powersTab, "p_worlds", "suite_pangaea_drift", iconPangaeaDrift,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "TriggerPangaeaDrift")));
+                    if (showTectonics)
+                    {
+                        // Pangaea Drift knocks down every building: LivingWorld asks for a second click
+                        AddAction(powersTab, "p_worlds", "suite_pangaea_drift", iconPangaeaDrift,
+                            () => Main.ShowToast(Main.InvokeTectonics("TriggerPangaeaDrift")));
 
-                    AddAction(powersTab, "p_worlds", "suite_tectonic_rift", iconTectonicRift,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("WorldRelics.Main", "TriggerTectonicRift")));
+                        AddAction(powersTab, "p_worlds", "suite_tectonic_rift", iconTectonicRift,
+                            () => Main.ShowToast(Main.InvokeTectonics("TriggerTectonicRift")));
+                    }
 
                     AddAction(powersTab, "p_worlds", "suite_gen_continent", iconWorld,
                         () => Main.ShowToast(MultiContinentGenerator.RequestGenerate()));
 
-                    AddAction(powersTab, "p_worlds", "suite_dispatch_fleet", iconPortal,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("LinkedContinents.Main", "SendExpeditionNow")));
+                    if (hasLinked)
+                    {
+                        AddAction(powersTab, "p_worlds", "suite_dispatch_fleet", iconPortal,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("LinkedContinents.Main", "SendExpeditionNow")));
+                    }
 
-                    AddAction(powersTab, "p_worlds", "suite_record_chronicle", iconChron,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("EraChronicle.Main", "RecordSnapshotNow")));
+                    if (hasChronicle)
+                    {
+                        AddAction(powersTab, "p_worlds", "suite_record_chronicle", iconChron,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("EraChronicle.Main", "RecordSnapshotNow")));
+                    }
 
-                    AddAction(powersTab, "p_worlds", "suite_cycle_speed", iconHyperSpeed,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("CoreScale.Main", "CycleHyperSpeed")));
+                    if (hasCore)
+                    {
+                        AddAction(powersTab, "p_worlds", "suite_cycle_speed", iconHyperSpeed,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("CoreScale.Main", "CycleHyperSpeed")));
+                    }
 
-                    AddAction(powersTab, "p_worlds", "suite_climate_era", iconLivingWorld,
-                        () => Main.ShowToast(Main.InvokeCompanionAction("LivingWorld.Main", "AdvanceClimateEra")));
+                    if (hasLiving)
+                    {
+                        AddAction(powersTab, "p_worlds", "suite_climate_era", iconLivingWorld,
+                            () => Main.ShowToast(Main.InvokeCompanionAction("LivingWorld.Main", "AdvanceClimateEra")));
+                    }
 
                     // Group 5: ModernAge (only when installed)
                     if (hasModern)
@@ -237,7 +282,7 @@ namespace SuiteHub
                 }
 
                 // =========================================================================
-                // TAB 2: SUITE RULES & TOGGLES (9 crisp master buttons, zero clutter!)
+                // TAB 2: SUITE RULES & TOGGLES (one master switch per installed system)
                 // =========================================================================
                 PowersTab rulesTab = TabManager.CreateTab(
                     "worldbox_suite_rules",
@@ -248,63 +293,87 @@ namespace SuiteHub
 
                 if (rulesTab != null)
                 {
-                    var rGroups = new List<string> { "r_core", "r_world" };
+                    bool anyWorldToggle = hasWarfare || hasApex || hasRelics || hasLiving || hasCoop;
+                    var rGroups = new List<string> { "r_core" };
+                    if (anyWorldToggle) rGroups.Add("r_world");
                     if (hasModern) rGroups.Add("r_modern");
                     rulesTab.SetLayout(rGroups);
+                    _toggleCount = 0;
 
                     // Group 1: Core Performance, Visuals & Live War Ticker
-                    AddToggle(rulesTab, "r_core", "suite_tog_turbo", iconScale,
-                        () => Main.GetCompanionState("CoreScale.Main", "turbo"),
-                        () => Main.InvokeCompanionAction("CoreScale.Main", "ToggleTurboMode"));
+                    if (hasCore)
+                    {
+                        AddToggle(rulesTab, "r_core", "suite_tog_turbo", iconScale,
+                            () => Main.GetCompanionState("CoreScale.Main", "turbo"),
+                            () => Main.InvokeCompanionAction("CoreScale.Main", "ToggleTurboMode"));
 
-                    AddToggle(rulesTab, "r_core", "suite_tog_pop_guard", iconScale,
-                        () => Main.GetCompanionState("CoreScale.Main", "pop_guard"),
-                        () => Main.InvokeCompanionAction("CoreScale.Main", "TogglePopulationGuard"));
+                        AddToggle(rulesTab, "r_core", "suite_tog_pop_guard", iconScale,
+                            () => Main.GetCompanionState("CoreScale.Main", "pop_guard"),
+                            () => Main.InvokeCompanionAction("CoreScale.Main", "TogglePopulationGuard"));
+                    }
 
-                    AddToggle(rulesTab, "r_core", "suite_tog_always_day", iconAlwaysDay,
-                        () => Main.GetCompanionState("VisualPolish.Main", "always_day"),
-                        () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleAlwaysDay"));
+                    if (hasVisual)
+                    {
+                        AddToggle(rulesTab, "r_core", "suite_tog_always_day", iconAlwaysDay,
+                            () => Main.GetCompanionState("VisualPolish.Main", "always_day"),
+                            () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleAlwaysDay"));
 
-                    AddToggle(rulesTab, "r_core", "suite_tog_borders", iconDistinctColors,
-                        () => Main.GetCompanionState("VisualPolish.Main", "colors_borders"),
-                        () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleColorsAndBorders"));
+                        AddToggle(rulesTab, "r_core", "suite_tog_borders", iconDistinctColors,
+                            () => Main.GetCompanionState("VisualPolish.Main", "colors_borders"),
+                            () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleColorsAndBorders"));
 
-                    AddToggle(rulesTab, "r_core", "suite_tog_hd_zoom", iconHdZoom,
-                        () => Main.GetCompanionState("VisualPolish.Main", "hd_zoom"),
-                        () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleExtendedHdZoom"));
+                        AddToggle(rulesTab, "r_core", "suite_tog_hd_zoom", iconHdZoom,
+                            () => Main.GetCompanionState("VisualPolish.Main", "hd_zoom"),
+                            () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleExtendedHdZoom"));
 
-                    AddToggle(rulesTab, "r_core", "suite_tog_world_tv", iconWorldTv,
-                        () => Main.GetCompanionState("VisualPolish.Main", "world_tv"),
-                        () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleWorldTv"));
+                        AddToggle(rulesTab, "r_core", "suite_tog_world_tv", iconWorldTv,
+                            () => Main.GetCompanionState("VisualPolish.Main", "world_tv"),
+                            () => Main.InvokeCompanionAction("VisualPolish.Main", "ToggleWorldTv"));
+                    }
 
                     AddToggle(rulesTab, "r_core", "suite_tog_war_ticker", iconWarTicker,
                         () => WarTickerOverlay.Visible,
                         () => Main.Instance?.ToggleWarTicker() ?? "");
 
                     // Group 2: World Simulation Bundles & Co-Op
-                    AddToggle(rulesTab, "r_world", "suite_tog_warfare_suite", iconWarfareSuite,
-                        () => Main.GetCompanionState("GrandWarfare.Main", "warfare_suite"),
-                        () => Main.InvokeCompanionAction("GrandWarfare.Main", "ToggleWarfareAndIntelBundle"));
+                    if (hasWarfare)
+                    {
+                        AddToggle(rulesTab, "r_world", "suite_tog_warfare_suite", iconWarfareSuite,
+                            () => Main.GetCompanionState("GrandWarfare.Main", "warfare_suite"),
+                            () => Main.InvokeCompanionAction("GrandWarfare.Main", "ToggleWarfareAndIntelBundle"));
+                    }
 
-                    AddToggle(rulesTab, "r_world", "suite_tog_auto_kingdoms", iconAnimalKingdoms,
-                        () => Main.GetAnyCompanionState("ApexFactions.Main", "auto_kingdoms", "auto_animal_kingdoms", "animal_kingdoms"),
-                        () => Main.InvokeFirstCompanionAction("ApexFactions.Main", new[] { "ToggleAutoAnimalKingdoms", "ToggleAutoKingdoms", "ToggleAnimalKingdoms" }));
+                    if (hasApex)
+                    {
+                        AddToggle(rulesTab, "r_world", "suite_tog_auto_kingdoms", iconAnimalKingdoms,
+                            () => Main.GetAnyCompanionState("ApexFactions.Main", "auto_kingdoms", "auto_animal_kingdoms", "animal_kingdoms"),
+                            () => Main.InvokeFirstCompanionAction("ApexFactions.Main", new[] { "ToggleAutoAnimalKingdoms", "ToggleAutoKingdoms", "ToggleAnimalKingdoms" }));
 
-                    AddToggle(rulesTab, "r_world", "suite_tog_living_kingdoms", iconLivingKingdoms,
-                        () => Main.GetCompanionState("ApexFactions.Main", "living_kingdoms"),
-                        () => Main.InvokeCompanionAction("ApexFactions.Main", "ToggleLivingKingdoms"));
+                        AddToggle(rulesTab, "r_world", "suite_tog_living_kingdoms", iconLivingKingdoms,
+                            () => Main.GetCompanionState("ApexFactions.Main", "living_kingdoms"),
+                            () => Main.InvokeCompanionAction("ApexFactions.Main", "ToggleLivingKingdoms"));
+                    }
 
-                    AddToggle(rulesTab, "r_world", "suite_tog_dense_cities", iconDenseCities,
-                        () => Main.GetCompanionState("WorldRelics.Main", "relics_cities"),
-                        () => Main.InvokeCompanionAction("WorldRelics.Main", "ToggleRelicsAndCitiesBundle"));
+                    if (hasRelics)
+                    {
+                        AddToggle(rulesTab, "r_world", "suite_tog_dense_cities", iconDenseCities,
+                            () => Main.GetCompanionState("WorldRelics.Main", "relics_cities"),
+                            () => Main.InvokeCompanionAction("WorldRelics.Main", "ToggleRelicsAndCitiesBundle"));
+                    }
 
-                    AddToggle(rulesTab, "r_world", "suite_tog_living_world", iconLivingWorld,
-                        () => Main.GetCompanionState("LivingWorld.Main", "living_world"),
-                        () => Main.InvokeCompanionAction("LivingWorld.Main", "ToggleLivingWorld"));
+                    if (hasLiving)
+                    {
+                        AddToggle(rulesTab, "r_world", "suite_tog_living_world", iconLivingWorld,
+                            () => Main.GetCompanionState("LivingWorld.Main", "living_world"),
+                            () => Main.InvokeCompanionAction("LivingWorld.Main", "ToggleLivingWorld"));
+                    }
 
-                    AddToggle(rulesTab, "r_world", "suite_tog_coop", iconCoop,
-                        () => Main.GetCompanionState("CoopHost.Main", "server"),
-                        () => Main.InvokeCompanionAction("CoopHost.Main", "ToggleServer"));
+                    if (hasCoop)
+                    {
+                        AddToggle(rulesTab, "r_world", "suite_tog_coop", iconCoop,
+                            () => Main.GetCompanionState("CoopHost.Main", "server"),
+                            () => Main.InvokeCompanionAction("CoopHost.Main", "ToggleServer"));
+                    }
 
                     if (hasModern)
                     {
@@ -314,6 +383,7 @@ namespace SuiteHub
                     }
 
                     rulesTab.UpdateLayout();
+                    ApplyRulesDescription(_toggleCount);
                 }
 
                 _initialized = true;
@@ -358,8 +428,27 @@ namespace SuiteHub
             }
         }
 
+        private static int _toggleCount;
+
+        /// <summary>The Rules tab's tooltip names how many switches it really has (it depends on the mods installed).</summary>
+        private static void ApplyRulesDescription(int toggles)
+        {
+            try
+            {
+                string text = LocalizedTextManager.stringExists("tab_suite_rules_desc") ? LocalizedTextManager.getText("tab_suite_rules_desc") : "";
+                if (string.IsNullOrEmpty(text) || !text.Contains("{count}")) return;
+                LM.AddToCurrentLocale("tab_suite_rules_desc", text.Replace("{count}", toggles.ToString()));
+                LM.ApplyLocale(false);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[SuiteHub] Rules tab description not updated: {e.Message}");
+            }
+        }
+
         private static void AddToggle(PowersTab tab, string group, string id, Sprite sprite, Func<bool> getState, Func<string> toggleAndMessage)
         {
+            _toggleCount++;
             PowerButton btn = null;
             btn = PowerButtonCreator.CreateSimpleButton(id, () =>
             {

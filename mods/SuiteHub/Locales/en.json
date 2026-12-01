@@ -1,8 +1,8 @@
 {
   "tab_suite_powers": "Suite: Powers",
-  "tab_suite_powers_desc": "Direct drop brushes and 1-click god actions for Wardens, Wolfkin, war heroes, mercenaries, imperial highways, citadels, tectonics, and multi-continent worlds.",
+  "tab_suite_powers_desc": "Drop brushes and 1-click god actions from the suite mods you have installed: Wardens, Wolfkin, dragons, war heroes, mercenaries, spies, highways, citadels, tectonics and multi-continent worlds.",
   "tab_suite_rules": "Suite: Rules",
-  "tab_suite_rules_desc": "9 streamlined master toggles for CoreScale performance, Always Day, distinct kingdom borders, Extended HD Zoom, Live War Ticker, Warfare & Intel, Animal Kingdoms, Dense Cities & Infrastructure, and Co-Op Host.",
+  "tab_suite_rules_desc": "{count} master switches, one for each big system of the suite mods you have installed (performance, visuals, the war ticker, warfare, creature kingdoms, cities, the living world and co-op).",
 
   "suite_drop_wardens": "Drop Sentinel Wardens",
   "suite_drop_wardens_description": "Click anywhere on land to drop Sentinel Warden settlers who follow the peaceful Sleeping Giant doctrine (never start wars, 3-strikes grudge retaliation).",
@@ -18,7 +18,7 @@
 
   "suite_open_species": "Species Kingdom Manager",
   "suite_open_species_description": "Open the ApexFactions panel to configure all 30 animal species, Sentinel Wardens, and Snake Mode.",
-  "suite_open_species_tip": "Hotkey: F12",
+  "suite_open_species_tip": "Hotkey: Alt+A",
 
   "suite_awaken_animals": "Awaken All Wild Animals",
   "suite_awaken_animals_description": "Instantly grant sapience to all eligible wild animal subspecies across the entire map.",
@@ -69,12 +69,12 @@
   "suite_age_ruins_tip": "WorldRelics",
 
   "suite_pangaea_drift": "Pangaea Plate Drift",
-  "suite_pangaea_drift_description": "Physically slide two halves of a continent apart across open ocean, carving a jagged sea and volcanic islets while carrying living units on their drifting plates.",
-  "suite_pangaea_drift_tip": "Click again to stop · WorldRelics",
+  "suite_pangaea_drift_description": "Slide two halves of the land apart across open ocean, carving a jagged sea while living units ride their plates. It knocks down EVERY building in the world first (cities, trees and plants), so it asks for a second click to confirm.",
+  "suite_pangaea_drift_tip": "Click twice to confirm · click again to stop · LivingWorld",
 
   "suite_tectonic_rift": "Empire-Safe Tectonic Rift",
-  "suite_tectonic_rift_description": "Open an organic widening ocean strait across any map without harming inland empires. Evacuates units to nearby dry shores and preserves inland cities and walls.",
-  "suite_tectonic_rift_tip": "Click again to stop · WorldRelics",
+  "suite_tectonic_rift_description": "Open an organic widening ocean strait across any map without harming inland empires. Units in its way move to nearby dry land; only buildings right in the new water fall.",
+  "suite_tectonic_rift_tip": "Click again to stop · LivingWorld: Alt+L",
 
   "suite_gen_continent": "Generate Multi-Continent World",
   "suite_gen_continent_description": "Sculpt a brand-new pre-stitched multi-continent map right in-game with stepping-stone islands and starting settlers.",
@@ -101,11 +101,11 @@
   "suite_modern_advance_tip": "ModernAge Expansion",
 
   "suite_drop_armor": "Drop Armored Column",
-  "suite_drop_armor_description": "Click anywhere on land to deploy Main Battle Tanks and Light Tanks for the largest kingdom.",
+  "suite_drop_armor_description": "Click on land to deploy 2 Main Battle Tanks and 2 Light Tanks for the kingdom that owns that land (or the nearest one), within its vehicle limit.",
   "suite_drop_armor_tip": "Click on map to place",
 
   "suite_drop_air": "Scramble Air Wing",
-  "suite_drop_air_description": "Click anywhere on the map to launch Supersonic Jets and Attack Helicopters for the largest kingdom.",
+  "suite_drop_air_description": "Click on the map to launch 2 Supersonic Jets and 2 Attack Helicopters for the kingdom that owns that land (or the nearest one), within its vehicle limit.",
   "suite_drop_air_tip": "Click on map to place",
 
   "suite_tog_turbo": "CoreScale Turbo & Performance Mode",
@@ -117,7 +117,7 @@
   "suite_tog_pop_guard_tip": "Click to toggle · Details: F8",
 
   "suite_tog_always_day": "Always Day (Visual)",
-  "suite_tog_always_day_description": "Clear night, moon, ash, and storm darkness overlays client-side while keeping all World Age gameplay mechanics intact. Fine lighting & Age of Hope lock in F9.",
+  "suite_tog_always_day_description": "Clear night, moon, ash, and storm darkness overlays client-side while keeping all World Age gameplay mechanics intact. Fine lighting in F9 (Lock Age of Hope is in LivingWorld, Alt+L).",
   "suite_tog_always_day_tip": "Click to toggle · Details: F9",
 
   "suite_tog_borders": "Distinct Kingdom Colors & Sharp Borders",
@@ -141,11 +141,11 @@
   "suite_tog_warfare_suite_tip": "Click to toggle · War Room: F10",
 
   "suite_tog_auto_kingdoms": "Auto Animal Kingdoms",
-  "suite_tog_auto_kingdoms_description": "Automatically awaken wild animal packs over time to found sapient animal kingdoms. Manage all 30 species and Snake Mode in F12.",
-  "suite_tog_auto_kingdoms_tip": "Click to toggle · Species: F12",
+  "suite_tog_auto_kingdoms_description": "Automatically awaken wild animal packs over time to found sapient animal kingdoms. Manage all 30 species and Snake Mode in Alt+A.",
+  "suite_tog_auto_kingdoms_tip": "Click to toggle · Species: Alt+A",
   "suite_tog_living_kingdoms": "Living Kingdoms",
-  "suite_tog_living_kingdoms_description": "Demons, ice spirits, skeletons, angels, bandits and other creatures found kingdoms when enough gather; lone mages, necromancers and druids found one once they are old or battle-hardened. Fire elementals serve demon realms. Per-creature switches in F12.",
-  "suite_tog_living_kingdoms_tip": "Click to toggle · Creatures: F12",
+  "suite_tog_living_kingdoms_description": "Demons, ice spirits, skeletons, angels, bandits and other creatures found kingdoms when enough gather; lone mages, necromancers and druids found one once they are old or battle-hardened. Fire elementals serve demon realms. Per-creature switches in Alt+A.",
+  "suite_tog_living_kingdoms_tip": "Click to toggle · Creatures: Alt+A",
 
   "suite_tog_dense_cities": "Dense Cities & Imperial Infrastructure",
   "suite_tog_dense_cities_description": "Master toggle for condensed dense city housing, wide imperial highways, fortified capital citadels, perimeter walls, and strait bridges. Fine controls in Alt+R.",

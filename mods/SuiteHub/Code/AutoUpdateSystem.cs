@@ -8,8 +8,14 @@ namespace SuiteHub
     [Serializable]
     public class SuiteHubConfig
     {
-        // Unused since WorldBox Studio took over updates; kept so older config files still load
-        public bool AutoUpdateMods = false;
+        // Hotkeys (Newtonsoft stores KeyCodes as numbers; "None" turns a key off)
+        public KeyCode HubKey = KeyCode.F5; // Opens the suite hub
+        public KeyCode WarMonitorKey = KeyCode.F4; // Opens the War & Diplomacy Monitor
+        public KeyCode WarTickerKey = KeyCode.F3; // Turns the Live War Ticker on or off
+        public KeyCode WorldBuilderKey = KeyCode.F2; // Opens the Multi-Continent World Builder
+
+        // AutoUpdateMods (the old in-game updater's switch) is gone: nothing read it since WorldBox
+        // Studio took over updates. Older files that still have it load fine (unknown keys are ignored).
 
         public static SuiteHubConfig LoadOrCreate(string modFolder)
         {
@@ -19,7 +25,12 @@ namespace SuiteHub
                 if (File.Exists(path))
                 {
                     var loaded = JsonConvert.DeserializeObject<SuiteHubConfig>(File.ReadAllText(path));
-                    if (loaded != null) return loaded;
+                    if (loaded != null)
+                    {
+                        // a 1.1 file only had AutoUpdateMods: write it back with the hotkeys so they can be edited
+                        if (!File.ReadAllText(path).Contains("\"HubKey\"")) loaded.Save(modFolder);
+                        return loaded;
+                    }
                 }
             }
             catch { }
@@ -43,15 +54,22 @@ namespace SuiteHub
     }
 
     /// <summary>
-    /// Updates are WorldBox Studio's job now: it installs the suite from signed releases while the game
-    /// is closed, keeping each mod's settings. The old in-game updater downloaded the repository's
-    /// main.zip unsigned and ran a hidden PowerShell / python script that overwrote the mod folders
-    /// (sometimes while the game had them open), so it's gone; this only reports that.
-    /// AutoUpdateMods stays in SuiteHubConfig so existing config files keep loading.
+    /// Updates aren't the hub's job: the old in-game updater (it downloaded the repository unsigned
+    /// and overwrote mod folders, sometimes while the game had them open) is gone. Where updates
+    /// come from depends on where NeoModLoader loaded the mod from: a Steam Workshop folder is kept
+    /// current by Steam; a copy in WorldBox's Mods folder by WorldBox Studio (or by hand).
     /// </summary>
     public static class AutoUpdateSystem
     {
-        public const string StatusLabel = "Managed by WorldBox Studio";
+        public static bool FromWorkshop(string modFolder) => !string.IsNullOrEmpty(modFolder) && SuiteData.IsWorkshopFolder(modFolder);
+
+        public static string StatusLabel(string modFolder) =>
+            FromWorkshop(modFolder) ? "Steam Workshop" : "WorldBox Studio or by hand";
+
+        public static string StatusTooltip(string modFolder) =>
+            FromWorkshop(modFolder)
+                ? "Mod Updates|These mods came from the Steam Workshop, so Steam keeps them up to date. Your settings live outside the mod folders and survive every update."
+                : "Mod Updates|These mods are in WorldBox's Mods folder. WorldBox Studio updates them from signed releases while WorldBox is closed and keeps your settings; if you installed them by hand, install a new version the same way.";
 
         public static string PopPendingToast() => null;
     }
