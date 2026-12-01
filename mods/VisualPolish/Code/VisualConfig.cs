@@ -1,6 +1,8 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using Newtonsoft.Json;
+using Newtonsoft.Json.Linq;
 using UnityEngine;
 
 namespace VisualPolish
@@ -31,7 +33,6 @@ namespace VisualPolish
         public bool ExtendedHdZoom = true;
         public float HdZoomMultiplier = 2.5f;
         public bool AlwaysDayClientSide = false;
-        public bool LockAgeOfHope = false;
 
         public KeyCode PanelToggleKey = KeyCode.F9;
         public KeyCode PhotoModeKey = KeyCode.F6;
@@ -50,6 +51,11 @@ namespace VisualPolish
         public float WorldTvBattleZoom = 20f; // Camera distance for battles and sieges; lower is closer (range 8 to 80)
         public float WorldTvEventZoom = 32f; // Camera distance for kingdoms rising and falling, disasters and dragons (range 10 to 120)
         public float WorldTvScenicZoom = 70f; // Camera distance while drifting over the land between stories (range 20 to 250)
+
+        // Lock Age of Hope moved to LivingWorld in 1.2, which carries the value over once. Keys this
+        // version doesn't know (that one, in an older file) are kept and written back untouched.
+        [JsonExtensionData]
+        private IDictionary<string, JToken> _otherKeys;
 
         public static VisualPolishConfig LoadOrCreate(string modFolder)
         {

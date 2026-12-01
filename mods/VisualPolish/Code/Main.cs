@@ -21,7 +21,6 @@ namespace VisualPolish
         private GuiOverlayRunner _tvCaptionRunner;
         private WorldTvRunner _tvRunner;
         private float _cycleTime = 0f;
-        private float _ageCheckTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
         // Slider changes are saved a moment after the last drag, so dragging doesn't write the file every frame
         private float _saveAt = -1f;
@@ -124,7 +123,6 @@ namespace VisualPolish
                 case "vignette": return Settings.VignetteStrength > 0.01f;
                 case "photo": return Config.ui_main_hidden;
                 case "always_day": return Settings.AlwaysDayClientSide;
-                case "age_hope": return Settings.LockAgeOfHope;
                 case "colors_borders": return Settings.AutoDistinctKingdomColors || Settings.EnhancedBorders;
                 case "distinct_colors": return Settings.AutoDistinctKingdomColors;
                 case "enhanced_borders": return Settings.EnhancedBorders;
@@ -182,15 +180,6 @@ namespace VisualPolish
             Settings.AlwaysDayClientSide = !Settings.AlwaysDayClientSide;
             Settings.Save(_declare.FolderPath);
             return $"Always Day (Visual): {(Settings.AlwaysDayClientSide ? "ON" : "OFF")}";
-        }
-
-        public string ToggleLockAgeOfHope()
-        {
-            if (Settings == null) return "";
-            Settings.LockAgeOfHope = !Settings.LockAgeOfHope;
-            Settings.Save(_declare.FolderPath);
-            DaylightAndAgePatches.ApplyLockAgeOfHope(Settings.LockAgeOfHope);
-            return $"Lock Age of Hope: {(Settings.LockAgeOfHope ? "ON" : "OFF")}";
         }
 
         public string ToggleColorsAndBorders()
@@ -291,16 +280,6 @@ namespace VisualPolish
                 if (Settings.DynamicDayNightCycle && Settings.CycleDurationSeconds > 5f)
                 {
                     _cycleTime = (_cycleTime + Time.unscaledDeltaTime) % Settings.CycleDurationSeconds;
-                }
-
-                if (Settings.LockAgeOfHope && MapBox.instance != null)
-                {
-                    _ageCheckTimer += Time.unscaledDeltaTime;
-                    if (_ageCheckTimer >= 2.0f)
-                    {
-                        _ageCheckTimer = 0f;
-                        DaylightAndAgePatches.EnforceAgeOfHopeIfLocked();
-                    }
                 }
 
                 KingdomColorAndBorderSystem.Tick(Time.unscaledDeltaTime);
@@ -411,13 +390,9 @@ namespace VisualPolish
                 ToggleAlwaysDay();
             }
 
-            if (GameUiStyle.ToggleButton(
-                $"Lock Age of Hope: {(Settings.LockAgeOfHope ? "ON" : "OFF")}",
-                Settings.LockAgeOfHope,
-                "Lock Age of Hope|Sets the active world age to Age of Hope and pauses age progression so the world stays sunny and peaceful.|Optional world rule"))
-            {
-                ToggleLockAgeOfHope();
-            }
+            GameUiStyle.Subtle(
+                "Lock Age of Hope moved to LivingWorld (Alt+L).",
+                "Lock Age of Hope|It changes the world (its age and the age clock), not just how it looks, so since 1.2 it's a LivingWorld world rule. Your setting was carried over.");
 
             if (GameUiStyle.ToggleButton(
                 $"Distinct Kingdom Colors: {(Settings.AutoDistinctKingdomColors ? "ON" : "OFF")}",

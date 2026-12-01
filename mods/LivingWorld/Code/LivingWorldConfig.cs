@@ -43,6 +43,12 @@ namespace LivingWorld
         public int IslandTileWoodCost = 1; // Wood per island tile (range 0 to 100)
         public int IslandTileGoldCost = 2; // Gold per island tile (range 0 to 100)
 
+        // World rules and tectonics (moved here from VisualPolish and WorldRelics in 1.2; old values are carried over once)
+        public bool LockAgeOfHope = false; // Keep the world in the Age of Hope: sets the current age to it and stops ages from moving on (changes the world, not just the look)
+        public bool TectonicSlowGeological = false; // Tectonic events move one step every 6 seconds (geological) instead of every 0.9 seconds (cinematic)
+        public int TectonicMaxDriftSteps = 14; // How wide a rift or Pangaea sea grows, about 2 tiles per step (range 6 to 24)
+        public bool EnableNaturalTectonicEvents = false; // Now and then the world opens an empire-safe tectonic rift on its own (about 8% chance every 3 minutes)
+
         // Climate Cycles: slow world-wide eras that shift biomes over centuries, then recover
         public bool EnableClimateCycles = true; // Ice ages, droughts, volcanic eras and verdant ages roll across the world over the centuries
         public float ClimateIntensity = 1f; // How much land an era changes and how fast (range 0.25 to 3)
@@ -120,6 +126,7 @@ namespace LivingWorld
             IslandTileStoneCost = Mathf.Clamp(IslandTileStoneCost, 0, 100);
             IslandTileWoodCost = Mathf.Clamp(IslandTileWoodCost, 0, 100);
             IslandTileGoldCost = Mathf.Clamp(IslandTileGoldCost, 0, 100);
+            TectonicMaxDriftSteps = Mathf.Clamp(TectonicMaxDriftSteps, 6, 24);
             ClimateIntensity = Mathf.Clamp(ClimateIntensity, 0.25f, 3f);
             FirstEraDelayYears = Mathf.Clamp(FirstEraDelayYears, 0, 2000);
             CalmYearsMin = Mathf.Clamp(CalmYearsMin, 10, 5000);

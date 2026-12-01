@@ -35,5 +35,12 @@
   "lw_msg_sea_fill": "{0} is building new land out into the sea at {1}.",
   "lw_island_name": "{0} Isle",
   "lw_msg_island_start": "{0} begins raising {1} from the sea.",
-  "lw_msg_island_done": "{0} has risen from the sea ({1} tiles)."
+  "lw_msg_island_done": "{0} has risen from the sea ({1} tiles).",
+  "lw_age_hope_on": "Lock Age of Hope: ON (the world stays in the Age of Hope)",
+  "lw_age_hope_off": "Lock Age of Hope: OFF (ages move on again)",
+  "lw_tectonic_speed_slow": "Tectonic speed: Geological (one step every 6 seconds)",
+  "lw_tectonic_speed_fast": "Tectonic speed: Cinematic (one step every 0.9 seconds)",
+  "lw_natural_rifts_on": "Rare natural rifts: ON",
+  "lw_natural_rifts_off": "Rare natural rifts: OFF",
+  "lw_pangaea_cancelled": "Pangaea Drift cancelled."
 }

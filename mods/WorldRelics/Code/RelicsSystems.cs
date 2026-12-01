@@ -432,8 +432,9 @@ namespace WorldRelics
     public static class WorldResetPatches
     {
         // Loading a save and generating a world both queue MapBox.clearWorld. Ruin sites, highway
-        // pairs, citadels and a running tectonic event all point at tiles and ids of the old world:
-        // weathering would repaint the new world's walls and roads at the old coordinates.
+        // pairs and citadels all point at tiles and ids of the old world: weathering would repaint
+        // the new world's walls and roads at the old coordinates. A loaded world's own ruin sites
+        // will come back from its save.
         [HarmonyPostfix]
         [HarmonyPatch(nameof(MapBox.clearWorld))]
         private static void ClearWorldPostfix()
@@ -442,7 +443,6 @@ namespace WorldRelics
             {
                 RuinsDecaySystem.ResetWorldState();
                 InfrastructureSystem.Reset();
-                TectonicDriftSystem.StopSilent();
             }
             catch (Exception e)
             {

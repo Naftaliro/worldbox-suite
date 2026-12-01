@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace LivingWorld
 {
-    public class Main : MonoBehaviour, IMod
+    public partial class Main : MonoBehaviour, IMod
     {
         public static Main Instance { get; private set; }
         public static LivingWorldConfig Settings { get; private set; }
@@ -35,12 +35,15 @@ namespace LivingWorld
             _declare = pModDecl;
             _gameObject = pGameObject;
             Settings = LivingWorldConfig.LoadOrCreate(_declare.FolderPath);
+            LegacyImport.Run(Settings, _declare.FolderPath);
             Loc.Load(_declare.FolderPath);
 
             _panelRunner = pGameObject.AddComponent<GuiOverlayRunner>();
             _panelRunner.Configure(true, DrawPanelGui);
             _indicatorRunner = pGameObject.AddComponent<GuiOverlayRunner>();
             _indicatorRunner.Configure(false, DrawIndicator);
+            pGameObject.AddComponent<TectonicsRunner>();
+            pGameObject.AddComponent<AgeOfHopeRunner>();
 
             try
             {
@@ -60,6 +63,8 @@ namespace LivingWorld
         {
             WorldStore.Reset();
             Engine.Reset();
+            TectonicDriftSystem.StopSilent();
+            TectonicDriftSystem.RemoveCalibrateGuard();
             _harmony?.UnpatchSelf();
             Debug.Log("[LivingWorld] Unloaded.");
         }
@@ -96,7 +101,7 @@ namespace LivingWorld
                 case "reclamation": return Settings.EnableLandReclamation;
                 case "sea": return Settings.EnableSeaReclamation;
                 case "islands": return Settings.EnableArtificialIslands;
-                default: return false;
+                default: return GetWorldRuleState(key);
             }
         }
 
@@ -286,6 +291,8 @@ namespace LivingWorld
             {
                 ReclaimNow();
             }
+
+            DrawWorldRulesSection();
 
             if (s != null && s.Islands.Count > 0)
             {

@@ -4,7 +4,7 @@ using System.Reflection;
 using HarmonyLib;
 using UnityEngine;
 
-namespace WorldRelics
+namespace LivingWorld
 {
     public enum TectonicMode
     {
@@ -14,10 +14,11 @@ namespace WorldRelics
     }
 
     /// <summary>
-    /// Tick-driven continental tectonics engine supporting both physical Pangaea plate drift
-    /// and empire-safe widening ocean rifts.
+    /// Tick-driven continental tectonics: physical Pangaea plate drift and empire-safe widening
+    /// ocean rifts. Moved here from WorldRelics in 1.2 (terrain that changes over time is
+    /// LivingWorld's job). Nothing of an event is kept in the save: a running event stops when
+    /// the world is left, and the land it already moved is ordinary terrain.
     /// </summary>
-    [HarmonyPatch]
     public static class TectonicDriftSystem
     {
         public static TectonicMode Mode { get; private set; } = TectonicMode.None;
@@ -65,9 +66,42 @@ namespace WorldRelics
             catch { return null; }
         }
 
-        // Guard against null tile_target or target.current_tile after tectonic unit relocation
-        [HarmonyPrefix]
-        [HarmonyPatch(typeof(Actor), "checkCalibrateTargetPosition")]
+        // Units moved by a tectonic step can be left pointing at a null tile_target, or chasing a
+        // target that has no current_tile yet, and Actor.checkCalibrateTargetPosition throws on that.
+        // The guard below is only needed once a tectonic event has moved units, so it's patched in
+        // when the first event of a world starts and taken off again when the world is cleared:
+        // everyone else's game never runs it on its busiest unit method.
+        private static Harmony _guardHarmony;
+        private static bool _guardOn;
+
+        internal static bool CalibrateGuardActive => _guardOn;
+
+        private static void EnsureCalibrateGuard()
+        {
+            if (_guardOn) return;
+            try
+            {
+                MethodInfo target = AccessTools.Method(typeof(Actor), "checkCalibrateTargetPosition");
+                MethodInfo prefix = AccessTools.Method(typeof(TectonicDriftSystem), nameof(CheckCalibrateTargetPositionPrefix));
+                if (target == null || prefix == null) return;
+                if (_guardHarmony == null) _guardHarmony = new Harmony(SuiteData.Uid + ".tectonic_guard");
+                _guardHarmony.Patch(target, prefix: new HarmonyMethod(prefix));
+                _guardOn = true;
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[LivingWorld] Tectonic unit guard not applied: {e.Message}");
+            }
+        }
+
+        internal static void RemoveCalibrateGuard()
+        {
+            if (!_guardOn) return;
+            try { _guardHarmony?.UnpatchSelf(); }
+            catch (Exception e) { Debug.LogWarning($"[LivingWorld] Tectonic unit guard not removed: {e.Message}"); }
+            _guardOn = false;
+        }
+
         private static bool CheckCalibrateTargetPositionPrefix(Actor __instance)
         {
             if (__instance == null) return false;
@@ -104,10 +138,41 @@ namespace WorldRelics
         public static void StopSilent()
         {
             ResetState();
+            CancelPangaeaConfirm();
             _naturalEventTimer = 0f;
         }
 
-        public static string StartPangaeaDrift()
+        // Pangaea Drift knocks down every building in the world, so it never starts from one click:
+        // the first request explains that and arms it, a second one within the window starts it.
+        public const float PangaeaConfirmSeconds = 8f;
+        private static float _pangaeaArmedUntil = -1f;
+
+        public static bool PangaeaArmed => _pangaeaArmedUntil > 0f && Time.unscaledTime < _pangaeaArmedUntil;
+
+        public static string PangaeaWarning =>
+            "Pangaea Drift knocks down EVERY building in the world first: every city's homes, halls, towers and farms, plus trees and plants. "
+            + $"Units survive and ride the plates. Press Pangaea Drift again within {PangaeaConfirmSeconds:0} seconds to go ahead.";
+
+        public static void CancelPangaeaConfirm() => _pangaeaArmedUntil = -1f;
+
+        /// <summary>
+        /// The one entry point for buttons: stops a running event, otherwise asks for confirmation
+        /// first and starts Pangaea Drift only when it's requested again while armed.
+        /// </summary>
+        public static string RequestPangaeaDrift()
+        {
+            EnsureWorldValid();
+            if (Active)
+            {
+                CancelPangaeaConfirm();
+                return StopActiveEvent();
+            }
+            bool confirmed = PangaeaArmed;
+            CancelPangaeaConfirm();
+            return StartPangaeaDrift(confirmed);
+        }
+
+        private static string StartPangaeaDrift(bool confirmed)
         {
             EnsureWorldValid();
             if (Active)
@@ -152,6 +217,14 @@ namespace WorldRelics
                 return edgeMsg;
             }
 
+            if (!confirmed)
+            {
+                _pangaeaArmedUntil = Time.unscaledTime + PangaeaConfirmSeconds;
+                string warn = PangaeaWarning;
+                ShowToast(warn);
+                return warn;
+            }
+
             _eventSeed = UnityEngine.Random.Range(1000, 999999);
             int axisLen = verticalSplit ? h : w;
             int perpLen = verticalSplit ? w : h;
@@ -164,6 +237,7 @@ namespace WorldRelics
             _faultCoords = BuildFaultCurve(axisLen, perpLen, centerCoord, safeMin, safeMax, _eventSeed);
 
             BindWorld(world, w, h);
+            EnsureCalibrateGuard();
             VerticalSplit = verticalSplit;
             MaxSteps = maxSteps;
             CurrentStep = 0;
@@ -219,6 +293,7 @@ namespace WorldRelics
             _faultCoords = BuildFaultCurve(axisLen, perpLen, centerCoord, safeMin, safeMax, _eventSeed);
 
             BindWorld(world, w, h);
+            EnsureCalibrateGuard();
             VerticalSplit = verticalSplit;
             MaxSteps = maxSteps;
             CurrentStep = 0;
@@ -259,7 +334,7 @@ namespace WorldRelics
                     }
                     catch (Exception e)
                     {
-                        Debug.LogError($"[WorldRelics] Tectonic step failed; cancelling cleanly: {e}");
+                        Debug.LogError($"[LivingWorld] Tectonic step failed; cancelling cleanly: {e}");
                         ResetState();
                     }
                 }
@@ -534,7 +609,7 @@ namespace WorldRelics
                     if (absD == r + 1)
                     {
                         if (tile.building != null) continue;
-                        if (InfrastructureBuilder.IsWallTile(tile.top_type)) continue;
+                        if (IsWallTile(tile.top_type)) continue;
                         if (tile.main_type == TileLibrary.soil_low || tile.main_type == TileLibrary.soil_high)
                         {
                             if (ApplyTileCopy(tile, TileLibrary.sand, null, flash: false))
@@ -902,7 +977,59 @@ namespace WorldRelics
             }
             catch
             {
-                Debug.Log($"[WorldRelics] {message}");
+                Debug.Log($"[LivingWorld] {message}");
+            }
+        }
+
+        // the game's own wall tiles (city walls, and WorldRelics' walls and ruins, which use them)
+        private static bool IsWallTile(TopTileType top)
+        {
+            if (top == null) return false;
+            return top == TopTileLibrary.wall_order
+                || top == TopTileLibrary.wall_iron
+                || top == TopTileLibrary.wall_ancient
+                || top == TopTileLibrary.wall_green
+                || top == TopTileLibrary.wall_wild
+                || top == TopTileLibrary.wall_evil
+                || top == TopTileLibrary.wall_light;
+        }
+    }
+
+    /// <summary>Steps a running tectonic event (and rolls the rare natural rift) while the game runs.</summary>
+    public class TectonicsRunner : MonoBehaviour
+    {
+        private void Update()
+        {
+            if (Main.Settings == null) return;
+            try
+            {
+                if (Config.paused || MapBox.instance == null || SmoothLoader.isLoading() || !WorldStore.WorldReady) return;
+                TectonicDriftSystem.Tick(Time.deltaTime);
+            }
+            catch (Exception e)
+            {
+                Main.WarnOnce("tectonics_tick", $"Tectonics tick skipped: {e.Message}");
+            }
+        }
+    }
+
+    [HarmonyPatch(typeof(MapBox))]
+    public static class TectonicWorldResetPatches
+    {
+        // Loading a save or making a new world: a running event points at the old world's tiles,
+        // and the new world's units were never moved by a plate, so the unit guard comes off too.
+        [HarmonyPostfix]
+        [HarmonyPatch(nameof(MapBox.clearWorld))]
+        private static void ClearWorldPostfix()
+        {
+            try
+            {
+                TectonicDriftSystem.StopSilent();
+                TectonicDriftSystem.RemoveCalibrateGuard();
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[LivingWorld] Tectonic reset skipped: {e.Message}");
             }
         }
     }

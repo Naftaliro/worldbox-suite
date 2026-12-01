@@ -56,7 +56,6 @@ namespace WorldRelics
 
         public void OnUnload()
         {
-            TectonicDriftSystem.StopSilent();
             InfrastructureSystem.Reset();
             DenseCitiesSystem.RestoreVanilla();
             _harmony?.UnpatchSelf();
@@ -85,9 +84,12 @@ namespace WorldRelics
                     return Settings.EnableDenseCities
                         || Settings.EnableImperialHighways
                         || Settings.EnableCitadelCompounds
-                        || Settings.EnableCityWalls;
-                case "tectonic_slow": return Settings.TectonicSlowGeological;
-                case "tectonic_natural": return Settings.EnableNaturalTectonicEvents;
+                        || Settings.EnableCityWalls
+                        || Settings.EnableSeaBridges; // the bundle flips all five, so it's on while any of them is
+                // tectonics moved to LivingWorld in 1.2
+                case "tectonic_slow":
+                case "tectonic_natural":
+                    return TectonicsMoved.State(key);
                 default: return false;
             }
         }
@@ -192,39 +194,15 @@ namespace WorldRelics
             return n > 0 ? $"Weathered {n} ancient ruin tiles (+60 years)!" : "No fallen city ruins tracked yet.";
         }
 
-        public string TriggerPangaeaDrift()
-        {
-            string msg = TectonicDriftSystem.StartPangaeaDrift();
-            _status = msg;
-            return msg;
-        }
+        // Tectonics moved to LivingWorld in 1.2: these hand the call over (Pangaea Drift still asks
+        // for its confirmation there), or say plainly that it needs LivingWorld now.
+        public string TriggerPangaeaDrift() => _status = TectonicsMoved.Call("TriggerPangaeaDrift");
 
-        public string TriggerTectonicRift()
-        {
-            string msg = TectonicDriftSystem.StartTectonicRift();
-            _status = msg;
-            return msg;
-        }
+        public string TriggerTectonicRift() => _status = TectonicsMoved.Call("TriggerTectonicRift");
 
-        public string ToggleTectonicSpeed()
-        {
-            Settings.TectonicSlowGeological = !Settings.TectonicSlowGeological;
-            Settings.Save(_declare.FolderPath);
-            string msg = Settings.TectonicSlowGeological
-                ? "Tectonic Speed: Geological (slow drift, 6.0s/step)"
-                : "Tectonic Speed: Cinematic (fast drift, 0.9s/step)";
-            _status = msg;
-            return msg;
-        }
+        public string ToggleTectonicSpeed() => _status = TectonicsMoved.Call("ToggleTectonicSpeed");
 
-        public string ToggleNaturalTectonics()
-        {
-            Settings.EnableNaturalTectonicEvents = !Settings.EnableNaturalTectonicEvents;
-            Settings.Save(_declare.FolderPath);
-            string msg = $"Rare Natural Tectonic Rifts: {(Settings.EnableNaturalTectonicEvents ? "ON" : "OFF")}";
-            _status = msg;
-            return msg;
-        }
+        public string ToggleNaturalTectonics() => _status = TectonicsMoved.Call("ToggleNaturalTectonics");
 
         private void Update()
         {
@@ -247,7 +225,6 @@ namespace WorldRelics
                 if (Config.paused || MapBox.instance == null || SmoothLoader.isLoading()) return;
 
                 float dt = Time.deltaTime;
-                TectonicDriftSystem.Tick(dt);
                 InfrastructureSystem.Tick(dt);
 
                 _infraTimer += dt;
@@ -381,62 +358,15 @@ namespace WorldRelics
             }
 
             GUILayout.Space(8);
-            GameUiStyle.Label(
-                $"Tectonic Events: {TectonicDriftSystem.StatusLabel()}",
-                "Continental Tectonics|Split continents apart physically with Pangaea Drift, or carve an empire-safe widening ocean strait across populated worlds.",
-                isHeader: true);
-
-            GUILayout.BeginHorizontal();
-            if (GameUiStyle.Button(
-                "Pangaea Drift",
-                "Physical Plate Drift|Physically slides the two continental plates apart across open ocean, opening a jagged sea between them while carrying living units on their plates. Collapses buildings before shifting so zones stay safe.|Requires ocean room at map edges"))
+            bool livingWorld = TectonicsMoved.LivingWorldLoaded;
+            GameUiStyle.Subtle(
+                livingWorld
+                    ? "Tectonics (Pangaea Drift, rifts) are in LivingWorld now (Alt+L)."
+                    : "Tectonics (Pangaea Drift, rifts) moved to LivingWorld in 1.2 (not installed).",
+                "Continental Tectonics|Pangaea Drift, the empire-safe Tectonic Rift and rare natural rifts moved to LivingWorld in 1.2, next to its climate eras. Your settings for them were carried over.");
+            if (livingWorld && GameUiStyle.Button("Open LivingWorld Tectonics (Alt+L)", "LivingWorld|Open LivingWorld's panel, where tectonics live now."))
             {
-                TriggerPangaeaDrift();
-            }
-            if (GameUiStyle.Button(
-                "Empire-Safe Rift",
-                "Widening Ocean Strait|Carves an organic tectonic sea channel across any map size. Evacuates units to dry land and leaves inland cities, buildings, and walls untouched.|Safe for populated worlds"))
-            {
-                TriggerTectonicRift();
-            }
-            if (GameUiStyle.Button(
-                "Stop",
-                "Stop Tectonic Event|Halt any active Pangaea Drift or Tectonic Rift immediately.",
-                GUILayout.Width(54)))
-            {
-                _status = TectonicDriftSystem.StopActiveEvent();
-            }
-            GUILayout.EndHorizontal();
-
-            if (GameUiStyle.ToggleButton(
-                Settings.TectonicSlowGeological
-                    ? "Drift Speed: Geological (6.0s/step)"
-                    : "Drift Speed: Cinematic (0.9s/step)",
-                Settings.TectonicSlowGeological,
-                "Tectonic Drift Speed|Cinematic unfolds in ~12-20 seconds; Geological unfolds slowly over minutes so continents drift over decades.|Saved automatically"))
-            {
-                ToggleTectonicSpeed();
-            }
-
-            float nextStepsFloat = GameUiStyle.SliderRow(
-                $"Max Drift Steps: {Mathf.Clamp(Settings.TectonicMaxDriftSteps, 6, 24)} (~{Mathf.Clamp(Settings.TectonicMaxDriftSteps, 6, 24) * 2} tile sea)",
-                Mathf.Clamp(Settings.TectonicMaxDriftSteps, 6, 24),
-                6f,
-                24f,
-                "Max Drift Steps|Controls how wide the ocean gap becomes (roughly 2x steps in tiles). Pangaea Drift also auto-caps to keep a 4-tile ocean buffer at map borders.");
-            int nextSteps = Mathf.RoundToInt(nextStepsFloat);
-            if (nextSteps != Settings.TectonicMaxDriftSteps)
-            {
-                Settings.TectonicMaxDriftSteps = nextSteps;
-                Settings.Save(_declare.FolderPath);
-            }
-
-            if (GameUiStyle.ToggleButton(
-                $"Rare Natural Rifts: {(Settings.EnableNaturalTectonicEvents ? "ON" : "OFF")}",
-                Settings.EnableNaturalTectonicEvents,
-                "Rare Natural Tectonic Events|When enabled, the world occasionally triggers an empire-safe tectonic rift on its own (~8% chance every 3 minutes when idle).|Saved automatically"))
-            {
-                ToggleNaturalTectonics();
+                TectonicsMoved.ToggleLivingWorldPanel();
             }
 
             if (RuinsDecaySystem.RuinSites.Count > 0)
