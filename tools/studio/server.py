@@ -246,6 +246,8 @@ class StudioHandler(BaseHTTPRequestHandler):
             if path == "/api/chronicles":
                 chronicles = []
                 search_dirs = [
+                    # EraChronicle 1.2+: <persistentDataPath>/mods_config/<UID>/chronicles
+                    Path(cfg.get("saves_dir", "")).parent / "mods_config" / "DEV_3HZ_WORLDBOX_ERACHRONICLE" / "chronicles",
                     Path(cfg.get("saves_dir", "")).parent / "chronicles",
                     Path(__file__).resolve().parent.parent.parent / "mods" / "EraChronicle" / "chronicles",
                 ]
