@@ -76,6 +76,8 @@ namespace ApexFactions
             if (settings == null || world == null || !settings.EnableWhiteMageOrder) return;
             _scanTimer += dt;
             _huntTimer += dt;
+            if (_scanTimer < 5f && _huntTimer < 2f) return;
+            var clock = System.Diagnostics.Stopwatch.StartNew();
             if (_scanTimer >= 5f)
             {
                 _scanTimer = 0f;
@@ -87,7 +89,14 @@ namespace ApexFactions
                 _huntTimer = 0f;
                 try { Hunt(world); } catch { }
             }
+            double ms = clock.Elapsed.TotalMilliseconds;
+            TotalMs += ms;
+            if (ms > WorstMs) WorstMs = ms;
         }
+
+        /// <summary>Real time the order has spent (for Balance Lab).</summary>
+        public static double TotalMs { get; private set; }
+        public static double WorstMs { get; private set; }
 
         private static long Key(int cx, int cy) => ((long)cx << 32) | (uint)cy;
 
@@ -97,10 +106,12 @@ namespace ApexFactions
             Grid.Clear();
             var lib = AssetManager.actor_library;
             if (lib == null) return;
+            // variants made by cloning an asset may share one unit set: count each set once
+            var sets = new HashSet<object>();
             for (int i = 0; i < Infernal.Length; i++)
             {
                 ActorAsset asset = lib.get(Infernal[i]);
-                if (asset?.units == null) continue;
+                if (asset?.units == null || !sets.Add(asset.units)) continue;
                 int seen = 0;
                 foreach (Actor u in asset.units)
                 {

@@ -40,6 +40,7 @@ namespace LivingWorld
             _years = 0f;
             _realTimer = 0f;
             _cursor = 0;
+            _lastCount = 0;
             _chilly = false;
             FireElementalsNow = 0;
         }
@@ -105,11 +106,39 @@ namespace LivingWorld
             var lib = AssetManager.actor_library;
             if (lib == null) return;
 
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            try { Pass(lib, s, cfg, scale, chilly); }
+            finally
+            {
+                double ms = clock.Elapsed.TotalMilliseconds;
+                TotalMs += ms;
+                if (ms > WorstMs) WorstMs = ms;
+            }
+        }
+
+        /// <summary>Real time spent (for Balance Lab).</summary>
+        public static double TotalMs { get; private set; }
+        public static double WorstMs { get; private set; }
+        private static int _lastCount;
+
+        private static void Pass(ActorAssetLibrary lib, WorldState s, LivingWorldConfig cfg, float scale, bool chilly)
+        {
+            // variants made by cloning an asset may share one unit set: each set once
+            var sets = new List<HashSet<Actor>>(Kinds.Length);
             int count = 0;
-            for (int i = 0; i < Kinds.Length; i++) count += lib.get(Kinds[i])?.units?.Count ?? 0;
+            for (int i = 0; i < Kinds.Length; i++)
+            {
+                var set = lib.get(Kinds[i])?.units;
+                if (set == null || sets.Contains(set)) continue;
+                sets.Add(set);
+                count += set.Count;
+            }
             FireElementalsNow = count;
-            // an outbreak during the calm tilts the next era (remembered in the save)
-            if (s.Phase == ClimatePhase.Calm && count > s.InfernalPeak) s.InfernalPeak = count;
+            // an outbreak during the calm tilts the next era (remembered in the save); it has to last
+            // two passes, so a horde that's being thinned out (dead units still listed) doesn't count
+            int sustained = Math.Min(count, _lastCount);
+            _lastCount = count;
+            if (s.Phase == ClimatePhase.Calm && sustained > s.InfernalPeak) s.InfernalPeak = sustained;
             if (count == 0) return;
 
             float dmgShare = Mathf.Clamp(cfg.FireElementalChillDamage, 0f, 0.5f);
@@ -118,12 +147,10 @@ namespace LivingWorld
             // after the walk, since a hit can kill and change the game's unit sets
             var hit = new List<Actor>();
             int visited = 0;
-            _cursor = (_cursor + 1) % Kinds.Length;
-            for (int k = 0; k < Kinds.Length && visited < MaxPerPass; k++)
+            _cursor = (_cursor + 1) % sets.Count;
+            for (int k = 0; k < sets.Count && visited < MaxPerPass; k++)
             {
-                var set = lib.get(Kinds[(_cursor + k) % Kinds.Length])?.units;
-                if (set == null) continue;
-                foreach (Actor a in set)
+                foreach (Actor a in sets[(_cursor + k) % sets.Count])
                 {
                     if (++visited > MaxPerPass) break;
                     if (a == null || !a.isAlive() || a.current_tile == null) continue;
