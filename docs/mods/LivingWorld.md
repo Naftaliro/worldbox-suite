@@ -4,6 +4,8 @@
 
 LivingWorld makes the land itself change over the centuries. every century or two a **climate era** rolls across the world (an ice age creeping down from the poles, a great drought spreading out of the deserts, a volcanic era, or a verdant age that heals the land), holds for a while, then fades and gives the land back. meanwhile kingdoms do their own slow terraforming: cities with spare gold **reclaim ruined land**, crowded coastal cities **build out into the shallows**, and crowded maritime kingdoms **raise small islands**. it's all slow and capped, a few tiles a year, so it's something you notice over decades rather than a repaint.
 
+since 1.2 LivingWorld is also where the world's big terrain events and rules live: **tectonics** (an empire-safe rift that opens a new strait, or Pangaea Drift, which splits the land in two) moved here from WorldRelics, and **Lock Age of Hope** moved here from VisualPolish. fire elementals also suffer in the cold (**fire & ice**).
+
 ## what it does
 
 ### climate eras
@@ -32,16 +34,30 @@ LivingWorld makes the land itself change over the centuries. every century or tw
 * the island grows `IslandTilesPerYear` (3) tiles a year up to `IslandMaxTiles` (20), paying stone, wood and gold per tile; open water is first raised to shallows.
 * up to 2 islands per kingdom and 8 per world. they're named after their builder ("… Isle") and listed in the panel with **Go** buttons.
 
+### tectonics (from WorldRelics, since 1.2)
+* **Empire-Safe Tectonic Rift:** carves an organic, widening ocean strait across the land. units in its path are moved to dry land nearby, the new shore softens to sand, and only buildings standing right on the flooded tiles collapse; inland cities and walls stay.
+* **Pangaea Drift:** physically slides the two halves of the land apart across open ocean, opening a jagged sea with a few islets and carrying living units along on their plates. **it knocks down every building in the world first** (every city's homes, halls and towers, plus trees and plants), so it never starts from one click: the first press explains that, and a second press within 8 seconds starts it (from the panel and from SuiteHub's button alike). it needs at least 40 land tiles and ocean room at the map edges (a 4-tile ocean border is always kept).
+* both run step by step: *Cinematic* (0.9 s a step, done in about 12–20 s) or *Geological* (6 s a step, unfolds over minutes; `TectonicSlowGeological`). `TectonicMaxDriftSteps` (14, 6–24) sets how wide the new sea gets (about 2 tiles per step). pressing the button again, or **Stop**, stops a running event.
+* **Rare Natural Rifts** (`EnableNaturalTectonicEvents`, off): while nothing else runs, an 8% chance every 3 minutes that the world opens an empire-safe rift on its own.
+* a running event isn't kept in the save: leaving the world stops it, and the land it already moved is ordinary terrain.
+* units moved by a plate can be left pointing at a missing target tile, which the game's `Actor.checkCalibrateTargetPosition` doesn't expect. LivingWorld guards that method only from the first tectonic event of a world until the world is left, so nobody else's game runs the extra check.
+
+### Lock Age of Hope (from VisualPolish, since 1.2)
+`LockAgeOfHope` (off) sets the world's current age to the Age of Hope, pauses the age clock and stops the game from starting the next age, for as long as it's on. it changes the world (and what's saved with it), which is why it left the visual mod. turning it off lets ages move on again.
+
+### fire & ice (since 1.2)
+`EnableInfernalClimate` (on): fire elementals lose a little health now and then (`FireElementalChillDamage`, 5% of their health) and breed less (`FireElementalChillBirthBlock`, 50%) on snow and ice, during an Ice Age and while the game's era brings rain or winter. a big outbreak (`InfernalOutbreakSize`, 300 alive at once during a calm) makes the next climate era likelier to be an Ice Age. subtle on purpose; it's a counterweight, CoreScale's fire budget is the real safety net.
+
 ### performance
 LivingWorld spends at most `FrameBudgetMs` (1.5 ms) and `MaxTileChangesPerFrame` (40) tile changes per frame, spread out as world time passes.
 
 ## hotkeys & panels
 
-`Alt+L` opens the **LivingWorld panel**: the current era and its phase (spreading, at its height, fading) or when the next one is due, how many tiles the era changed, reclamation totals, running projects, switches for climate cycles, land reclamation, sea reclamation, islands and the era label, the climate intensity slider (0.25x–3x), **Advance the Climate** (during an era: start its fading; otherwise begin the next era now), **Run a Reclamation Year**, and the island list. the letter is `OverlayToggleKey`, always pressed with `Alt`.
+`Alt+L` opens the **LivingWorld panel**: the current era and its phase (spreading, at its height, fading) or when the next one is due, how many tiles the era changed, reclamation totals, running projects, switches for climate cycles, land reclamation, sea reclamation, islands and the era label, the climate intensity slider (0.25x–3x), **Advance the Climate** (during an era: start its fading; otherwise begin the next era now), **Run a Reclamation Year**, the fire & ice switch, the island list, and a **World Rules** section: **Lock Age of Hope**, and tectonics (status, Pangaea Drift with its confirmation and Cancel, Empire-Safe Rift, Stop, drift speed, max drift steps, rare natural rifts). the letter is `OverlayToggleKey`, always pressed with `Alt`.
 
 ## suite bar buttons (with SuiteHub)
 
-* **Suite: Powers → Advance the Climate**.
+* **Suite: Powers → Advance the Climate**, **Pangaea Plate Drift** (asks for a second click) and **Empire-Safe Tectonic Rift**.
 * **Suite: Rules → Living World (Climate & Reclamation)**: one switch for climate, land reclamation, sea reclamation and islands. turning it off stops all four; the world keeps what changed so far.
 * SuiteHub's `F5` hub has a button that opens `Alt+L`.
 
@@ -96,6 +112,14 @@ in `livingworld_config.json` and WorldBox Studio's settings editor. values outsi
 | `MaxClimateTiles` | 40000 | 100–500,000 | most tiles one era may change |
 | `RespectGaiasCovenant` | on | | with Gaia's Covenant on, only verdant ages |
 | `ShowClimateIndicator` | on | | era label at the top of the screen |
+| `LockAgeOfHope` | off | | keep the world in the Age of Hope (changes the world) |
+| `TectonicSlowGeological` | off | | off = Cinematic (0.9 s a step), on = Geological (6 s) |
+| `TectonicMaxDriftSteps` | 14 | 6–24 | how wide a tectonic sea gets (about 2 tiles a step) |
+| `EnableNaturalTectonicEvents` | off | | now and then a rift opens on its own |
+| `EnableInfernalClimate` | on | | fire elementals suffer in the cold and the wet |
+| `FireElementalChillDamage` | 0.05 | 0–0.5 | share of a fire elemental's health the cold takes now and then |
+| `FireElementalChillBirthBlock` | 0.5 | 0–1 | chance a chilled fire elemental fails to spawn a new one |
+| `InfernalOutbreakSize` | 300 | 20–100,000 | fire elementals that count as an outbreak |
 | `MaxTileChangesPerFrame` | 40 | 1–2,000 | most tiles changed in one frame |
 | `FrameBudgetMs` | 1.5 | 0.2–20 | time per frame for all LivingWorld work |
 | `MessageCooldownSeconds` | 20 | 0–600 | real seconds between LivingWorld news messages |
@@ -103,10 +127,16 @@ in `livingworld_config.json` and WorldBox Studio's settings editor. values outsi
 
 ## what's saved where
 
-* **settings:** `livingworld_config.json` in the LivingWorld mod folder.
+* **settings:** `livingworld_config.json` in `mods_config/DEV_3HZ_WORLDBOX_LIVINGWORLD/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_LIVINGWORLD\`). a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
+* **carried over in 1.2:** the first time LivingWorld 1.2 starts it copies `LockAgeOfHope` from VisualPolish's settings and the three tectonic settings from WorldRelics' settings, once (wherever their newest copy is: their data folder, their 1.1 mod folder, or its `.pre-1.2` backup). their files are only read. a small `imported_1.2_settings.json` next to LivingWorld's settings records what was found.
 * **in your world save:** the current era, its phase, every tile it changed (so it can give them back), every reclamation project, maturing sand and island under construction, all in the map's custom data (`livingworld.state`). loading the world brings it all back exactly, and a different world never sees it. the changed tiles themselves are ordinary tiles in the save.
 
-<!-- 1.2 additions: TODO at merge: climate counters (fire containment), settings move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* tectonics (from WorldRelics) and Lock Age of Hope (from VisualPolish) live here now, with your old values carried over once. Pangaea Drift asks for a second click.
+* fire & ice: fire elementals suffer in the cold, and a fire outbreak tilts the next era toward an Ice Age.
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_LIVINGWORLD/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
@@ -115,8 +145,9 @@ works completely on its own.
 * **CoreScale:** its carrying capacity measures how much of each biome there is every 30 seconds, so when an ice age spreads snow, cold creatures' habitats grow with it and shrink back afterwards. without CoreScale the biomes still move, but wild populations aren't tied to them.
 * **VisualPolish:** era starts and ends, new islands and finished reclamations become WorldBox TV shots.
 * **EraChronicle:** climate eras (start and end), reclamations of 40+ tiles and new islands go into the Hall of Legends.
-* **SuiteHub:** Advance the Climate and the Living World switch on the power bar.
-* **WorldRelics:** both reshape coasts. LivingWorld never fills a strait, so WorldRelics' bridges still have something to cross, and climate eras never change roads or walls.
+* **SuiteHub:** Advance the Climate, Pangaea Drift, Tectonic Rift and the Living World switch on the power bar.
+* **CoreScale:** its fire budget is the real limit on fire; fire & ice only adds a counterweight.
+* **WorldRelics:** both reshape coasts. LivingWorld never fills a strait, so WorldRelics' bridges still have something to cross, and climate eras never change roads or walls. a tectonic rift leaves walls standing at its new shore. WorldRelics' old tectonic entry points hand over to LivingWorld.
 
 ## compatibility
 
@@ -130,11 +161,17 @@ Harmony patches:
 * `MapBox.clearWorld` (postfix, drops the old world's state)
 * `MapBox.finishMakingWorld` (postfix, loads the new world's state)
 * `SaveManager.currentWorldToSavedMap` (prefix, writes LivingWorld's state into the map's custom data before every save)
+* `MapBox.clearWorld` (postfix, stops a tectonic event and takes the unit guard off)
+* `WorldAgeManager.startNextAge` (prefix, refuses while Lock Age of Hope is on)
+* `BabyMaker.startSoulborneBirth` (prefix, fire & ice: fewer fire elemental births in the cold)
+* `Actor.checkCalibrateTargetPosition` (prefix, patched in only after a tectonic event moved units, removed when the world is left)
 
-public methods on `LivingWorld.Main.Instance`: `GetState(key)` (`living_world`, `climate`, `reclamation`, `sea`, `islands`), `ToggleLivingWorld`, `AdvanceClimateEra`, `ReclaimNow`, `StatusLine`, `ToggleHud`.
+public methods on `LivingWorld.Main.Instance`: `GetState(key)` (`living_world`, `climate`, `reclamation`, `sea`, `islands`, `age_hope`, `tectonic_slow`, `tectonic_natural`, `tectonic_active`, `pangaea_armed`), `ToggleLivingWorld`, `AdvanceClimateEra`, `ReclaimNow`, `StatusLine`, `ToggleLockAgeOfHope`, `TriggerPangaeaDrift` (first call arms and explains, a second within 8 s starts; while an event runs it stops it), `TriggerTectonicRift`, `StopTectonicEvent`, `ToggleTectonicSpeed`, `ToggleNaturalTectonics`, `TectonicStatus`, `ToggleHud`.
 
 ## known limitations
 
 * turning climate cycles off (or removing the mod) mid-era leaves the changed land as it is; the era only fades while LivingWorld runs with climate on.
 * a climate tile that something else changed in the meantime isn't given back (the land "moved on").
 * everything is per in-game year, so at 1x speed you'll wait a long time to see an era; it's made for worlds left running at speed.
+* **Pangaea Drift knocks down every building in the world** (it asks first). save before you use it if you might want them back.
+* a tectonic event that's still running when you save or leave the world doesn't continue after loading.

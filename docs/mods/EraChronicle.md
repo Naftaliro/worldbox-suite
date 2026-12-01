@@ -67,11 +67,15 @@ in `erachronicle_config.json` and WorldBox Studio's settings editor. values outs
 
 ## what's saved where
 
-* **settings:** `erachronicle_config.json` in the EraChronicle mod folder.
-* **chronicles:** `chronicles/` inside the EraChronicle mod folder: one `<world name>_<id>_chronicle.json` per world (snapshots and legends) plus `index.json`, which remembers every world id, its name, file and which world it branched from.
+* **settings:** `erachronicle_config.json` in `mods_config/DEV_3HZ_WORLDBOX_ERACHRONICLE/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_ERACHRONICLE\`).
+* **chronicles:** `chronicles/` in the same folder: one `<world name>_<id>_chronicle.json` per world (snapshots and legends) plus `index.json`, which remembers every world id, its name, file and which world it branched from.
 * **in your world save:** the world's chronicle id (`erachronicle_world_id` in the map's custom data) and a small "already a legend" flag on hero units. both are harmless if you remove the mod.
 
-<!-- 1.2 additions: TODO at merge: settings and chronicles move out of the mod folder (new locations, migration of existing chronicles), performance pass changes -->
+## new in 1.2
+
+* settings and every world's chronicle moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_ERACHRONICLE/`: a Workshop update or reinstall replaces the mod folder, and your history isn't in it any more. the first 1.2 start copies `erachronicle_config.json` and the whole `chronicles/` folder over, checks every file byte for byte, and moves the originals into the mod folder's `.pre-1.2` folder (moving them back gives you 1.1 exactly). WorldBox Studio reads the new folder, and the old one until the mod has moved it.
+* Flamewardens (GrandWarfare), the Order of White Mages (ApexFactions) and other 1.2 events write into the Hall of Legends when those mods are installed.
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 

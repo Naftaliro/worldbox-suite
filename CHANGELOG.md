@@ -25,6 +25,21 @@ fire and ice, steadier long worlds, and ready for the steam workshop. fire eleme
 * **CoreScale: saves never fail because of one broken plot.** a plot that still pointed at a city (kingdom, war) the game had already recycled made every autosave and manual save of a long world fail ("error while auto saving"). the broken reference is now saved as "none"; the live plot is left alone.
 * **CoreScale:** no more `InputField.GenerateCaret` error spam (and the error console popping open) when a text field still has focus while the game switches its interface canvas off, e.g. during a world load.
 * ApexFactions, GrandWarfare, LinkedContinents, WorldRelics and ModernAge wait for a world to finish loading before their periodic ticks (ApexFactions could throw on a half-loaded world).
+* **tectonics moved from WorldRelics to LivingWorld**, next to the climate eras: Pangaea Drift, the empire-safe Tectonic Rift and rare natural rifts. **Lock Age of Hope moved from VisualPolish to LivingWorld** too (it changes the world, not the picture). the first 1.2 start copies your old values over once (WorldRelics' and VisualPolish's files are only read). WorldRelics' old tectonic buttons hand over to LivingWorld, or say plainly that it's needed.
+* **Pangaea Drift asks before it knocks down every building in the world**: the first press says what it does, a second press within 8 seconds starts it, from LivingWorld's panel and SuiteHub's button alike.
+* the unit guard tectonics need (`Actor.checkCalibrateTargetPosition`) is only patched in once a tectonic event has moved units, and comes off when you leave that world, instead of running for every unit all the time.
+* **SuiteHub only shows a mod's buttons and switches when that mod is installed** (a Workshop subscriber with SuiteHub alone gets its own tools, not a bar of dead buttons), the hub marks missing mods "not installed", the Rules tab counts its real switches, the updates line says Steam Workshop or WorldBox Studio depending on where SuiteHub was loaded from, and `F2`–`F5` are settings. the unused `AutoUpdateMods` is gone.
+* **GrandWarfare: a Powers tab in the War Room** with the four divine interventions, the 2-click spy and the pact forge (press, then click the map), so they work without SuiteHub. blockades no longer stop when supply attrition is off. **defense pacts are kept in the save**, and Forge Defense Pact picks the kingdom with the fewest pacts and its best partner (own alliance, then a friend, then the nearest), or the kingdom you click, instead of always the top two. a Research Hub schools a few of its people every trade pulse on its own.
+* the Warfare and Dense Cities bundle switches on SuiteHub's Rules bar show as on while any system they flip is on (they ignored five of seven, and sea bridges).
+* **ModernAge:** the power-bar drops and the panel deploy the same column (2 main battle tanks + 2 light tanks, or 2 jets + 2 attack helicopters), for the kingdom that owns the land you click (it used to be the biggest kingdom wherever you clicked), and within the kingdom's vehicle limit. tech tiers are kept in the save.
+* **WorldRelics:** ruin sites are kept in the save, so ruins go on weathering after a reload.
+* **LinkedContinents:** travellers arrive with the level and health they left with.
+* **CoopHost:** a guest's "start a war" goes through the game's normal war start, so ApexFactions' and GrandWarfare's war rules (doctrines, truces, pacts) see it.
+* **VisualPolish: close zoom-in works.** the game's zoom-in limit is a constant baked into its camera code, so `CloseZoomMin` never did anything; the camera's clamps now read it (2.5, the game's own limit is 10).
+* **ApexFactions moved off `F12`** (Steam's screenshot key) to `Alt+A`. an older settings file's `F12` becomes `Alt+A`; any other key you chose is kept.
+* CoreScale's `UnlockParallelism` is now `KeepParallelJobsOff` (it always kept the game's parallel jobs off for stability; same value carried over). settings that did nothing are gone: CoreScale `ZoomInMin`, VisualPolish `StrategicBorderBoost`, ApexFactions `ShowFeralDomainRings`.
+* every `mod.json` description says what the mod does now (GrandWarfare stopped promising vassals).
+* checked: a world with GrandWarfare's spies loads fine without GrandWarfare (the game quietly drops traits it doesn't know), and SuiteHub's 16x16 and 20x10 world builder sizes work without CoreScale.
 
 ### WorldBox Studio (the app)
 
@@ -39,6 +54,8 @@ fire and ice, steadier long worlds, and ready for the steam workshop. fire eleme
 * Balance Lab backs up and restores the new `mods_config` folder, writes presets where the mods read them, and can run several launches with one mod at a time under one lock (`modSets`, `probePanels`).
 * Balance Lab: a steady-state frame summary per run (fps, p50/p95/p99/worst frame, years per minute, GC collections, LOD tier share), per-run mod settings and camera, and optional timing of the game's own sections, every batch job and every suite patch.
 * Balance Lab samples burning and burned tiles, fire elementals and the new fire counters.
+* Balance Lab runs can call into the mods at set times (`actions`, optionally only with or without some mods), read values at the end (`probes`, `traits`) and save the lab's own world copy and load it back (`saveReload`) to check what the mods keep in a save. `probePanels` now really draws each mod's panels.
+* docs: every mod page has a *new in 1.2* section, and [FEATURE-PLACEMENT.md](docs/mods/FEATURE-PLACEMENT.md) says what was resolved.
 
 
 ## 1.1.0

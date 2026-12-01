@@ -7,7 +7,7 @@ SuiteHub is the front door for the whole pack. it adds two tabs to WorldBox's ow
 ## what it does
 
 ### the two power-bar tabs
-the tabs appear about a second and a half after a world first opens. every button calls into the mod that owns the feature; if that mod isn't installed, the button says so ("GrandWarfare is not loaded.") and does nothing. the ModernAge group only appears when ModernAge is installed.
+the tabs appear about a second and a half after a world first opens. every button calls into the mod that owns the feature, and since 1.2 **a mod's buttons and switches only appear when that mod is loaded**: with SuiteHub alone you get its own tools (War Monitor, Jump to Battle, the world builder, the war ticker) instead of a bar of dead buttons. a button that's somehow clicked without its mod says which mod it needs. the tectonic buttons are the one exception: they show with LivingWorld (their owner since 1.2) or with WorldRelics (their old owner), and without LivingWorld they say that tectonics moved there.
 
 **Suite: Powers** (click on the map, or one-click actions):
 
@@ -16,7 +16,7 @@ the tabs appear about a second and a half after a world first opens. every butto
 | factions | Drop Sentinel Wardens (brush) | ApexFactions |
 | | Drop Wolfkin Settlers (brush) | ApexFactions |
 | | Bless Dragon (brush) | ApexFactions |
-| | Species Kingdom Manager (opens `F12`) | ApexFactions |
+| | Species Kingdom Manager (opens `Alt+A`) | ApexFactions |
 | | Awaken All Wild Animals | ApexFactions |
 | war | War & Diplomacy Monitor (opens `F4`) | SuiteHub |
 | | Armory Blessing (brush) | GrandWarfare |
@@ -29,16 +29,16 @@ the tabs appear about a second and a half after a world first opens. every butto
 | | Fortify Large Cities Now | WorldRelics |
 | | Build Sea Strait Bridges | WorldRelics |
 | | Age Ruins +60 Years | WorldRelics |
-| worlds | Pangaea Plate Drift (destroys every building first, see WorldRelics) | WorldRelics |
-| | Empire-Safe Tectonic Rift | WorldRelics |
+| worlds | Pangaea Plate Drift (destroys every building first; asks for a second click) | LivingWorld |
+| | Empire-Safe Tectonic Rift | LivingWorld |
 | | Generate Multi-Continent World (click twice) | SuiteHub |
 | | Dispatch Ocean Expedition | LinkedContinents |
 | | Record Chronicle Snapshot | EraChronicle |
 | | Cycle Hyper Speed (1x–60x) | CoreScale |
 | | Advance the Climate | LivingWorld |
-| modern | Advance #1 Kingdom +1 Tech Tier, Drop Armored Column (brush), Scramble Air Wing (brush) | ModernAge |
+| modern | Advance #1 Kingdom +1 Tech Tier, Drop Armored Column (brush), Scramble Air Wing (brush): the drops go to the kingdom that owns the land you click | ModernAge |
 
-**Suite: Rules** (switches; the icon is bright when on, dim when off):
+**Suite: Rules** (switches; the icon is bright when on, dim when off; the tab's tooltip counts the switches you actually have):
 
 | button | what it switches | needs |
 |---|---|---|
@@ -87,28 +87,47 @@ an optional panel with switches for the monitor, ticker and builder, and one but
 * `F3`: Live War Ticker on/off
 * `F4`: War & Diplomacy Monitor
 * `F5`: the hub
-* these keys are fixed (not in the settings).
+* all four are settings since 1.2 (`HubKey`, `WarMonitorKey`, `WarTickerKey`, `WorldBuilderKey`; `None` turns one off).
 
 ## settings
 
-`suitehub_config.json` has one field, `AutoUpdateMods` (off). it's left over from the retired in-game updater and isn't used; WorldBox Studio keeps the suite up to date. the builder's choices and the ticker's on/off aren't saved between sessions (the ticker starts on).
+in `suitehub_config.json` and WorldBox Studio's settings editor:
+
+| setting | default | what it does |
+|---|---|---|
+| `HubKey` | `F5` | opens the hub |
+| `WarMonitorKey` | `F4` | opens the War & Diplomacy Monitor |
+| `WarTickerKey` | `F3` | Live War Ticker on/off |
+| `WorldBuilderKey` | `F2` | opens the Multi-Continent World Builder |
+
+the old `AutoUpdateMods` switch (left over from the retired in-game updater) is gone in 1.2; a file that still has it loads fine. the builder's choices and the ticker's on/off aren't saved between sessions (the ticker starts on).
+
+the hub's **Updates** line says where updates come from, by where NeoModLoader loaded SuiteHub from: a Steam Workshop folder is kept current by Steam; a copy in WorldBox's `Mods` folder by WorldBox Studio (or by you, if you installed it by hand).
 
 ## what's saved where
 
-* **settings:** `suitehub_config.json` in the SuiteHub mod folder (unused, see above).
+* **settings:** `suitehub_config.json` in `mods_config/DEV_3HZ_WORLDBOX_SUITEHUB/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_SUITEHUB\`). a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
 * **in your world save:** nothing of its own. a world made with the builder is an ordinary world.
 
-<!-- 1.2 additions: TODO at merge: settings move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* a mod's buttons and switches only show when that mod is loaded; the hub lists every panel and marks the missing mods "not installed".
+* the tectonic buttons call LivingWorld; Pangaea Drift asks for a second click there.
+* the Rules tab's tooltip counts the switches you really have; the Updates line is right for Workshop installs.
+* `F2`–`F5` are settings; the unused `AutoUpdateMods` is gone.
+* the 16x16 and 20x10 builder sizes work without CoreScale too: the game's `setMapSize` takes any size, only its Workshop map upload checks sizes (Balance Lab generated and reloaded both with SuiteHub alone).
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_SUITEHUB/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
-on its own you get the War Ticker, the War & Diplomacy Monitor, Jump to Active Battle and the Multi-Continent World Builder; the power-bar buttons for other mods just say the mod isn't loaded. every other suite mod adds its buttons (see the tables above).
+on its own you get the War Ticker, the War & Diplomacy Monitor, Jump to Active Battle and the Multi-Continent World Builder. every other suite mod adds its buttons when it's installed (see the tables above).
 
 ## compatibility
 
 * SuiteHub uses NeoModLoader's own tab API for the power bar, so it sits next to other mods' tabs.
 * the world builder takes over the game's map size and terrain generator **only** while one of its own requests is pending (up to 3 minutes); normal new worlds aren't touched.
-* `F2`–`F5` aren't configurable; another mod using the same keys will open both.
+* `F2`–`F5` can be changed (or turned off) in the settings if another mod uses them.
 
 ## for modders
 
@@ -122,7 +141,5 @@ how companion calls work: SuiteHub finds `<Mod>.Main` by name, reads its static 
 
 ## known limitations
 
-* the power-bar buttons are there whether or not their mod is installed; with only some suite mods you'll see buttons that just say "… is not loaded".
-* **Pangaea Plate Drift** on the Powers tab starts with one click and knocks down every building in the world (see WorldRelics).
-* the hub's "Updates: Managed by WorldBox Studio" line assumes you use the app; for a Workshop install, Steam updates the mods.
-* the Suite: Rules tooltip still says "9 master toggles"; there are 13 (14 with ModernAge).
+* the bar is built once, when the first world opens: a mod switched on later shows its buttons after a restart.
+* **Pangaea Plate Drift** knocks down every building in the world; it asks for a second click first (LivingWorld).

@@ -49,11 +49,16 @@ in `linked_continents_config.json` and WorldBox Studio's settings editor.
 
 ## what's saved where
 
-* **settings:** `linked_continents_config.json` in the LinkedContinents mod folder.
-* **units in transit:** `portal_queue.json` in the LinkedContinents mod folder (species, name, traits, level and health of each traveller, the kingdom name, source and target world, arrival edge).
+* **settings:** `linked_continents_config.json` in `mods_config/DEV_3HZ_WORLDBOX_LINKEDCONTINENTS/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_LINKEDCONTINENTS\`).
+* **units in transit:** `portal_queue.json` in the same folder (species, name, traits, level and health of each traveller, the kingdom name, source and target world, arrival edge). it's the only copy of everyone in transit, which is why it had to leave the mod folder: a Workshop update replaces the mod folder. the first 1.2 start copies the old queue over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
 * **in your world save:** nothing of its own; arrivals are ordinary units once they land.
 
-<!-- 1.2 additions: TODO at merge: settings and the portal queue move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* travellers arrive with the level and health they left with (up to the most their species can reach).
+* settings and the portal queue moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_LINKEDCONTINENTS/` (see above).
+* waits for a world to finish loading before its periodic ticks.
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
@@ -77,6 +82,6 @@ the queue is a JSON list of packets: `Id`, `SourceWorld`, `TargetWorld`, `Kingdo
 ## known limitations
 
 * worlds are matched **by name**. two saves with the same name are the same destination, and renaming a world changes where its fleets go.
-* travellers keep their species, name and traits, but not their items, level, health, family or memories: level and health are written into the queue but not put back on arrival.
+* travellers keep their species, name, traits, level and health, but not their items, family or memories.
 * units that leave are really removed from the source world. a target name that's never opened keeps them in the queue (and past 200 waiting fleets the oldest are lost).
 * it's one queue shared by all your worlds on this PC; it doesn't sync between computers.

@@ -10,27 +10,27 @@ The optional firearms expansion for worldbox-suite. Kingdoms climb three tech ti
 [*][b]Tier 2, industrial[/b] (320 people, 3 cities): light tanks, prop fighters, early helicopters and a highway, versus anti-tank rifles and flak autocannons.
 [*][b]Tier 3, modern[/b] (580 people, 5 cities): main battle tanks, attack helicopters, jets and a radar SAM dome over the capital, versus guided anti-armor launchers and SAM infantry.
 [*][b]Rock-paper-scissors:[/b] plate stops most of a bullet, small arms bounce off tanks, anti-tank weapons and anti-air weapons hit their targets much harder. All multipliers are in the settings.
-[*][b]Capped:[/b] 4 vehicles per kingdom (6 for a Military Junta), 96 in the world.
+[*][b]Capped:[/b] 4 vehicles per kingdom (6 for a Military Junta), 96 in the world, including the ones you drop by hand.
 [*][b]Governments, trade & lend-lease:[/b] Technocracies reach tiers sooner, Armory States arm allies at war, Research Hubs lift allies to their tier.
 [/list]
 
 [h2]Controls[/h2]
 [list]
 [*][b]Alt+M[/b]: ModernAge panel with stats, Auto Tech and radar ring switches, sandbox buttons (advance the biggest kingdom a tier, deploy an armored column, scramble an air wing) and each kingdom's tier and government.
-[*]Settings (tier thresholds, counter multipliers, radar range) are in modernage_config.json.
+[*]Settings (tier thresholds, counter multipliers, radar range) are in modernage_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 
 [h2]Pairs well with[/h2]
 [list]
 [*][b]GrandWarfare:[/b] one shared set of governments and trade specialties, and Armory Blessing hands out modern gear.
-[*][b]SuiteHub:[/b] tech tier, tank and air-wing buttons on the power bar, and an Auto Tech switch.
+[*][b]SuiteHub:[/b] a tech tier button, and tank and air-wing brushes that deploy for the kingdom whose land you click, plus an Auto Tech switch.
 [*][b]CoopHost:[/b] your co-op friend can spawn tanks, helicopters and jets.
 [/list]
 
 [h2]Good to know[/h2]
 [list]
 [*]A world with modern weapons or vehicles expects ModernAge to be on when it loads.
-[*]Tech tiers aren't saved; after a load they're worked out again from each kingdom's size.
+[*]Tech tiers are kept in your save.
 [/list]
 
 Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/ModernAge.md]ModernAge on GitHub[/url]

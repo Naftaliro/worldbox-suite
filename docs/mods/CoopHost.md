@@ -15,7 +15,7 @@ CoopHost turns your game into a small co-op server. a friend opens a web page fr
 * **spawn:** humans, elves, orcs, dwarves, wolves, Wolfkin, bears, dragons (up to 12 at a time, by brush size). with ModernAge installed, also light tanks, main tanks, attack helicopters and jets. boats can't be spawned.
 * **paint terrain:** grassland, sand, deep ocean, mountains, jungle, permafrost, road / bridge, stone wall (brush radius 1–14).
 * **powers:** bless & heal, lightning, meteor, fire, rain.
-* **global:** pause / resume the world, world peace (ends all wars), start a war between the two biggest kingdoms.
+* **global:** pause / resume the world, world peace (ends all wars), start a war between the two biggest kingdoms (through the game's normal war start, so other mods' war rules apply: ApexFactions can refuse it, GrandWarfare's pacts pull allies in).
 * their own camera (pan and zoom in the browser), independent of yours.
 * their cursor shows up in your game as a golden crosshair with their name (`ShowGuestCursorInGame`), and the panel keeps a feed of their last 10 actions.
 
@@ -48,11 +48,15 @@ in `coophost_config.json` and WorldBox Studio's settings editor.
 
 ## what's saved where
 
-* **settings:** `coophost_config.json` in the CoopHost mod folder, including the join PIN.
+* **settings:** `coophost_config.json` in `mods_config/DEV_3HZ_WORLDBOX_COOPHOST/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_COOPHOST\`), including the join PIN. a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
 * **the console page:** `WebClient/index.html` in the CoopHost mod folder; the server serves it from there.
 * **in your world save:** nothing of its own; whatever the guest did is ordinary world changes.
 
-<!-- 1.2 additions: TODO at merge: settings move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* the guest's "start a war" goes through the game's own `DiplomacyManager.startWar`, so ApexFactions' doctrines and truces and GrandWarfare's defense pacts see it (it used to call `WarManager.newWar` directly).
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_COOPHOST/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 

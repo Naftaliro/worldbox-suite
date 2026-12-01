@@ -1,6 +1,6 @@
-[h1]LivingWorld: climate eras and kingdoms that reshape the land[/h1]
+[h1]LivingWorld: climate eras, tectonics and kingdoms that reshape the land[/h1]
 
-A world that changes over the centuries. Ice ages, droughts, volcanic eras and verdant ages roll across the land and then fade, while kingdoms slowly reclaim ruined land, build out into the sea and raise new islands.
+A world that changes over the centuries. Ice ages, droughts, volcanic eras and verdant ages roll across the land and then fade, kingdoms slowly reclaim ruined land, build out into the sea and raise new islands, and continents can split apart.
 
 [b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
 
@@ -10,13 +10,18 @@ A world that changes over the centuries. Ice ages, droughts, volcanic eras and v
 [*][b]Land reclamation:[/b] cities with spare gold fund projects that turn wasteland, corruption, infernal ground, creep and climate damage back into fertile soil, a few tiles a year.
 [*][b]Sea reclamation:[/b] crowded coastal cities pay stone and wood to fill coves and shallows next to their land. Straits and channels are never cut, lakes are left alone, deep ocean is never touched.
 [*][b]Artificial islands:[/b] crowded maritime kingdoms raise small named islands in shallow seas near their cities.
+[*][b]Empire-Safe Tectonic Rift:[/b] carves a widening ocean strait across the land, moving units to safety; only buildings right in the new water fall.
+[*][b]Pangaea Drift:[/b] slides two halves of the land apart across the ocean, carrying units along. It knocks down EVERY building in the world first, so it asks for a second click before it starts.
+[*]Optional rare natural rifts.
+[*][b]Lock Age of Hope:[/b] keeps the world in the Age of Hope and stops ages from moving on.
+[*][b]Fire & ice:[/b] fire elementals suffer and breed less in the cold and the rain, and a big fire outbreak makes an Ice Age likelier.
 [*]All of it is capped per city, kingdom and world, and runs inside a small per-frame time budget.
 [/list]
 
 [h2]Controls[/h2]
 [list]
-[*][b]Alt+L[/b]: LivingWorld panel with the current era, projects and islands, every switch, a climate intensity slider, Advance the Climate and Run a Reclamation Year.
-[*]About 50 settings (era lengths and weights, costs, caps) are in livingworld_config.json.
+[*][b]Alt+L[/b]: LivingWorld panel with the current era, projects and islands, every switch, a climate intensity slider, Advance the Climate, Run a Reclamation Year, and World Rules (Lock Age of Hope, tectonics with speed, width and stop).
+[*]About 60 settings (era lengths and weights, costs, caps, tectonics) are in livingworld_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 
 [h2]Pairs well with[/h2]
@@ -24,7 +29,8 @@ A world that changes over the centuries. Ice ages, droughts, volcanic eras and v
 [*][b]CoreScale:[/b] wild creatures' habitats follow the biomes, so cold creatures thrive in an ice age and shrink back after it.
 [*][b]VisualPolish:[/b] climate eras, islands and reclamations become WorldBox TV shots.
 [*][b]EraChronicle:[/b] climate eras, big reclamations and new islands go into the Hall of Legends.
-[*][b]SuiteHub:[/b] Advance the Climate and a Living World switch on the power bar.
+[*][b]SuiteHub:[/b] Advance the Climate, Pangaea Drift, Tectonic Rift and a Living World switch on the power bar.
+[*][b]WorldRelics:[/b] tectonics lived there until 1.2; your old tectonic settings and your Lock Age of Hope from VisualPolish are carried over once.
 [/list]
 
 [h2]Good to know[/h2]
@@ -32,6 +38,7 @@ A world that changes over the centuries. Ice ages, droughts, volcanic eras and v
 [*]Everything LivingWorld knows is saved inside your world, so eras pick up exactly where they were.
 [*]Turning it off mid-era (or removing it) leaves the land as it is at that moment.
 [*]It's slow on purpose: best on worlds left running at speed.
+[*]A tectonic event that's running when you save doesn't continue after loading; what it already moved stays.
 [/list]
 
 Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/LivingWorld.md]LivingWorld on GitHub[/url]

@@ -9,13 +9,13 @@ Make separate saves act like neighbouring continents. Soldiers who sail off one 
 [*][b]Manual expeditions:[/b] send up to 12 soldiers from the strongest kingdom to the target world (never kings, leaders, captains or favorites).
 [*][b]Automatic ocean portals[/b] (off by default): kingdom boats with passengers that reach the outbound edge leave for the target world. Boats carrying kings, leaders, captains or favorites stay.
 [*][b]Arrivals:[/b] when you open the target world, travellers land on the coast opposite the edge they left from, with their names and traits, and join a kingdom of the same name if there is one.
-[*][b]Safe queue:[/b] everyone in transit is kept in one file that's written safely; an unreadable file is set aside instead of overwritten.
+[*][b]Safe queue:[/b] everyone in transit is kept in one file that's written safely, in WorldBox's data folder (mods_config) where Workshop updates can't touch it; an unreadable file is set aside instead of overwritten.
 [/list]
 
 [h2]Controls[/h2]
 [list]
 [*][b]F11[/b]: Ocean Portal panel: type the exact name of the target world, pick the outbound edge (East, West, North, South), switch auto portals, send an expedition, receive waiting fleets.
-[*]Settings are in linked_continents_config.json.
+[*]Settings are in linked_continents_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 
 [h2]Pairs well with[/h2]
@@ -26,7 +26,7 @@ Make separate saves act like neighbouring continents. Soldiers who sail off one 
 [h2]Good to know[/h2]
 [list]
 [*]Worlds are matched by name: renaming a world changes where its fleets go.
-[*]Travellers keep species, name and traits, but not items, level, health or family.
+[*]Travellers keep species, name, traits, level and health, but not items or family.
 [*]Travellers are really removed from the world they leave; at most 200 fleets wait in the queue.
 [*]No Harmony patches, so it doesn't clash with other mods' code.
 [/list]

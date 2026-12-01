@@ -1,5 +1,7 @@
 # feature placement audit
 
+> **status, 1.2:** everything marked *before publication* below is resolved, and most of the *should* and *can wait* items too. the [list at the end](#before-workshop-publication-the-list) says what was done for each one. still open: an in-game Hall of Legends viewer (EraChronicle), dragon protectors as their own item (decided against for now), one battle tracker for SuiteHub and WorldBox TV, ModernAge highways deferring to WorldRelics', EraChronicle recording ModernAge tier-ups, configurable keys for WorldRelics, CoopHost and ModernAge, and trailing comments on every config field.
+
 notes for the owner, ahead of publishing each mod as its own Steam Workshop item. the question for every feature: is it in the mod a subscriber would look for it in, does it work when that mod is the only one installed, and does anything surprise someone who subscribed to just one mod. based on the 1.1.0 code (`mods/*/Code`, `expansions/ModernAge/Code`, configs, locales, `mod.json`); the 1.2 work in progress isn't covered except where noted.
 
 ## the short version
@@ -195,25 +197,27 @@ the planned fire work is spread over four mods (CoreScale's Fire Budget and `Fir
 ## before Workshop publication: the list
 
 must:
-1. move configs, chronicles and the portal queue out of the mod folders (1.2, in progress).
-2. two-click confirm on Pangaea Drift.
-3. SuiteHub: hide buttons for mods that aren't loaded; fix the "managed by WorldBox Studio" line and the "9 toggles" tooltip.
-4. rewrite the stale `mod.json` descriptions.
-5. test loading a GrandWarfare save (spy traits) and SuiteHub's 16x16 / 20x10 builder presets with the other mod off.
+1. move configs, chronicles and the portal queue out of the mod folders (1.2, in progress). **resolved in 1.2:** `mods_config/<UID>/`, migrated once with a `.pre-1.2` backup.
+2. two-click confirm on Pangaea Drift. **resolved in 1.2:** the first press explains that every building goes, a second within 8 s starts it (LivingWorld's panel and SuiteHub alike).
+3. SuiteHub: hide buttons for mods that aren't loaded; fix the "managed by WorldBox Studio" line and the "9 toggles" tooltip. **resolved in 1.2:** per-mod gating (tectonic buttons show with LivingWorld or WorldRelics and say where tectonics went), the updates line follows where SuiteHub was loaded from, the tooltip counts the real switches.
+4. rewrite the stale `mod.json` descriptions. **resolved in 1.2.**
+5. test loading a GrandWarfare save (spy traits) and SuiteHub's 16x16 / 20x10 builder presets with the other mod off. **resolved in 1.2:** the game drops unknown traits quietly while loading a unit (`TraitTools.loadTraits` skips ids `AssetLibrary.get` doesn't know), so the world loads and the spies lose their traits; the builder's sizes go through `MapBox.setMapSize`, which takes any size (only `MapSizeLibrary.isSizeValid`, used by the Workshop map upload, checks). both checked in Balance Lab.
 
 should:
-6. War Room buttons for GrandWarfare's divine interventions and a spy button with a target.
-7. blockades independent of supply attrition; GrandWarfare and WorldRelics bundle states.
-8. remove the dead settings; comments with ranges on config fields.
-9. ApexFactions off `F12`; configurable keys for SuiteHub, WorldRelics, CoopHost, ModernAge.
-10. move Lock Age of Hope to LivingWorld (or relabel it).
+6. War Room buttons for GrandWarfare's divine interventions and a spy button with a target. **resolved in 1.2:** a Powers tab arms each one for the next map click (2 clicks for the spy).
+7. blockades independent of supply attrition; GrandWarfare and WorldRelics bundle states. **resolved in 1.2.**
+8. remove the dead settings; comments with ranges on config fields. **resolved in 1.2** for the dead settings: `ZoomInMin`, `StrategicBorderBoost`, `ShowFeralDomainRings` and `AutoUpdateMods` are gone (implementing rings or a zoom-in duplicate wasn't worth it; SuiteHub's config got its hotkeys instead). `UnlockParallelism` became `KeepParallelJobsOff`, same value. WorldRelics' fields got comments with ranges; the other mods' bare fields still lack them.
+9. ApexFactions off `F12`; configurable keys for SuiteHub, WorldRelics, CoopHost, ModernAge. **resolved in 1.2** for ApexFactions (`Alt+A`, an old `F12` migrates) and SuiteHub (`F2`–`F5` are settings). WorldRelics, CoopHost and ModernAge keys are still fixed.
+10. move Lock Age of Hope to LivingWorld (or relabel it). **resolved in 1.2:** moved, value carried over once.
 
 decide now (costly to change after publishing):
-11. tectonics → LivingWorld (recommended).
-12. dragon protectors as their own item (optional).
+11. tectonics → LivingWorld (recommended). **resolved in 1.2:** moved with its settings (carried over once) and the calibrate guard, which now only runs after a tectonic event moved units.
+12. dragon protectors as their own item (optional). not done; ApexFactions stays one item.
 
 can wait:
-13. in-game Hall of Legends viewer in EraChronicle.
-14. persist ruin sites, defense pacts and ModernAge tiers in the save.
-15. one battle tracker for SuiteHub and WorldBox TV; ModernAge highways defer to WorldRelics'; EraChronicle records ModernAge tier-ups.
-16. CoopHost's "start a war" through `DiplomacyManager.startWar`; ModernAge drop sizes and cap; LinkedContinents restores level and health.
+13. in-game Hall of Legends viewer in EraChronicle. open.
+14. persist ruin sites, defense pacts and ModernAge tiers in the save. **resolved in 1.2:** all three live in the map's custom data (`worldrelics.ruins`, `grandwarfare.pacts`, `modernage.tiers`) and are cleared for a new world. Forge Defense Pact also picks partners sensibly now, or the kingdom you click.
+15. one battle tracker for SuiteHub and WorldBox TV; ModernAge highways defer to WorldRelics'; EraChronicle records ModernAge tier-ups. open.
+16. CoopHost's "start a war" through `DiplomacyManager.startWar`; ModernAge drop sizes and cap; LinkedContinents restores level and health. **resolved in 1.2:** all three. ModernAge drops are also given to the kingdom that owns the clicked land. GrandWarfare's Research Hub got its own small effect (schooling).
+
+also resolved in 1.2, from the sections above: VisualPolish's close zoom never worked (the game's limit is a `const`, inlined into the camera code); it now rewrites the clamps. WorldRelics' bundle state includes sea bridges.

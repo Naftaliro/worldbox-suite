@@ -4,15 +4,15 @@ every mod in worldbox-suite is a separate NeoModLoader mod. each one works on it
 
 | mod | in one line | pack | works alone |
 |---|---|---|---|
-| [SuiteHub](SuiteHub.md) | two bottom power-bar tabs for the whole suite, a live war ticker, a war & diplomacy monitor and an in-game multi-continent world builder | core | yes (most buttons need the other mods) |
-| [CoreScale](CoreScale.md) | giant map sizes, 10x–60x speed, and everything that keeps huge, fast, crowded worlds from freezing | core | yes |
-| [VisualPolish](VisualPolish.md) | sharp zoom-out detail, distinct kingdom colors, clear borders, lighting moods, photo mode and WorldBox TV, a self-directing camera | core | yes |
-| [GrandWarfare](GrandWarfare.md) | naval combat, supply lines, defense pacts, governments and alliance trade, and physical spies who can stage coups | core | yes (its 4 god powers and the spy brush are clicked through SuiteHub) |
+| [SuiteHub](SuiteHub.md) | two bottom power-bar tabs for the suite mods you have, a live war ticker, a war & diplomacy monitor and an in-game multi-continent world builder | core | yes (each other mod adds its own buttons) |
+| [CoreScale](CoreScale.md) | giant map sizes, 10x–60x speed, readable detail tiers, a fire budget, and everything that keeps huge, fast, crowded worlds from freezing | core | yes |
+| [VisualPolish](VisualPolish.md) | sharp zoom-out detail, a closer zoom-in, distinct kingdom colors, clear borders, lighting moods, photo mode and WorldBox TV, a self-directing camera | core | yes |
+| [GrandWarfare](GrandWarfare.md) | naval combat, supply lines, defense pacts, governments and alliance trade, physical spies who can stage coups, Flamewardens, and four war powers | core | yes |
 | [LinkedContinents](LinkedContinents.md) | send soldiers and fleets between separate saves across an ocean edge | core | yes |
 | [EraChronicle](EraChronicle.md) | 5-tier kingdom eras and a per-world history and Hall of Legends (read in WorldBox Studio) | core | yes |
-| [ApexFactions](ApexFactions.md) | the Warden sentinel species, animal and creature kingdoms, and dragons that adopt a kingdom | core | yes |
-| [WorldRelics](WorldRelics.md) | city walls, citadels, highways, sea bridges, ruins that weather for centuries, dense cities and tectonic events | core | yes |
-| [LivingWorld](LivingWorld.md) | climate eras that move biomes and fade, and kingdoms that reclaim ruined land and build into the sea | core | yes |
+| [ApexFactions](ApexFactions.md) | the Warden sentinel species, animal and creature kingdoms, dragons that adopt a kingdom, and the Order of White Mages | core | yes |
+| [WorldRelics](WorldRelics.md) | city walls, citadels, highways, sea bridges, ruins that weather for centuries, and dense cities | core | yes |
+| [LivingWorld](LivingWorld.md) | climate eras that move biomes and fade, kingdoms that reclaim ruined land and build into the sea, tectonic rifts and Pangaea Drift, and Lock Age of Hope | core | yes |
 | [CoopHost](CoopHost.md) | host a browser co-op god console for a friend, with a join PIN | core | yes |
 | [ModernAge](ModernAge.md) | opt-in firearms expansion: 3 tech tiers from muskets to jets, with counters for each | optional expansion | yes |
 
@@ -34,13 +34,15 @@ all of them need [NeoModLoader](https://steamcommunity.com/sharedfiles/filedetai
 | `F9` | VisualPolish panel | VisualPolish |
 | `F10` | War Room | GrandWarfare |
 | `F11` | Ocean Portal | LinkedContinents |
-| `F12` | Species & Wardens | ApexFactions |
+| `Alt+A` | Species & Wardens | ApexFactions |
 | `Alt+T` / `Alt+N` | WorldBox TV on/off / next shot | VisualPolish |
 | `Alt+R` | WorldRelics | WorldRelics |
 | `Alt+L` | LivingWorld | LivingWorld |
 | `Alt+C` | CoopHost | CoopHost |
 | `Alt+M` | ModernAge | ModernAge |
 
-no two suite mods share a key. `F12` is also Steam's default screenshot key.
+no two suite mods share a key. ApexFactions moved off `F12` (Steam's default screenshot key) to `Alt+A` in 1.2. SuiteHub's `F2`–`F5` became settings in 1.2; WorldRelics (`Alt+R`), CoopHost (`Alt+C`) and ModernAge (`Alt+M`) are still fixed.
+
+since 1.2 every mod keeps your settings (and EraChronicle its chronicles, LinkedContinents its portal queue) in WorldBox's data folder, `mods_config/<mod id>/` next to your saves, not in the mod folder, so Workshop updates and reinstalls never touch them. each page's *what's saved where* has the details.
 
 the owner's notes on whether each feature lives in the right mod are in [FEATURE-PLACEMENT.md](FEATURE-PLACEMENT.md).

@@ -2,7 +2,7 @@
 
 **core pack · works on its own · hotkey `Alt+R`**
 
-WorldRelics leaves marks on the land. prosperous cities wall themselves in, capitals grow fortified citadels, major cities are joined by wide paved highways, friendly coasts get stone bridges across narrow straits, and when a fortified city falls, its walls slowly crack, grow moss and go wild over the centuries. it also has an optional **Dense Cities** mode and two tectonic events that split continents apart.
+WorldRelics leaves marks on the land. prosperous cities wall themselves in, capitals grow fortified citadels, major cities are joined by wide paved highways, friendly coasts get stone bridges across narrow straits, and when a fortified city falls, its walls slowly crack, grow moss and go wild over the centuries. it also has an optional **Dense Cities** mode. (its tectonic events moved to LivingWorld in 1.2.)
 
 ## what it does
 
@@ -22,24 +22,22 @@ friendly major coastal cities across a narrow strait (up to `MaxBridgeWaterTiles
 * when a city falls, the mod remembers its walls and roads.
 * every 12 seconds those ruins age: after `AncientStageYears` (45) years they're *cracked ancient* stone, after `MossyStageYears` (120) *mossy ruins*, after `WildOvergrowthYears` (210) *wild overgrown ruins*.
 * the panel lists the ruin sites with their age and a **Go** button.
+* since 1.2 the ruin sites are kept in the save, so ruins go on weathering after a reload.
 
 ### dense cities (off by default)
 tightens building footprints, gives homes and halls more room (up to 2.5x on manors and halls) and makes construction and upgrades about 30% faster. it changes the game's building definitions while it's on and puts the vanilla values back when it's turned off.
 
-### tectonics
-* **Empire-Safe Tectonic Rift:** carves an organic, widening ocean strait across the map. units in its path are moved to dry land nearby, the new shore softens to sand, and only buildings standing right on the flooded tiles collapse; inland cities and walls stay.
-* **Pangaea Drift:** physically slides the two halves of a continent apart across open ocean, opening a jagged sea with volcanic islets and carrying living units along on their plates. **it knocks down every building in the world first**, so zones stay consistent. it needs at least 40 land tiles and ocean room at the map edges (a 4-tile ocean border is always kept).
-* both run step by step: *Cinematic* (0.9 s a step, done in about 12–20 s) or *Geological* (6 s a step, unfolds over minutes). `TectonicMaxDriftSteps` (6–24) sets how wide the new sea gets (about 2 tiles per step). press **Stop Tectonic Event** (or the power-bar button again) to stop.
-* **Rare Natural Tectonic Events** (off by default): when nothing else is going on, there's an 8% chance every 3 minutes that the world opens an empire-safe rift on its own.
+### tectonics moved to LivingWorld
+Pangaea Drift, the Empire-Safe Tectonic Rift and rare natural rifts moved to [LivingWorld](LivingWorld.md) in 1.2 (terrain that changes over time is its job). LivingWorld carries your three tectonic settings over once. WorldRelics' panel says where they went (with a button that opens LivingWorld's panel), and its old `TriggerPangaeaDrift` / `TriggerTectonicRift` / `ToggleTectonicSpeed` / `ToggleNaturalTectonics` methods hand the call to LivingWorld, or answer that it needs LivingWorld when it isn't installed.
 
 ## hotkeys & panels
 
-`Alt+R` opens the **WorldRelics panel**: built counts (wall tiles, bridges, highways, citadels, ruin sites), switches for dense cities, highways, citadels, walls, bridges and ruin decay, buttons to build highways & citadels, walls and bridges right now, **Age Ruins +60 Years**, the tectonics section (Pangaea Drift, Tectonic Rift, Stop, speed, max drift steps, natural events), and the ruin list. the key isn't configurable.
+`Alt+R` opens the **WorldRelics panel**: built counts (wall tiles, bridges, highways, citadels, ruin sites), switches for dense cities, highways, citadels, walls, bridges and ruin decay, buttons to build highways & citadels, walls and bridges right now, **Age Ruins +60 Years**, a note pointing to LivingWorld's tectonics, and the ruin list. the key isn't configurable.
 
 ## suite bar buttons (with SuiteHub)
 
-* **Suite: Powers:** Build Imperial Highways & Citadels, Fortify Large Cities Now, Build Sea Strait Bridges, Age Ruins +60 Years, Pangaea Plate Drift, Empire-Safe Tectonic Rift.
-* **Suite: Rules → Dense Cities & Imperial Infrastructure:** one switch for dense cities, walls, bridges, highways and citadels together.
+* **Suite: Powers:** Build Imperial Highways & Citadels, Fortify Large Cities Now, Build Sea Strait Bridges, Age Ruins +60 Years. (the tectonic buttons belong to LivingWorld now; with WorldRelics but without LivingWorld they stay on the bar and say they need LivingWorld.)
+* **Suite: Rules → Dense Cities & Imperial Infrastructure:** one switch for dense cities, walls, bridges, highways and citadels together. it shows as on while any of the five is on.
 * SuiteHub's `F5` hub has a button that opens `Alt+R`.
 
 ## settings
@@ -49,34 +47,40 @@ in `worldrelics_config.json` and WorldBox Studio's settings editor. panel switch
 | setting | default | range | what it does |
 |---|---|---|---|
 | `EnableCityWalls` | on | | cities build walls |
-| `MinPopForWalls` | 85 | | people a city needs for walls |
-| `MinPopForIronWalls` | 260 | | people for iron instead of stone |
+| `MinPopForWalls` | 85 | 0–100,000 | people a city needs for walls |
+| `MinPopForIronWalls` | 260 | 0–100,000 | people for iron instead of stone |
 | `EnableSeaBridges` | on | | bridges across narrow straits |
-| `MaxBridgeWaterTiles` | 28 | 8 or more | widest strait a bridge crosses |
+| `MaxBridgeWaterTiles` | 28 | 1–200 (8 at least is used) | widest strait a bridge crosses |
 | `EnableImperialHighways` | on | | highways between major cities |
 | `EnableCitadelCompounds` | on | | fortress rings around capitals |
 | `EnableRuinDecay` | on | | fallen cities' walls weather |
-| `AncientStageYears` | 45 | | years to *cracked ancient* |
-| `MossyStageYears` | 120 | | years to *mossy* |
-| `WildOvergrowthYears` | 210 | | years to *wild overgrowth* |
+| `AncientStageYears` | 45 | 0–100,000 | years to *cracked ancient* |
+| `MossyStageYears` | 120 | 0–100,000 | years to *mossy* |
+| `WildOvergrowthYears` | 210 | 0–100,000 | years to *wild overgrowth* |
 | `EnableDenseCities` | off | | compact footprints, more housing, faster builds |
-| `TectonicSlowGeological` | off | | off = Cinematic speed, on = Geological |
-| `TectonicMaxDriftSteps` | 14 | 6–24 | how wide a tectonic sea gets |
-| `EnableNaturalTectonicEvents` | off | | occasional rifts on their own |
+
+`TectonicSlowGeological`, `TectonicMaxDriftSteps` and `EnableNaturalTectonicEvents` are LivingWorld settings since 1.2. an older `worldrelics_config.json` that still has them keeps them untouched (WorldRelics writes back keys it doesn't know), so LivingWorld can carry them over.
 
 ## what's saved where
 
-* **settings:** `worldrelics_config.json` in the WorldRelics mod folder.
-* **in your world save:** walls, highways, bridges and citadels are ordinary game tiles, so they're saved with the world and stay if you remove the mod. so are the results of tectonic events.
-* **not saved:** the list of ruin sites and their ages is kept in memory. after loading a world, ruins already on the map stay as they are but stop weathering; cities that fall from then on are tracked again.
+* **settings:** `worldrelics_config.json` in `mods_config/DEV_3HZ_WORLDBOX_WORLDRELICS/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_WORLDRELICS\`). a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
+* **in your world save:** walls, highways, bridges and citadels are ordinary game tiles, so they're saved with the world and stay if you remove the mod. since 1.2 the ruin sites (which city, when it fell, its wall and road tiles, how far it has weathered) are in the map's custom data too (`worldrelics.ruins`), so they keep weathering after a reload; a new world starts with none, and a world saved before 1.2 starts tracking from its next fallen city.
 
-<!-- 1.2 additions: TODO at merge: settings move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* tectonics moved to LivingWorld (settings carried over once; the old methods hand over or say LivingWorld is needed).
+* ruin sites are kept in the save and keep weathering after a reload.
+* the Dense Cities & Imperial Infrastructure bundle shows as on while any of its five systems is on (it used to ignore sea bridges).
+* waits for a world to finish loading before its periodic ticks.
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_WORLDRELICS/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
 works completely on its own.
 
-* **SuiteHub:** the six power-bar buttons and the bundle switch.
+* **SuiteHub:** the four power-bar buttons and the bundle switch.
+* **LivingWorld:** has the tectonic events that used to be here.
 * **VisualPolish:** Extended HD Zoom keeps walls, citadels and highways visible further out.
 * **LivingWorld:** both mods change coastlines; LivingWorld's sea reclamation uses the same game terraform call as WorldRelics' bridges, and its climate eras never change roads or walls.
 * **ModernAge:** its own Tier 2+ highways leave WorldRelics' walls and fortifications alone.
@@ -91,14 +95,13 @@ works completely on its own.
 Harmony patches:
 
 * `City.destroyCity` (prefix, remembers the fallen city's walls and roads)
-* `MapBox.clearWorld` (postfix, forgets ruin sites, highway pairs and any running tectonic event)
-* `Actor.checkCalibrateTargetPosition` (prefix, skips the check when a unit's target tile is missing, which can happen after tectonics move it; this runs for every unit, not just during tectonic events)
+* `MapBox.clearWorld` (postfix, forgets ruin sites, highway pairs and citadels)
+* `MapBox.finishMakingWorld` (postfix, reads the loaded world's ruin sites back)
+* `SaveManager.currentWorldToSavedMap` (prefix, writes the ruin sites into the map's custom data before every save)
 
-public methods on `WorldRelics.Main.Instance`: `GetState(key)` (`walls`, `bridges`, `ruins`, `dense_cities`, `highways`, `citadels`, `infra`, `relics_cities`, `tectonic_slow`, `tectonic_natural`), `BuildInfrastructureNow`, `FortifyNow`, `BuildBridgesNow`, `AgeRuinsNow`, `TriggerPangaeaDrift`, `TriggerTectonicRift`, `ToggleInfrastructure`, `ToggleRelicsAndCitiesBundle`, `ToggleDenseCities`, `ToggleCityWalls`, `ToggleSeaBridges`, `ToggleRuinDecay`, `ToggleTectonicSpeed`, `ToggleNaturalTectonics`, `ToggleHud`.
+public methods on `WorldRelics.Main.Instance`: `GetState(key)` (`walls`, `bridges`, `ruins`, `dense_cities`, `highways`, `citadels`, `infra`, `relics_cities`; `tectonic_slow` and `tectonic_natural` answer from LivingWorld), `BuildInfrastructureNow`, `FortifyNow`, `BuildBridgesNow`, `AgeRuinsNow`, `TriggerPangaeaDrift` and `TriggerTectonicRift` (both hand over to LivingWorld), `ToggleInfrastructure`, `ToggleRelicsAndCitiesBundle`, `ToggleDenseCities`, `ToggleCityWalls`, `ToggleSeaBridges`, `ToggleRuinDecay`, `ToggleTectonicSpeed`, `ToggleNaturalTectonics` (LivingWorld's), `ToggleHud`.
 
 ## known limitations
 
-* **Pangaea Drift destroys every building in the world** the moment it starts, and the power-bar button has no confirmation. save first.
-* ruin sites aren't saved, so ruins stop aging after a reload.
-* the **Dense Cities & Imperial Infrastructure** bundle switch also flips sea bridges, but its "on" light only looks at dense cities, highways, citadels and walls.
+* ruins of cities that fell in a world saved before 1.2 aren't known to the mod, so they don't weather.
 * `Alt+R` can't be rebound.

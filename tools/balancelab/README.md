@@ -57,6 +57,28 @@ a run can also carry `"settings": { "CoreScale": { "TurboMode": true } }` (set o
 }
 ```
 
+### checks: actions, probes, save and reload
+
+a run can also check what the mods do:
+
+```json
+{
+  "name": "w", "template": "template:continents", "seed": "default", "minutes": 1.5,
+  "actions": [
+    { "at": 15, "call": "GrandWarfare.Main.ForgeDefensePactAtTile", "arg": "city" },
+    { "at": 20, "call": "lab.giveTrait:suite_spy:5", "with": ["GrandWarfare"] },
+    { "at": 50, "call": "lab.worldBuilder:6", "with": ["SuiteHub"], "without": ["CoreScale"] }
+  ],
+  "probes": ["GrandWarfare.Main.DefensePacts.Count", "WorldRelics.RuinsDecaySystem.RuinSites.Count", "lab:modernTiers"],
+  "traits": ["suite_spy"],
+  "saveReload": true
+}
+```
+
+* `actions` call a method by `Namespace.Type.Member` at `at` real seconds (on the type's `Instance`, or a static one); `arg` is empty, `"city"` (the biggest city's tile) or `"center"`. `with` / `without` list suite mods that must or must not be loaded, so one session can run different actions per `modSets` launch. built-ins: `lab.addRuinSite`, `lab.giveTrait:<id>:<n>`, `lab.zoomIn` (reports how close the camera got), `lab.worldBuilder:<size index>` (SuiteHub's builder, generates right away). each call and its answer goes into the run's `actions`.
+* `probes` read values by path at the end (a trailing `.Count` works on collections; `lab:modernTiers` sums ModernAge's tech tiers), `traits` counts living units with each trait id, and the world's custom-data keys are listed too: `checks_end`.
+* `saveReload` saves the run's own world copy (the lab's folder, never a slot; the harness refuses any other path), loads it back and reads everything again: `checks_after_reload`. the copy is shared by every launch of a `modSets` session, so a later launch loads what an earlier one saved (that's how a save made with a mod is checked without it).
+
 `world` is a folder holding `map.wbox` (a slot) or `map.wbax` (an autosave); the lab copies it first. `template` makes a fresh world with `tools.wbox`, and `"seed": "default"` drops in humans, elves, orcs, dwarves, demon/ice-spirit/skeleton/bandit packs, lone mages, animals, fire elementals and a Warden colony so every system has something to do. `years` stops a run early once that many game years have passed. `"ignite": 150` (with `"igniteSeconds": 10`) is a fire stress test: that many random burnable tiles are set alight every few seconds, the same load in every run, so the fire budget can be measured on and off.
 
 the presets come from `app/shared/mods/presets.json`, the same file the app's Mods page uses, so every preset the app offers can be measured here.

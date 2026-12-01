@@ -1,6 +1,6 @@
 # ApexFactions
 
-**core pack · works on its own · hotkey `F12`**
+**core pack · works on its own · hotkey `Alt+A`**
 
 ApexFactions is about who gets to have a kingdom, and how they behave once they do. it adds the **Warden**, a sentinel species of rare, very strong peacekeepers who never start wars but come down hard on whoever attacks them. it lets **30 kinds of animals** wake up and found real kingdoms, each with its own temperament. it lets almost **every other creature** (demons, mages, cold ones, ghosts, skeletons, angels, fairies, bandits, aliens, insects and more) found one too. and it adds **dragon protectors**: a wild dragon that lives peacefully near a kingdom long enough adopts it as its own.
 
@@ -8,7 +8,7 @@ ApexFactions is about who gets to have a kingdom, and how they behave once they 
 
 ### Wardens and the Sleeping Giant doctrine
 * the **Warden** is its own species (a clone of humans with its own name, golden color, stats tuned so one Warden can hold off about 30 ordinary fighters, and its own animated sprites for citizens, warriors and leaders).
-* drop a colony of 10 Wardens with **Spawn Warden Settlers** (`F12`, at the camera center) or the **Drop Sentinel Wardens** brush on SuiteHub's power bar. on unclaimed buildable land they found a Warden kingdom right away. **Anoint Existing Empire** turns the biggest non-Warden kingdom into Wardens' doctrine instead.
+* drop a colony of 10 Wardens with **Spawn Warden Settlers** (`Alt+A`, at the camera center) or the **Drop Sentinel Wardens** brush on SuiteHub's power bar. on unclaimed buildable land they found a Warden kingdom right away. **Anoint Existing Empire** turns the biggest non-Warden kingdom into Wardens' doctrine instead.
 * **Wardens never declare wars.** (rebellions, spite, Whisper of War and inspire still happen; those aren't declarations.)
 * **attack them and the Sleeping Giant wakes:** the Wardens refuse peace until the aggressor has shrunk to a share of the population it had when the war started, then call a merciful ceasefire. three strikes per aggressor: the 1st time down to `MercyThresholdPercent` (15%), the 2nd time 5%, from the 3rd time no mercy. at least `MinSurvivorsFloor` (4) people are always left.
 * **tradition lock:** wandering Wardens don't move into other species' cities or join their kingdoms, and a Warden kingdom always crowns a Warden if one is alive.
@@ -45,20 +45,20 @@ every 10 seconds, wild packs of at least `MinPackSizeForDomain` (5) within `Fera
 * other kingdoms think twice about crossing a kingdom with a dragon (+`ProtectorOpinionBonus` opinion).
 * attack a courting dragon and it holds a 10-year grudge against that kingdom.
 * when a protector falls, its kingdom mourns (a message, and a Hall of Legends line with EraChronicle).
-* **Bless the Dragons** (`F12`) bonds every wild dragon with the kingdom of its nearest city right away; **Bless Dragon** on SuiteHub's power bar does it for the dragon nearest your click.
+* **Bless the Dragons** (`Alt+A`) bonds every wild dragon with the kingdom of its nearest city right away; **Bless Dragon** on SuiteHub's power bar does it for the dragon nearest your click.
 
 ## hotkeys & panels
 
-`F12` (`HudToggleKey`) opens the ApexFactions panel with three tabs:
+`Alt+A` (`PanelKey`) opens the ApexFactions panel with three tabs:
 * **Wardens & Rules:** Warden doctrine and anti-alien switches, the mercy slider (0–50%), Spawn Warden Settlers, Anoint Existing Empire, active retaliations with their strike number, feral domains with Go buttons, wild-realm buttons (auto-founding, snake mode, Wolfkin, awaken).
 * **Species Manager:** founding preset, cluster size (4–25), snake doctrine, the living animal kingdoms on the map, and a switch for each of the 30 species (hover for its archetype and diplomacy).
 * **Living Kingdoms:** creature kingdom count, the ascended-order cap, switches for living kingdoms, kin muster and solitary ascension, pack size (3–25), **Awaken Every Creature**, a switch per creature, and the dragon protector section.
 
-heads up: `F12` is also Steam's default screenshot key, so opening the panel may take a Steam screenshot too. change `HudToggleKey` if that bothers you.
+up to 1.1 the panel was on `F12`, which is also Steam's screenshot key. since 1.2 it's `Alt+A`: a letter or number key in `PanelKey` is pressed with `Alt`, an F key on its own. an older settings file that still says `F12` moves to the new default; any other key you picked is kept.
 
 ## suite bar buttons (with SuiteHub)
 
-* **Suite: Powers:** Drop Sentinel Wardens (brush), Drop Wolfkin Settlers (brush), Bless Dragon (brush), Species Kingdom Manager (opens `F12`), Awaken All Wild Animals.
+* **Suite: Powers:** Drop Sentinel Wardens (brush), Drop Wolfkin Settlers (brush), Bless Dragon (brush), Species Kingdom Manager (opens `Alt+A`), Awaken All Wild Animals.
 * **Suite: Rules:** Auto Animal Kingdoms, Living Kingdoms.
 * SuiteHub's War & Diplomacy Monitor and War Ticker show ApexFactions' war causes (Warden retaliations, species doctrines).
 
@@ -79,7 +79,6 @@ two files: `apexfactions_config.json` (everything except dragons) and `apexfacti
 | `DeceitfulSnakesMode` | on | | on = Serpent's Guile, off = Peaceful Ambush |
 | `SpeciesAllowed` | all on | | per-animal switches (used by Custom) |
 | `EnableFeralDomains` | on | | Alphas and named hunting grounds |
-| `ShowFeralDomainRings` | off | | not drawn by the current code |
 | `MinPackSizeForDomain` | 5 | 3 or more | pack size for a domain |
 | `FeralDomainRadiusTiles` | 26 | | domain size |
 | `EnableLivingKingdoms` | on | | creatures found kingdoms |
@@ -94,7 +93,13 @@ two files: `apexfactions_config.json` (everything except dragons) and `apexfacti
 | `AscendedRealmMaxPopulation` | 600 | 0–5,000 | soft cap for lone-founded realms (0 = no cap) |
 | `AscendedLegendaryChance` | 0.1 | 0–1 | chance an ascension is legendary (no cap) |
 | `CreatureAllowed` | all on | | per-creature switches |
-| `HudToggleKey` | `F12` | | opens the panel |
+| `EnableWhiteMageOrder` | on | | white mages answer cities threatened by fire elementals and demons |
+| `WhiteMageThreat` | 16 | 2–500 | fire elementals and demons around a city (8 burning tiles count as one) before they answer |
+| `WhiteMageBandSize` | 3 | 1–12 | white mages in one band |
+| `WhiteMageMaxServing` | 9 | 1–200 | most serving at once in the world |
+| `WhiteMageKingdomCooldownYears` | 50 | 0–1,000 | years before the same kingdom is helped again |
+| `WhiteMageWorldCooldownYears` | 20 | 0–500 | years between any two bands |
+| `PanelKey` | `A` | | opens the panel (with Alt; an F key works on its own) |
 | `EnableDragonProtectors` | on | | dragons can bond (turning it off frees every protector) |
 | `BondAfterYears` | 5 | 1–300 | peaceful years before a dragon bonds |
 | `BondRadiusTiles` | 30 | 10–80 | how near a city counts as "near" |
@@ -105,11 +110,17 @@ two files: `apexfactions_config.json` (everything except dragons) and `apexfacti
 
 ## what's saved where
 
-* **settings:** `apexfactions_config.json` and `apexfactions_dragons_config.json` in the ApexFactions mod folder.
+* **settings:** `apexfactions_config.json` and `apexfactions_dragons_config.json` in `mods_config/DEV_3HZ_WORLDBOX_APEXFACTIONS/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_APEXFACTIONS\`). a Workshop update or reinstall never touches them. up to 1.1 they lived in the mod folder; the first 1.2 start copies them over (checked byte for byte) and keeps the originals in the mod folder's `.pre-1.2` folder.
 * **in your world save:** Warden units and kingdoms, creature and animal kingdoms, a dragon's bond (`apex_protector_of` in the dragon's own data, so a world saved with a bond loads fine without the mod and picks the bond back up with it), and the Legendary Ascension mark on a subspecies.
 * **not saved:** Warden grudge strikes and active retaliations, feral domains, courtships and dragon grudges start over when a world loads.
 
-<!-- 1.2 additions: TODO at merge: Order of White Mages (fire containment), settings move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* **the Order of White Mages:** when fire elementals and demons seriously threaten a city (`WhiteMageThreat`, 16 of them around it, every 8 burning tiles in it counting as one more), a band of `WhiteMageBandSize` (3) white mages appears at the edge of town and hunts them. they're not warded against fire, so a band can lose to a big horde. one band at a time, at most `WhiteMageMaxServing` (9) serving, `WhiteMageKingdomCooldownYears` (50) before the same kingdom is helped again and `WhiteMageWorldCooldownYears` (20) between any two bands. they're wild white mages, so one who slays enough may ascend and found a white mage realm under the usual Living Kingdoms rules. on WorldBox TV and in the Hall of Legends. `EnableWhiteMageOrder` turns it off.
+* the panel moved from `F12` to `Alt+A` (see above). the unused `ShowFeralDomainRings` setting is gone (feral domains themselves are unchanged).
+* waits for a world to finish loading before its periodic ticks (it could throw on a half-loaded world).
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_APEXFACTIONS/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
@@ -148,6 +159,5 @@ public methods on `ApexFactions.Main.Instance`: `GetState(key)` (`wardens`, `aut
 ## known limitations
 
 * this is the biggest mod in the pack; you get Wardens, animal kingdoms, creature kingdoms, alien rules and dragons together. most of it can be switched off one piece at a time.
-* `ShowFeralDomainRings` can be toggled but nothing is drawn.
 * Warden grudges and active retaliations are forgotten when you reload a world; a Warden war in progress carries on as an ordinary war.
 * the 1v30 Warden balance is tuned for vanilla stats; mods that boost other species a lot will shift it.

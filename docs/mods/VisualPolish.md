@@ -19,8 +19,8 @@ VisualPolish makes the map easier and nicer to look at: buildings and units stay
 * **Dynamic Day/Night:** a cycle from golden dawn through noon and dusk to a blue night, `CycleDurationSeconds` long. picking a preset turns it off.
 * **Vignette:** soft darkened screen edges (0 = off).
 * **Always Day (visual):** hides the night, moon, ash and storm-darkness overlays and city lights on your screen. world ages and their effects keep running; only the look changes.
-* **Lock Age of Hope:** this one *does* change the world. it switches the world age to the Age of Hope and pauses age progression for as long as it's on.
-* **closer zoom-in:** lets the camera zoom in further than vanilla (`CloseZoomMin`), if the game's camera allows it to be set.
+* **Lock Age of Hope** moved to [LivingWorld](LivingWorld.md) in 1.2: it changes the world, not the picture. LivingWorld carries your setting over once; the F9 panel says where it went.
+* **closer zoom-in:** lets the camera zoom in further than vanilla (`CloseZoomMin`, 2.5; the game stops at 10). the game's limit is a constant copied into its zoom code, so up to 1.1 this setting quietly did nothing; since 1.2 VisualPolish rewrites the camera's zoom clamps (`MoveCamera.zoomToBounds`, `resetZoom`) to use it. zooming out is CoreScale's.
 
 ### photo mode
 `F6` hides the game's interface for clean screenshots (SuiteHub's War Ticker hides with it). press it again to bring it back.
@@ -66,14 +66,12 @@ in `visualpolish_config.json` and WorldBox Studio's settings editor. ranges are 
 | `VignetteStrength` | 0 | 0–0.65 | screen-edge darkening, 0 = off |
 | `TintStrength` | 0.14 | 0–0.35 | strength of the preset or day/night tint |
 | `UnlockCloseZoom` | on | | allow a closer zoom-in |
-| `CloseZoomMin` | 2.5 | | closest camera zoom |
-| `StrategicBorderBoost` | 1.25 | | not used by the current code |
+| `CloseZoomMin` | 2.5 | 1–10 | closest camera zoom (the game's own limit is 10; lower is closer) |
 | `AutoDistinctKingdomColors` | on | | recolor kingdoms whose colors collide |
 | `EnhancedBorders` | on | | brighter borders, more opaque minimap |
 | `ExtendedHdZoom` | on | | keep sprites further out |
 | `HdZoomMultiplier` | 2.5 | 1–6 on the slider; 25+ means Always HD | how much further out |
 | `AlwaysDayClientSide` | off | | hide darkness overlays (visual only) |
-| `LockAgeOfHope` | off | | force and hold the Age of Hope (changes the world) |
 | `PanelToggleKey` | `F9` | | opens the panel |
 | `PhotoModeKey` | `F6` | | photo mode |
 | `WorldTvKey` | `T` | | with Alt: TV on/off |
@@ -92,10 +90,17 @@ in `visualpolish_config.json` and WorldBox Studio's settings editor. ranges are 
 
 ## what's saved where
 
-* **settings:** `visualpolish_config.json` in the VisualPolish mod folder.
-* **in your world save:** kingdom colors changed by *Distinct Kingdom Colors* are real kingdom colors, so they stay in the save. *Lock Age of Hope* changes the world's current age, which is saved too. everything else is on your screen only.
+* **settings:** `visualpolish_config.json` in `mods_config/DEV_3HZ_WORLDBOX_VISUALPOLISH/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_VISUALPOLISH\`). a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
+* **in your world save:** kingdom colors changed by *Distinct Kingdom Colors* are real kingdom colors, so they stay in the save. everything else is on your screen only.
+* `StrategicBorderBoost` (never used) is gone and `LockAgeOfHope` moved to LivingWorld; an older file that still has them keeps the keys untouched.
 
-<!-- 1.2 additions: TODO at merge: settings move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* Lock Age of Hope moved to LivingWorld (value carried over once), so VisualPolish only changes how things look, apart from Distinct Kingdom Colors.
+* close zoom-in works: `CloseZoomMin` now really sets how far in you can zoom.
+* the unused `StrategicBorderBoost` setting is gone.
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_VISUALPOLISH/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
@@ -116,19 +121,17 @@ works completely on its own.
 Harmony patches:
 
 * `QualityChanger.getZoomRateBoundLow`, `isLowRes`, `shouldRenderBuildings` (postfix)
-* `WorldAgeManager.getNightMod`, `shouldShowLights`, `startNextAge` (prefix)
+* `WorldAgeManager.getNightMod`, `shouldShowLights` (prefix)
 * `WorldAgeEffects.updateLayer` (prefix)
 * `ZoneCalculator.create` (postfix)
-* `MoveCamera.Awake` (postfix)
+* `MoveCamera.zoomToBounds`, `MoveCamera.resetZoom` (transpiler: the closest-zoom clamp reads `CloseZoomMin`)
 * `WorldLog.logNewKingdom`, `logKingdomDestroyed`, `logCityDestroyed`, `logDisaster`, `logNewWar`, `logKingMurder`, `logCityRevolt`, `logShatteredCrown`, `logFracturedKingdom` (postfix, feeds WorldBox TV)
 * `MapBox.clearWorld` (postfix, forgets the old world's TV stories)
 
-public methods on `VisualPolish.Main.Instance` for companion mods: `GetState(key)` (`preset`, `daynight`, `vignette`, `photo`, `always_day`, `age_hope`, `colors_borders`, `distinct_colors`, `enhanced_borders`, `hd_zoom`, `world_tv`), `ToggleAlwaysDay`, `ToggleColorsAndBorders`, `ToggleAutoDistinctColors`, `ToggleEnhancedBorders`, `ToggleExtendedHdZoom`, `ToggleLockAgeOfHope`, `ToggleWorldTv`, `NextWorldTvShot`, `CyclePreset`, `ToggleDayNight`, `ToggleVignette`, `TogglePhotoMode`, `ReportSpectatorEvent`, `ToggleHud`.
+public methods on `VisualPolish.Main.Instance` for companion mods: `GetState(key)` (`preset`, `daynight`, `vignette`, `photo`, `always_day`, `colors_borders`, `distinct_colors`, `enhanced_borders`, `hd_zoom`, `world_tv`), `ToggleAlwaysDay`, `ToggleColorsAndBorders`, `ToggleAutoDistinctColors`, `ToggleEnhancedBorders`, `ToggleExtendedHdZoom`, `ToggleWorldTv`, `NextWorldTvShot`, `CyclePreset`, `ToggleDayNight`, `ToggleVignette`, `TogglePhotoMode`, `ReportSpectatorEvent`, `ToggleHud`.
 
 ## known limitations
 
-* **Lock Age of Hope** sits in a "visual" mod but changes the world's age and stops ages from advancing.
 * Distinct Kingdom Colors only keeps the 64 biggest kingdoms apart; on worlds with hundreds of kingdoms small ones may still share colors.
 * Extended HD Zoom moves the game's pixel-map switch, which CoreScale also uses to decide when you're "zoomed out": with both installed, CoreScale's strategic-zoom culling kicks in later (or never with Always HD).
-* `StrategicBorderBoost` is in the settings file but nothing reads it.
 * WorldBox TV only listens to other mods' events while it's on; events from before you turned it on aren't kept.

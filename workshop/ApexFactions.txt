@@ -12,12 +12,13 @@ Who gets to have a kingdom, and how they behave once they do. A new sentinel spe
 [*][b]Feral domains:[/b] wild packs crown an Alpha and claim a named hunting ground.
 [*][b]Living Kingdoms:[/b] demons, mages, necromancers, druids, cold ones, ghosts, skeletons, angels, fairies, bandits, aliens, insects and more found kingdoms when enough gather. Lone mages, necromancers, druids and plague doctors found a realm once old or battle-hardened. Most of those stay small orders, but now and then one is a Legendary Ascension with no limit at all. Fire elementals serve demon kingdoms. Every creature has its own switch.
 [*][b]Dragon protectors:[/b] a wild dragon that rests near a kingdom in peace for a few years bonds with it: it never burns that kingdom, hunts its enemies, and is mourned when it falls.
+[*][b]Order of White Mages:[/b] when fire elementals and demons seriously threaten a city, a small band of white mages appears and hunts them.
 [/list]
 
 [h2]Controls[/h2]
 [list]
-[*][b]F12[/b]: panel with Wardens & Rules, Species Manager and Living Kingdoms tabs (spawn Wardens or Wolfkin, awaken species, every per-species and per-creature switch, Bless the Dragons). F12 is also Steam's screenshot key; you can change it in the settings.
-[*]Settings are in apexfactions_config.json and apexfactions_dragons_config.json.
+[*][b]Alt+A[/b]: panel with Wardens & Rules, Species Manager and Living Kingdoms tabs (spawn Wardens or Wolfkin, awaken species, every per-species and per-creature switch, Bless the Dragons). The key can be changed in the settings.
+[*]Settings are in apexfactions_config.json and apexfactions_dragons_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 
 [h2]Pairs well with[/h2]

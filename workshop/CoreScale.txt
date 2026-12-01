@@ -8,18 +8,19 @@ Giant map sizes, hyper speed up to 60x, and everything that keeps huge, fast, cr
 [list]
 [*][b]Giant maps:[/b] Colossal (12x12), Continental (16x16), Planetary (20x20) and Leviathan (24x24) chunks, right in the game's own Create New World screen. The camera zooms out further on big maps.
 [*][b]Hyper speed:[/b] a real 60x speed, and the game's hourglass button cycles 5x, 10x, 20x, 40x, 60x.
-[*][b]Adaptive LOD:[/b] at 3k, 8k and 15k living units (or when FPS drops) it trims cosmetic work: shadows, shakes, sparkles, flashes, animation and flora spread, then staggers AI and target scans. Turbo Mode does this all the time.
+[*][b]Detail tiers:[/b] at 3k, 8k and 15k living units, or when Auto sees your frames get slower than its target (30 fps by default), it trims cosmetic work (shadows, wobble, sparkles, flashes, walk animations), then staggers enemy search and AI decisions per simulation tick. The F8 HUD says which tier, why, and what it trims. Turbo Mode always runs the most-trimmed tier.
 [*][b]Battalion compression:[/b] in mega-wars (12k+ kingdom population) big armies fold a few soldiers into a stronger veteran captain, so unit counts drop without weakening the army.
 [*][b]Carrying capacity:[/b] wild species slow their births as they fill their home biomes and stop when full, so long worlds level off by themselves. Kingdoms and god-power spawns are never limited.
 [*][b]Population Guard:[/b] the emergency backstop. When a world is over its unit budget or one wild species runs away (demons, fire elementals...), the excess is removed a few hundred per frame, newest first, with no big hitch.
 [*][b]Performance Safety:[/b] if frames stay very slow for 20 seconds, it steps hyper speed down a notch (and tells you) instead of letting the game freeze.
-[*]Stability fixes for two game crashes on big, many-core worlds.
+[*][b]Fire budget:[/b] past a budget of burning tiles new flames sputter out, rain falls over the biggest blazes and the oldest fires burn out, so a world full of fire elementals doesn't melt your PC. God-power, dragon and bomb fire always burns.
+[*]Stability fixes for two game crashes on big, many-core worlds, and saves that never fail because of one broken plot.
 [/list]
 
 [h2]Controls[/h2]
 [list]
 [*][b]F8[/b]: Perf HUD with live FPS, population, LOD tier, speed buttons and every switch.
-[*]All settings (unit budgets, capacities, LOD thresholds and more) are in corescale_config.json in the mod folder.
+[*]All settings (unit budgets, capacities, LOD thresholds and more) are in corescale_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 
 [h2]Pairs well with[/h2]

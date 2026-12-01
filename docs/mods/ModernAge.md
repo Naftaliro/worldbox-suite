@@ -42,7 +42,7 @@ from tier 2, a kingdom paves a straight road between its first and last city (wh
 ## suite bar buttons (with SuiteHub)
 
 SuiteHub shows a ModernAge group only when ModernAge is installed:
-* **Suite: Powers:** Advance #1 Kingdom +1 Tech Tier; **Drop Armored Column** (brush: 2 main battle tanks and 1 light tank for the biggest kingdom, where you click); **Scramble Air Wing** (brush: 1 jet and 1 attack helicopter for the biggest kingdom, where you click).
+* **Suite: Powers:** Advance #1 Kingdom +1 Tech Tier; **Drop Armored Column** (brush: 2 main battle tanks and 2 light tanks) and **Scramble Air Wing** (brush: 2 jets and 2 attack helicopters), the same column the panel's buttons deploy. a drop goes to the kingdom that owns the land you click (else the kingdom with the nearest city, else the biggest) and stops at that kingdom's vehicle limit (4, a Military Junta 6), like automatic deployment.
 * **Suite: Rules:** ModernAge Auto Tech.
 * SuiteHub's `F5` hub shows a button that opens `Alt+M`.
 
@@ -68,11 +68,17 @@ in `modernage_config.json` and WorldBox Studio's settings editor.
 
 ## what's saved where
 
-* **settings:** `modernage_config.json` in the ModernAge mod folder.
+* **settings:** `modernage_config.json` in `mods_config/DEV_3HZ_WORLDBOX_MODERNAGE/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_MODERNAGE\`). a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
 * **in your world save:** the weapons, armor and vehicles themselves (they're this mod's own items and units), highways (ordinary road tiles).
-* **not saved:** tech tiers. after loading a world they're worked out again from each kingdom's size, so a kingdom you advanced by hand past its size drops back until it grows into it; its soldiers keep their gear.
+* **tech tiers** are kept in the map's custom data since 1.2 (`modernage.tiers`), so a kingdom you advanced by hand keeps its tier after a reload; a new world starts everyone at tier 0. governments and specialties are worked out again from each kingdom (or read from GrandWarfare).
 
-<!-- 1.2 additions: TODO at merge: settings move out of the mod folder (new location), performance pass changes -->
+## new in 1.2
+
+* the power-bar drops and the panel deploy the same column (2+2), for the kingdom that owns the clicked land, and within the vehicle limit.
+* tech tiers are kept in the save.
+* waits for a world to finish loading before its periodic ticks.
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_MODERNAGE/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
@@ -97,6 +103,8 @@ Harmony patches:
 * `Actor.getHit` (prefix, counter-play damage)
 * `Actor.calculateMainSprite` (postfix, vehicle sprites)
 * `MapBox.clearWorld` (postfix, forgets tiers and vehicle counts of the old world)
+* `MapBox.finishMakingWorld` (postfix, reads the loaded world's tiers back)
+* `SaveManager.currentWorldToSavedMap` (prefix, writes the tiers into the map's custom data)
 
 item ids: `modern_flintlock`, `modern_musket`, `modern_blunderbuss`, `modern_culverin`, `modern_bastion_plate`, `modern_aegis_amulet`, `modern_shock_halberd`, `modern_warbow`, `modern_at_rifle`, `modern_flak_gun`, `modern_guided_at`, `modern_sam_launcher`. unit ids: `modern_light_tank`, `modern_prop_fighter`, `modern_early_heli`, `modern_mbt`, `modern_attack_heli`, `modern_jet`.
 
@@ -104,7 +112,5 @@ public methods on `ModernAge.Main.Instance`: `GetState(key)` (`auto`, `radar`), 
 
 ## known limitations
 
-* the power-bar brushes and the panel buttons spawn different amounts (2+1 and 1+1 from the bar, 2+2 and 2+2 from the panel), and the bar's tooltip doesn't say how many.
-* the drop brushes always give the vehicles to the **biggest** kingdom, wherever you click, and hand-spawned vehicles aren't held to the per-kingdom cap (they do count toward it, so automatic deployment stops).
-* tech tiers aren't saved (see above).
+* a kingdom that already fields its vehicle limit gets nothing from a drop; it says so.
 * the panel lists the first 8 kingdoms only.

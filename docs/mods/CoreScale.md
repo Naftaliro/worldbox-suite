@@ -17,19 +17,20 @@ CoreScale is the "make big worlds survivable" mod. it adds giant map sizes to th
 * the `F8` panel has one-click 1x, 5x, 10x, 20x, 40x and 60x buttons.
 
 ### adaptive LOD (keeping crowded worlds smooth)
-CoreScale counts living units every 0.75 s and picks a tier:
+CoreScale picks a detail tier from three things, and the highest wins: how many units are alive, how long your frames take (**Auto**), and **Turbo Mode**. the `F8` HUD shows the tier, why it's there, and exactly what it trims.
 
 | tier | living units | what gets trimmed |
 |---|---|---|
 | 0 | under 3,000 | nothing |
-| 1 | 3,000+ | unit shadows, hit wobble, building shake, hover/pollinating checks every 2nd frame, tree/plant/fungi spreading every 2nd frame, slash effects and status sparkles, at most 24 effects per frame |
-| 2 | 8,000+ | also building shadows, sprite animation every 2nd frame, enemy-target scans every 2nd frame, AI decisions every 2nd frame, flora spread every 4th frame, tile flashes, at most 12 effects per frame |
-| 3 | 15,000+ | AI decisions every 4th frame, AI updates every 2nd frame |
+| 1 | 3,000+ | no building wobble, slash or status sparkles, no unit shadows; flora spread staggered across frames (same speed as vanilla); at most 24 effects per frame |
+| 2 | 8,000+ | also walk animations every 2nd frame, enemy search and new decisions every 2nd simulation tick, no tile flashes or building shadows, at most 12 effects per frame |
+| 3 | 15,000+ | also behaviour updates every 2nd tick and new decisions every 4th |
 
-* the **FPS governor** bumps the tier up when the frame rate drops (below 44 fps at least tier 1, below 28 fps tier 3), so a struggling world gets help even under the population thresholds.
-* **Strategic Anim Cull** skips sprite animation, shakes, flashes and particles when you're zoomed far out to the pixel-map view.
-* **Turbo Mode** acts like tier 2 at all times, forces shadows off and limits effects to 6 per frame.
-* work is staggered across the game's unit batches, so units don't all stutter on the same frame.
+* **Auto** (`EnableFpsGovernor`, on) watches how long frames take on your PC: slower than `AutoTargetFps` (30) for a couple of seconds and it trims one tier more; plenty of room for ten seconds and it gives one back.
+* **Strategic Anim Cull** skips sprite animation, building shakes, flashes and particles when you're zoomed far out to the pixel-map view.
+* **Turbo Mode** always runs tier 3, forces shadows off and limits effects to 6 per frame.
+* throttles take turns per simulation tick, so at 40x/60x a unit waits at most one tick; with Adaptive or Turbo on, work that only feeds the picture (walk animations, what's on screen, the zoomed-out map's unit pixels) runs once per drawn frame at 40x and 60x.
+* unit hit wobble always runs like vanilla (it doubles as the game's short damage cooldown), and forests, plants and fungi spread as fast as vanilla.
 
 ### battalion compression
 when the world's kingdoms together have 12,000+ people (wild monsters don't count), every 25 seconds each army of 30+ soldiers folds up to 5 of its soldiers into its captain. the captain gets their pooled health, renown and the *veteran*, *strong* and *tough* traits (and *giant* after absorbing 5). kings, city leaders, favorites, units in a plot, units in boats, boats, Wardens, aliens/UFOs and spies are never merged. **Compress Mega-Armies Now** runs a pass right away, whatever the population.
@@ -38,7 +39,7 @@ when the world's kingdoms together have 12,000+ people (wild monsters don't coun
 every way the game makes a baby asks whether the species has hit its population limit. CoreScale answers that for **wild, non-sapient** species with a habitat-based limit:
 
 * limit = `WildCapacityBase` + `WildDensityPer100Tiles` per 100 tiles of the biomes that naturally spawn that species (infernal land for demons, snow for ice spirits, and so on), clamped between `WildCapacityMin` and `WildCapacityMax`.
-* species with no home biome (fire elementals, skeletons, things you spawned) live off `GeneralistLandShare` of the world's land instead.
+* species with no home biome (skeletons, things you spawned) live off `GeneralistLandShare` of the world's land instead; all fire elementals together live off `FireElementalLandShare`.
 * births start slowing at `CapacityTaperStart` (60%) of the limit and stop at the limit. nothing is removed here: births just pause until deaths make room.
 * when all wild life together uses more than `WildShareOfBudget` of the world's unit budget, every limit shrinks.
 * biome sizes are measured again every 30 seconds, so habitats move with the land (LivingWorld's ice ages grow cold species' habitats, for example).
@@ -60,8 +61,13 @@ if frames stay slower than 250 ms for 20 seconds (and the population guard isn't
 2. at 10x or slower (or with `SafetyAutoSlowdown` off) it lowers the population guard's unit budget to 75%, down to 30% at the lowest. after 3 smooth minutes the budget creeps back up 10% at a time.
 
 ### stability fixes
-* keeps the game's two parallel-update flags **off** (`parallel_jobs_updater` races on disposed kingdoms on high-thread CPUs, `parallel_chunk_manager` races the region path finder), sets the worker pool to cores − 1 and shortens Unity's incremental GC slice to 2 ms. this is what the `UnlockParallelism` setting controls, despite its name.
+* `KeepParallelJobsOff` (on): keeps the game's two parallel-update flags **off** (`parallel_jobs_updater` races on disposed kingdoms on high-thread CPUs, `parallel_chunk_manager` races the region path finder), sets the worker pool to cores − 1 and shortens Unity's incremental GC slice to 2 ms. off leaves the game's own choice alone. keeping parallel off costs about 2–3 ms a frame, and it's the crash-safe choice. (up to 1.1 this was called `UnlockParallelism`, the opposite of what it did; an older file's value is read into the new name.)
 * guards the game's enemy finder against kingdoms that were already disposed, so it can't throw.
+* **saves never fail because of one broken plot**: a plot still pointing at a city, kingdom or war the game had already recycled made every save of a long world fail; the broken reference is saved as "none" (the live plot is left alone).
+* no more `InputField.GenerateCaret` error spam when a text field still has focus while the game switches its interface off (during a world load, say).
+
+### fire budget (since 1.2)
+burning tiles are some of the most expensive things in a world. past a budget of burning tiles (`FireBudgetMin`, 400, or `FireBudgetPer1000Tiles`, 3 per 1,000 map tiles; a little lower at 20x–60x and while frames are slow) new flames sputter out more and more often, the game's own rain falls over the biggest blazes (`FireRainOverBlazes`) and far past it the oldest fires burn out. fire from god powers, dragons, bombs and lava always burns. the `F8` HUD shows active fires against the budget. fire elementals also get their own, smaller slice of land in carrying capacity (`FireElementalLandShare`, 0.08, shared by all five kinds) instead of the generalists' 0.25.
 
 ## hotkeys & panels
 
@@ -84,11 +90,12 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `EnableCustomMapSizes` | on | | adds the 12x12–24x24 presets |
 | `UnlockHyperSpeed` | on | | 10x–60x on the game's hourglass button |
 | `EnableAdaptiveLOD` | on | | the population-based LOD tiers |
-| `TurboMode` | off | | always at least tier 2, shadows off, 6 effects per frame |
-| `EnableFpsGovernor` | on | | raise the LOD tier when FPS drops |
+| `TurboMode` | off | | always tier 3, shadows off, 6 effects per frame |
+| `EnableFpsGovernor` | on | | Auto: trim a tier more when frames are slow, give it back when there's room |
+| `AutoTargetFps` | 30 | 15–60 | frame rate Auto tries to hold |
 | `SkipAnimationsInStrategicZoom` | on | | skip animation and effects when zoomed out to the pixel map |
 | `ThrottleParticlesAndFlashes` | on | | the effect and tile-flash limits |
-| `UnlockParallelism` | on | | the stability tuning above (parallel flags off, GC slice, worker count) |
+| `KeepParallelJobsOff` | on | | the stability tuning above (parallel flags off, GC slice, worker count); was `UnlockParallelism` |
 | `ForceDisableShadows` | off | | unit and building shadows always off |
 | `EnableBattalionCompression` | on | | merge oversized armies |
 | `BattalionPopThreshold` | 12000 | | kingdom population before automatic merging starts |
@@ -113,6 +120,7 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `WildCapacityMin` | 40 | 5–5,000 | smallest limit |
 | `WildCapacityMax` | 1600 | 50–100,000 | largest limit (also never above `WildSpeciesHardCap`) |
 | `GeneralistLandShare` | 0.25 | 0–1 | share of the land species without a home biome live off |
+| `FireElementalLandShare` | 0.08 | 0–1 | share of the land all fire elementals together live off |
 | `CapacityTaperStart` | 0.6 | 0.1–0.95 | births start slowing at this fraction of the limit |
 | `WildShareOfBudget` | 0.5 | 0.05–1 | share of the unit budget all wild life may use before limits shrink |
 | `HabitatRefreshSeconds` | 30 | 5–600 | seconds between re-measuring biomes |
@@ -121,16 +129,27 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `SafetyAutoSlowdown` | on | | allow it to lower hyper speed |
 | `SafetySlowFrameMs` | 250 | 50–2,000 | a frame slower than this counts as struggling |
 | `SafetySlowSeconds` | 20 | 5–300 | seconds of struggling before it steps in |
-| `ZoomOutMultiplier` | 2.4 | | how far out the camera can zoom on big maps |
-| `ZoomInMin` | 4.0 | | not used by the current code |
+| `EnableFireBudget` | on | | flames sputter past the fire budget |
+| `FireBudgetMin` | 400 | 50–100,000 | burning tiles any map may have |
+| `FireBudgetPer1000Tiles` | 3 | 0.1–100 | more for bigger maps |
+| `FireRainOverBlazes` | on | | rain over the biggest blazes while over budget |
+| `ZoomOutMultiplier` | 2.4 | 0.5–20 | how far out the camera can zoom on big maps (zooming in closer is VisualPolish's `CloseZoomMin`) |
 | `OverlayToggleKey` | `F8` | | opens the panel |
 
 ## what's saved where
 
-* **settings:** `corescale_config.json` in the CoreScale mod folder. panel switches save right away.
+* **settings:** `corescale_config.json` in `mods_config/DEV_3HZ_WORLDBOX_CORESCALE/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_CORESCALE\`). panel switches save right away. a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
 * **in your world save:** nothing of CoreScale's own. the only lasting marks are the game's normal results: merged captains keep their traits, thinned units are gone, and (only with carrying capacity off) runaway wild subspecies keep the *Large Population* trait.
 
-<!-- 1.2 additions: TODO at merge: settings move out of the mod folder (new location), Fire Budget + FireElementalLandShare (fire containment), performance pass changes -->
+## new in 1.2
+
+* detail tiers you can read in the `F8` HUD, **Auto** with `AutoTargetFps`, Turbo = tier 3, per-tick throttles (see *adaptive LOD*).
+* fixed units turning immune while trimming was on, flora spreading slower than vanilla, buildings stuck half-way off their spot, hovering creatures not bobbing.
+* saves no longer fail on a broken plot; no more `InputField` error spam.
+* fire budget and `FireElementalLandShare`.
+* `UnlockParallelism` is now `KeepParallelJobsOff` (same value); the unused `ZoomInMin` is gone.
+* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_CORESCALE/` (see above).
+* on the Steam Workshop it's its own item; it needs only NeoModLoader.
 
 ## works alone? / pairs well with
 
@@ -140,7 +159,7 @@ works completely on its own. every other suite mod is optional.
 * **LivingWorld:** climate eras change biome sizes, and carrying capacity re-measures them every 30 s, so cold creatures really do thrive in an ice age and shrink back after it. without CoreScale, climate eras still move biomes, but nothing ties wild populations to them.
 * **ApexFactions:** its Living Kingdoms only awaken a wild horde of 600 or fewer (`MaxAwakenHorde`); CoreScale's limits are what bring a bigger horde down to that size. ApexFactions' ascended-realm cap stacks with carrying capacity (both only ever say "no more babies").
 * **GrandWarfare:** spies (`suite_spy` trait) are never merged by battalion compression.
-* **SuiteHub's world builder:** its biggest presets (16x16, 20x10) are easiest to play with CoreScale's LOD and zoom.
+* **SuiteHub's world builder:** its biggest presets (16x16, 20x10) work without CoreScale too, but they're easiest to play with CoreScale's LOD and zoom.
 
 ## compatibility
 
@@ -170,7 +189,6 @@ public methods other mods call by reflection on `CoreScale.Main.Instance`: `GetS
 ## known limitations
 
 * the "strategic zoom" checks use the game's own pixel-map switch. VisualPolish's Extended HD Zoom moves that switch further out (and *Always HD* turns it off), so with VisualPolish installed the strategic cull starts later or never.
-* `ZoomInMin` is in the settings file but nothing reads it.
 * battalion compression really removes the merged soldiers; it keeps the army's health and renown in its captain, not its head count.
 * performance safety never raises speed again; set it back yourself once the world is calm.
 * the unit budget and limits are per world size, not per PC: a slower computer may want a lower `PopulationGuardMinTotalUnits`.

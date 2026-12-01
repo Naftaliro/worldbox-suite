@@ -15,11 +15,11 @@ Kingdoms climb through five eras as they grow, and every world keeps its own chr
 [h2]Controls[/h2]
 [list]
 [*][b]F7[/b]: EraChronicle panel with the latest era milestones, switches and Record Snapshot Now.
-[*]Settings (interval, legend thresholds, limits) are in erachronicle_config.json.
+[*]Settings (interval, legend thresholds, limits) are in erachronicle_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 
 [h2]Reading the history[/h2]
-The chronicle is written as JSON files in the mod's chronicles folder. The free [url=https://github.com/Naftaliro/worldbox-suite]WorldBox Studio[/url] app reads them: border replays over the centuries, population charts and the Hall of Legends. In the game itself you see the latest era milestones.
+The chronicle is written as JSON files in WorldBox's data folder (mods_config), so a Workshop update never touches your history. The free [url=https://github.com/Naftaliro/worldbox-suite]WorldBox Studio[/url] app reads them: border replays over the centuries, population charts and the Hall of Legends. In the game itself you see the latest era milestones.
 
 [h2]Pairs well with[/h2]
 [list]
