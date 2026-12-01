@@ -122,15 +122,18 @@ namespace BalanceLabQA
                 var stats = MapBox.instance?.map_stats;
                 object cd = stats?.custom_data;
                 if (cd == null) return keys;
-                foreach (var f in cd.GetType().GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance))
+                for (Type t = cd.GetType(); t != null && t != typeof(object); t = t.BaseType)
                 {
-                    if (f.GetValue(cd) is IDictionary d && d.Count > 0)
-                        foreach (var k in d.Keys)
-                        {
-                            object v = d[k];
-                            if (v is string s && s.Length == 0) continue;
-                            keys.Add(f.Name + ":" + k);
-                        }
+                    foreach (var f in t.GetFields(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance | BindingFlags.DeclaredOnly))
+                    {
+                        if (f.GetValue(cd) is IDictionary d && d.Count > 0)
+                            foreach (var k in d.Keys)
+                            {
+                                object v = d[k];
+                                if (v is string s && s.Length == 0) continue;
+                                keys.Add(f.Name + ":" + k);
+                            }
+                    }
                 }
             }
             catch (Exception e) { keys.Add("error: " + e.Message); }
@@ -226,7 +229,9 @@ namespace BalanceLabQA
             string current = SaveManager.currentSavePath ?? "";
             if (string.IsNullOrEmpty(folder) || Norm(current) != Norm(folder))
                 return "refused: current path " + current + " isn't the lab copy " + folder;
-            SaveToCurrentPath.Invoke(null, null);
+            // static in some game versions, an instance method on MapBox.save_manager in others
+            object target = SaveToCurrentPath.IsStatic ? null : MapBox.instance.save_manager;
+            SaveToCurrentPath.Invoke(target, null);
             return "saved";
         }
 
