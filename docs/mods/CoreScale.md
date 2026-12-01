@@ -32,6 +32,13 @@ CoreScale picks a detail tier from three things, and the highest wins: how many 
 * throttles take turns per simulation tick, so at 40x/60x a unit waits at most one tick; with Adaptive or Turbo on, work that only feeds the picture (walk animations, what's on screen, the zoomed-out map's unit pixels) runs once per drawn frame at 40x and 60x.
 * unit hit wobble always runs like vanilla (it doubles as the game's short damage cooldown), and forests, plants and fungi spread as fast as vanilla.
 
+### failed path memory (since 1.2.1)
+a unit that can't reach its target doesn't give up right away: it waits a moment and asks for the same path again, over and over until its task times out. vanilla runs the whole path search (A*, a few hundred tiles) every time and finds nothing again. on a busy archipelago that's around a hundred wasted searches every simulation tick, about a third of the frame.
+
+CoreScale remembers a search that found no path: its start and end tile, its settings, the route of regions it was allowed to cross, and which map chunks it looked at. the next identical search gets the same "no path" without running, as long as nothing it looked at has changed (no tile type and no region in those chunks, same route). the search reads nothing else, so the answer is exactly what it would have been; any change (a road, a field, terraforming, a new region) forgets the memory and the search runs again. everything around the search (the route through the regions, the unit's target, its waiting) still runs like vanilla. `RememberFailedPathSearches` (on).
+
+### smooth speed (opt-in, since 1.2.1)
+at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the `F8` HUD has the switch and shows how many ticks it held back.
 ### battalion compression
 when the world's kingdoms together have 12,000+ people (wild monsters don't count), every 25 seconds each army of 30+ soldiers folds up to 5 of its soldiers into its captain. the captain gets their pooled health, renown and the *veteran*, *strong* and *tough* traits (and *giant* after absorbing 5). kings, city leaders, favorites, units in a plot, units in boats, boats, Wardens, aliens/UFOs and spies are never merged. **Compress Mega-Armies Now** runs a pass right away, whatever the population.
 
@@ -61,7 +68,8 @@ if frames stay slower than 250 ms for 20 seconds (and the population guard isn't
 2. at 10x or slower (or with `SafetyAutoSlowdown` off) it lowers the population guard's unit budget to 75%, down to 30% at the lowest. after 3 smooth minutes the budget creeps back up 10% at a time.
 
 ### stability fixes
-* `KeepParallelJobsOff` (on): keeps the game's two parallel-update flags **off** (`parallel_jobs_updater` races on disposed kingdoms on high-thread CPUs, `parallel_chunk_manager` races the region path finder), sets the worker pool to cores − 1 and shortens Unity's incremental GC slice to 2 ms. off leaves the game's own choice alone. keeping parallel off costs about 2–3 ms a frame, and it's the crash-safe choice. (up to 1.1 this was called `UnlockParallelism`, the opposite of what it did; an older file's value is read into the new name.)
+* `ShortGcSlices` (on): gives Unity's incremental garbage collector 2 ms slices instead of the game's 3 ms. up to 1.2.0 this was `KeepParallelJobsOff` (and up to 1.1 `UnlockParallelism`); an older file's value is read into the new name.
+* the game's own multi-threaded unit and building updates run like in vanilla. **they always did:** `KeepParallelJobsOff` said it kept them off, but the game sets that flag again from its own debug option at the start of every frame, so it never lasted past the first frame (and `parallel_chunk_manager` isn't read by the game at all). every suite release so far ran with them on, and no crash in the Balance Lab's runs pointed at them. `ForceParallelJobsOff` (off) now really runs those updates on one thread, for troubleshooting only.
 * guards the game's enemy finder against kingdoms that were already disposed, so it can't throw.
 * **saves never fail because of one broken plot**: a plot still pointing at a city, kingdom or war the game had already recycled made every save of a long world fail; the broken reference is saved as "none" (the live plot is left alone).
 * no more `InputField.GenerateCaret` error spam when a text field still has focus while the game switches its interface off (during a world load, say).
@@ -95,8 +103,12 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `AutoTargetFps` | 30 | 15–60 | frame rate Auto tries to hold |
 | `SkipAnimationsInStrategicZoom` | on | | skip animation and effects when zoomed out to the pixel map |
 | `ThrottleParticlesAndFlashes` | on | | the effect and tile-flash limits |
-| `KeepParallelJobsOff` | on | | the stability tuning above (parallel flags off, GC slice, worker count); was `UnlockParallelism` |
+| `ShortGcSlices` | on | | 2 ms garbage collector slices; was `KeepParallelJobsOff` (and `UnlockParallelism`) |
+| `ForceParallelJobsOff` | off | | troubleshooting: run the game's parallel unit and building updates on one thread |
 | `ForceDisableShadows` | off | | unit and building shadows always off |
+| `RememberFailedPathSearches` | on | | answer a repeated path search that already found no path, until something it looked at changes |
+| `SmoothSpeed` | off | | at 40x/60x, run one tick fewer in a frame that would be too slow |
+| `SmoothSpeedBudgetMs` | 50 | 20–500 | frame time Smooth Speed tries to stay under |
 | `EnableBattalionCompression` | on | | merge oversized armies |
 | `BattalionPopThreshold` | 12000 | | kingdom population before automatic merging starts |
 | `MinArmySizeForCompression` | 30 | 12 or more | smallest army that gets merged |
@@ -183,6 +195,8 @@ Harmony patches (all prefixes only skip work or return early; postfixes only tig
 * `EffectsLibrary.canShowSlashEffect`, `spawnStatusParticle`, `spawnAt(string, Vector2, float)` (prefix)
 * `EnemyFinderContainer.getData` (prefix)
 * `Subspecies.hasReachedPopulationLimit` (postfix, only turns false into true)
+* `AStarFinder.FindPath` (prefix and postfix: failed path memory; the prefix only skips a search whose answer is already known), `ActorMove.lockRegionsForAStarSearch`, `ActorMove.cleanRegionSearch`, `MapChunk.calculateRegions` (postfix), `WorldTile.updateStats` (prefix and postfix; they only count changes)
+* `MapBox.checkMainSimulationUpdate` (prefix: Smooth Speed runs one tick fewer when it's on; `ForceParallelJobsOff`)
 
 public methods other mods call by reflection on `CoreScale.Main.Instance`: `GetState(key)` (`lod`, `turbo`, `anim_cull`, `no_shadows`, `battalions`, `hyper_speed`, `pop_guard`), `ToggleTurboMode`, `TogglePopulationGuard`, `ToggleAdaptiveLod`, `ToggleAnimCull`, `ToggleShadows`, `ToggleAutoBattalions`, `ToggleHyperSpeed`, `CycleHyperSpeed`, `CompressArmiesNow`, `ToggleHud`.
 
