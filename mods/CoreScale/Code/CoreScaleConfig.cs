@@ -46,7 +46,8 @@ namespace CoreScale
         public int WildCapacityBase = 60; // Room every wild species gets regardless of habitat size (range 0 to 5000)
         public int WildCapacityMin = 40; // Smallest population limit any wild species gets (range 5 to 5000)
         public int WildCapacityMax = 1600; // Largest population limit any wild species gets (range 50 to 100000)
-        public float GeneralistLandShare = 0.25f; // Species without a home biome (fire elementals, skeletons) live off this share of the world's land (range 0 to 1)
+        public float GeneralistLandShare = 0.25f; // Species without a home biome (skeletons, things you spawned) live off this share of the world's land (range 0 to 1)
+        public float FireElementalLandShare = 0.08f; // All kinds of fire elemental together live off this share of the world's land instead: they burn what feeds them (range 0 to 1)
         public float CapacityTaperStart = 0.6f; // Births start slowing at this fraction of the limit (range 0.1 to 0.95)
         public float WildShareOfBudget = 0.5f; // Share of the world's unit budget all wild life together may use before every limit shrinks (range 0.05 to 1)
         public float HabitatRefreshSeconds = 30f; // Seconds between re-measuring biome sizes (range 5 to 600)
@@ -57,6 +58,12 @@ namespace CoreScale
         public bool SafetyAutoSlowdown = true; // Allow Performance Safety to lower hyper speed (it never raises it again)
         public float SafetySlowFrameMs = 250f; // A frame slower than this many milliseconds counts as struggling (range 50 to 2000)
         public float SafetySlowSeconds = 20f; // Seconds of struggling before Performance Safety steps in (range 5 to 300)
+
+        // Fire Budget: a ceiling on how much of the world can burn at once (burning tiles are expensive)
+        public bool EnableFireBudget = true; // Past the budget, new flames sputter out more and more often and the oldest fires burn out. Fire from god powers, dragons and bombs always burns
+        public int FireBudgetMin = 400; // Burning tiles any map may have before flames start to sputter (range 50 to 100000)
+        public float FireBudgetPer1000Tiles = 3f; // Bigger maps may burn more: burning tiles per 1000 tiles of map; a bit less at 20x to 60x speed (range 0.1 to 100)
+        public bool FireRainOverBlazes = true; // While the world is over its fire budget, the game's own rain falls over the biggest blazes
 
         // Camera zoom bounds for massive and stitched maps
         public float ZoomOutMultiplier = 2.4f;

@@ -29,7 +29,7 @@ namespace CoreScale
         private float _statsTimer = 0f;
         private float _battalionTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
-        private Rect _windowRect = new Rect(18, 86, 340, 500);
+        private Rect _windowRect = new Rect(18, 86, 340, 520);
 
         public ModDeclare GetDeclaration() => _declare;
         public GameObject GetGameObject() => _gameObject;
@@ -108,6 +108,7 @@ namespace CoreScale
                 case "battalions": return Settings.EnableBattalionCompression;
                 case "hyper_speed": return Settings.UnlockHyperSpeed;
                 case "pop_guard": return Settings.EnablePopulationGuard;
+                case "fire_budget": return Settings.EnableFireBudget;
                 default: return false;
             }
         }
@@ -216,6 +217,7 @@ namespace CoreScale
 
                 PopulationGuard.Tick(Settings);
                 PerformanceSafety.Tick(Settings);
+                FireBudget.Tick(Settings);
 
                 if (Settings.EnableBattalionCompression && !Config.paused)
                 {
@@ -315,6 +317,10 @@ namespace CoreScale
             GameUiStyle.Label($"FPS: {_fpsSmoothed:0.0}   |   Pop: {LivePopulation:N0}", "Live Telemetry|Smoothed frame rate and total living units currently simulated in this world.", isHeader: true);
             GameUiStyle.Label($"Map: {mapDims}", "Map Dimensions|Current world size in tiles. CoreScale unlocks giant presets up to 24x24 chunks (1536x1536 tiles).");
             DrawLodSection();
+            string fireLine = Settings.EnableFireBudget
+                ? $"Fires: {FireBudget.ActiveFires:N0} / {FireBudget.Budget:N0}" + (FireBudget.Active ? $"  (sputtering {FireBudget.SputterChance:P0})" : "")
+                : $"Fires: {FireBudget.CountFires():N0}  (no budget)";
+            GameUiStyle.Label(fireLine, "Active Fires|Tiles burning right now, and how many the Fire Budget lets burn before new flames start to sputter out and rain is called over the biggest blazes.");
             GUILayout.Space(4);
 
             string curSpeed = HyperSpeedSystem.GetCurrentSpeedId();
@@ -382,6 +388,15 @@ namespace CoreScale
                 "Natural Carrying Capacity|Wild creatures slow their births as they fill their home biomes (infernal land for demons, snow for ice spirits, the wider land for fire elementals) and stop when it's full, so long worlds level off on their own. Kingdoms and god-power spawns are never limited.|Saved automatically"))
             {
                 Settings.EnableCarryingCapacity = !Settings.EnableCarryingCapacity;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Fire Budget: {(Settings.EnableFireBudget ? "ON" : "OFF")} ({FireBudget.Sputtered:N0} sputtered, {FireBudget.RainsCalled:N0} rains)",
+                Settings.EnableFireBudget,
+                "Fire Budget|Burning tiles are expensive. Past the budget (scaled to map size, a bit lower at hyper speed), new flames sputter out more and more often, the game's own rain falls over the biggest blazes and the oldest fires burn out. Fire from god powers, dragons and bombs always burns.|Saved automatically"))
+            {
+                Settings.EnableFireBudget = !Settings.EnableFireBudget;
                 Settings.Save(_declare.FolderPath);
             }
 

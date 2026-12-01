@@ -61,6 +61,12 @@ namespace LivingWorld
         public bool RespectGaiasCovenant = true; // With the Gaia's Covenant world law on, only Verdant Ages happen
         public bool ShowClimateIndicator = true; // Small era label at the top of the screen while an era is under way
 
+        // Fire and ice: fire elementals suffer in the cold and the wet
+        public bool EnableInfernalClimate = true; // Fire elementals lose a little health and breed less on snow and ice, during an Ice Age and while the game's era brings rain or winter; a big fire elemental outbreak makes the next era likelier to be an Ice Age
+        public float FireElementalChillDamage = 0.05f; // Share of a fire elemental's health the cold or rain takes now and then (range 0 to 0.5)
+        public float FireElementalChillBirthBlock = 0.5f; // Chance a fire elemental in the cold fails to spawn a new one; half that elsewhere in a chilly world (range 0 to 1)
+        public int InfernalOutbreakSize = 300; // Fire elementals alive at once during the calm that count as an outbreak and tilt the next era toward an Ice Age (range 20 to 100000)
+
         // Performance
         public int MaxTileChangesPerFrame = 40; // Most tiles changed in one frame (range 1 to 2000)
         public float FrameBudgetMs = 1.5f; // Time per frame for all LivingWorld work (range 0.2 to 20)
@@ -133,6 +139,9 @@ namespace LivingWorld
             VerdantWeight = Mathf.Clamp(VerdantWeight, 0, 20);
             EraLandShare = Mathf.Clamp(EraLandShare, 0.005f, 0.5f);
             MaxClimateTiles = Mathf.Clamp(MaxClimateTiles, 100, 500000);
+            FireElementalChillDamage = Mathf.Clamp(FireElementalChillDamage, 0f, 0.5f);
+            FireElementalChillBirthBlock = Mathf.Clamp(FireElementalChillBirthBlock, 0f, 1f);
+            InfernalOutbreakSize = Mathf.Clamp(InfernalOutbreakSize, 20, 100000);
             MaxTileChangesPerFrame = Mathf.Clamp(MaxTileChangesPerFrame, 1, 2000);
             FrameBudgetMs = Mathf.Clamp(FrameBudgetMs, 0.2f, 20f);
             MessageCooldownSeconds = Mathf.Clamp(MessageCooldownSeconds, 0f, 600f);

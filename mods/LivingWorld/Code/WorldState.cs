@@ -105,6 +105,8 @@ namespace LivingWorld
         public int ClimateTilesRecovered;
         public int VerdantTilesHealed;
         public int ErasSeen;
+        // most fire elementals alive at once since the last era began (an outbreak tilts the next era)
+        public int InfernalPeak;
 
         public byte PaletteIndex(TopTileType top)
         {

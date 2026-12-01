@@ -251,6 +251,15 @@ namespace LivingWorld
             }
 
             if (GameUiStyle.ToggleButton(
+                $"Fire & Ice: {(Settings.EnableInfernalClimate ? "ON" : "OFF")} ({InfernalClimate.FireElementalsNow} fire elementals)",
+                Settings.EnableInfernalClimate,
+                "Fire & Ice|Fire elementals lose a little health and breed less on snow and ice, during an Ice Age and while the game's era brings rain or winter. A big fire elemental outbreak makes the next era likelier to be an Ice Age.|Saved automatically"))
+            {
+                Settings.EnableInfernalClimate = !Settings.EnableInfernalClimate;
+                SaveSettings();
+            }
+
+            if (GameUiStyle.ToggleButton(
                 $"Era Indicator: {(Settings.ShowClimateIndicator ? "ON" : "OFF")}",
                 Settings.ShowClimateIndicator,
                 "Era Indicator|A small label at the top of the screen while a climate era is under way.|Saved automatically"))

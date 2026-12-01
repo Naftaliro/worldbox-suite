@@ -4,10 +4,15 @@ all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod i
 
 ## 1.2.0
 
-ready for the steam workshop, with steadier long worlds and big populations.
+fire and ice, steadier long worlds, and ready for the steam workshop. fire elementals stay a real, dramatic threat, kingdoms learn to fight back, and the world stops melting your PC while it burns.
 
 ### mods
 
+* **CoreScale: fire budget.** burning tiles are some of the most expensive things in a world, and a few hundred fire elementals set the ground alight with every step. past a budget of burning tiles (scaled to map size, a little lower at 20x to 60x speed and while frames are slow), new flames sputter out more and more often, the game's own rain falls over the biggest blazes (a rain cloud drifts in, the drops put the fire out and sting fire elementals, just like the Rain power) and far past it the oldest fires burn out. fire from god powers, dragons, bombs and lava always burns. the F8 HUD shows active fires against the budget. settings: `EnableFireBudget`, `FireBudgetMin`, `FireBudgetPer1000Tiles`, `FireRainOverBlazes`.
+* **CoreScale: fire elementals get their own, smaller slice of land** (`FireElementalLandShare`, 0.08) instead of the 0.25 every species without a home biome gets, shared by all five kinds together (they were each getting the full share). *Chaos* keeps it at 0.25. Balance Lab, on a copy of the 234k-unit fire elemental disaster world at 60x with *Chaos*: 17 fps before, 21 fps now (worst stretch 14 → 18), and a steady ~400 fire elementals instead of a spike to 2,000 that then died out.
+* **GrandWarfare: Flamewardens.** a kingdom that keeps losing people and cities to fire, fire elementals or demons trains Flamewardens, announced once ("The kingdom of X trains Flamewardens"): a few at a time, its warriors fighting near the flames or on infernal land become fire-proof (the game's own trait). when the fire is long gone they stand down and lose it again (babies who inherited it the game's way keep it), so one bad century doesn't make a realm immune to dragons forever. a kingdom whose city burned also hunts fire creatures with vengeance for a while: its people deal extra damage to fire elementals and demons. both show up on WorldBox TV and in the Hall of Legends.
+* **ApexFactions: the Order of White Mages.** when fire elementals and demons seriously threaten a city, a small band of white mages appears at the edge of town and hunts them (they're not warded against fire, so a band can lose to a big horde). one band at a time, with cooldowns per kingdom and for the world and a cap on how many serve at once. they're wild white mages, so a mage who slays enough may ascend and found a white mage realm of its own under the usual Living Kingdoms rules. on WorldBox TV and in the Hall of Legends too.
+* **LivingWorld: fire & ice.** fire elementals lose a little health and breed less on snow and ice, during an Ice Age and while the game's era brings rain or winter, and a big fire elemental outbreak makes the next climate era likelier to be an Ice Age. subtle on purpose.
 * **your settings and chronicles moved out of the mod folders**, into WorldBox's data folder: `mods_config/<mod id>/` next to your saves (NeoModLoader's own folder for mod settings). a Workshop update or a reinstall replaces a mod's folder, and now nothing of yours is in it. on its first start each mod copies its old files over, checks every byte, and tucks the originals into a `.pre-1.2` folder inside the mod folder (moving them back gives you 1.1 exactly). Steam Cloud doesn't sync that folder, same as before.
 * every mod runs on its own, with just NeoModLoader: each one was loaded alone in the game, ran a world and opened its panels without an error.
 * every mod has a 512×512 Workshop preview (`preview.png`) and its Workshop categories in `mod.json`.
@@ -33,6 +38,8 @@ ready for the steam workshop, with steadier long worlds and big populations.
 * `scripts/workshop_stage.py` builds clean upload folders, checks them (and installed folders) the way Steam and NML's uploader will, makes the previews, and copies Workshop ids back into the repo. [docs/WORKSHOP.md](docs/WORKSHOP.md) walks through publishing every mod with NML's in-game uploader.
 * Balance Lab backs up and restores the new `mods_config` folder, writes presets where the mods read them, and can run several launches with one mod at a time under one lock (`modSets`, `probePanels`).
 * Balance Lab: a steady-state frame summary per run (fps, p50/p95/p99/worst frame, years per minute, GC collections, LOD tier share), per-run mod settings and camera, and optional timing of the game's own sections, every batch job and every suite patch.
+* Balance Lab samples burning and burned tiles, fire elementals and the new fire counters.
+
 
 ## 1.1.0
 

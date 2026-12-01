@@ -37,6 +37,8 @@ namespace BalanceLabQA
         public Dictionary<string, Dictionary<string, object>> settings = new Dictionary<string, Dictionary<string, object>>();
         public string zoom = "";       // "far" (whole map), "near" (close on a city) or "" (as loaded)
         public float warmup = 30f;     // real seconds after loading left out of the frame-time summary
+        public int ignite = 0;             // fire stress: random burnable tiles set alight every igniteSeconds
+        public float igniteSeconds = 10f;
     }
 
     public class LabRequest
@@ -227,7 +229,7 @@ namespace BalanceLabQA
                         ApplySettings(run);
                         try { ApplyZoom(run.zoom); } catch (Exception e) { _run["zoom_error"] = e.Message; }
                         OpenCsv(run.name);
-                        _state = 3; _timer = 0f; _sampleTimer = 0f; _worst = 0f; _frameSum = 0f; _frames = 0;
+                        _state = 3; _timer = 0f; _sampleTimer = 0f; _igniteTimer = 0f; _worst = 0f; _frameSum = 0f; _frames = 0;
                         _frameMs.Clear(); Array.Clear(_tierFrames, 0, 4); _skipFrame = false;
                         _perfStarted = false;
                         if (Profiler.Installed) Profiler.Reset();
@@ -249,6 +251,11 @@ namespace BalanceLabQA
                     _skipFrame = false;
                     _sampleTimer += dt;
                     var cur = _req.runs[_idx];
+                    if (cur.ignite > 0)
+                    {
+                        _igniteTimer += dt;
+                        if (_igniteTimer >= Math.Max(1f, cur.igniteSeconds)) { _igniteTimer = 0f; Ignite(cur.ignite); }
+                    }
                     if (_sampleTimer >= _req.sampleSeconds) { _sampleTimer = 0f; Sample(); Flush(); _skipFrame = true; }
                     if (_req.probePanels) ProbePanels();
                     int yearsPassed = MapBox.instance.map_stats.history_current_year - _startYear;
@@ -322,6 +329,29 @@ namespace BalanceLabQA
                 lock (_errors) { _run["panel_errors"] = _errors.Count - _probeErrors; }
                 _probeStage = 2;
             }
+        }
+
+        // ---------- fire stress ----------
+
+        private float _igniteTimer;
+        public static int Ignited;
+        private static readonly MethodInfo StartFire = typeof(WorldTile).GetMethod("startFire", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        private readonly System.Random _fireRng = new System.Random(1206560);
+
+        // Lightning-strike style: forced fires on random burnable land, so the same load hits every
+        // run; whether it spreads is up to the game (and CoreScale's fire budget)
+        private void Ignite(int count)
+        {
+            var world = MapBox.instance;
+            if (world == null || StartFire == null || MapBox.width <= 0) return;
+            int done = 0;
+            for (int tries = 0; tries < count * 20 && done < count; tries++)
+            {
+                WorldTile t = world.GetTile(_fireRng.Next(MapBox.width), _fireRng.Next(MapBox.height));
+                if (t?.Type == null || !t.Type.burnable || t.Type.liquid) continue;
+                try { if ((bool)StartFire.Invoke(t, new object[] { true })) done++; } catch { }
+            }
+            Ignited += done;
         }
 
         // ---------- seeding a fresh world ----------
@@ -404,7 +434,24 @@ namespace BalanceLabQA
             "living_founded", "ma_tier0", "ma_tier1", "ma_tier2", "ma_tier3", "ma_vehicles",
             "era1", "era2", "era3", "era4", "era5", "governments", "guard_removed", "capacity_blocked",
             "alien_threat", "alien_invaders", "wild_top",
+            "fires", "burned_tiles", "fire_elementals", "fire_elementals_wild", "fire_budget", "fire_sputtered", "fire_rains",
+            "flamewarden_kingdoms", "flamewardens_trained", "white_mage_bands", "white_mages_alive", "chill_hits",
         };
+
+        private static readonly FieldInfo FireTilesField = typeof(WorldBehaviourActionFire).GetField("_tiles", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+
+        // burning tiles from the game's own set (WorldBehaviourActionFire), burned (cooling) tiles from its other set
+        private static int CountFires()
+        {
+            try { return FireTilesField?.GetValue(null) is ICollection<WorldTile> set ? set.Count : -1; }
+            catch { return -1; }
+        }
+
+        private static int CountBurned()
+        {
+            try { return WorldBehaviourActionBurnedTiles.countBurnedTiles(); }
+            catch { return -1; }
+        }
 
         private void Sample()
         {
@@ -412,11 +459,16 @@ namespace BalanceLabQA
             if (world == null) return;
             int year = world.map_stats.history_current_year;
             var units = world.units.units_only_alive;
-            int civUnits = 0, wildUnits = 0, vehicles = 0;
+            int civUnits = 0, wildUnits = 0, vehicles = 0, fireEl = 0, fireElWild = 0;
             var wildBySpecies = new Dictionary<string, int>();
             foreach (var a in units)
             {
                 if (a?.asset == null) continue;
+                if (a.asset.id != null && a.asset.id.StartsWith("fire_elemental"))
+                {
+                    fireEl++;
+                    if (a.kingdom == null || !a.kingdom.isCiv()) fireElWild++;
+                }
                 if (a.kingdom != null && a.kingdom.isCiv()) civUnits++;
                 else if (!a.asset.is_boat)
                 {
@@ -530,6 +582,11 @@ namespace BalanceLabQA
                 Stat("CoreScale.PopulationGuard", "TotalRemoved"), Stat("CoreScale.CarryingCapacity", "BirthsBlocked"),
                 Stat("ApexFactions.AlienThreatSystem", "IsAlienThreatActive"), Stat("ApexFactions.AlienThreatSystem", "ActiveAlienUnits"),
                 Csv(string.Join(" ", wildBySpecies.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key}={kv.Value}"))),
+                CountFires().ToString(Inv), CountBurned().ToString(Inv), fireEl.ToString(Inv), fireElWild.ToString(Inv),
+                Stat("CoreScale.FireBudget", "Budget"), Stat("CoreScale.FireBudget", "Sputtered"), Stat("CoreScale.FireBudget", "RainsCalled"),
+                Stat("GrandWarfare.Flamewardens", "KingdomsTraining"), Stat("GrandWarfare.Flamewardens", "TotalTrained"),
+                Stat("ApexFactions.WhiteMageOrder", "BandsCalled"), Stat("ApexFactions.WhiteMageOrder", "MagesAlive"),
+                Stat("LivingWorld.InfernalClimate", "ChillHits"),
             };
             _csv?.WriteLine(string.Join(",", row));
             _csv?.Flush();
@@ -721,6 +778,13 @@ namespace BalanceLabQA
                 ("ModernAge.ModernCombatPatches", "BulletsDeflected"), ("ModernAge.ModernCombatPatches", "ArmorKillsCountered"),
                 ("ModernAge.ModernCombatPatches", "AirIntercepts"),
                 ("CoreScale.PopulationGuard", "TotalRemoved"), ("CoreScale.PerformanceSafety", "Interventions"),
+                ("CoreScale.FireBudget", "PeakFires"), ("CoreScale.FireBudget", "Sputtered"), ("CoreScale.FireBudget", "RainsCalled"),
+                ("CoreScale.FireBudget", "FiresDoused"), ("GrandWarfare.Flamewardens", "TotalTrained"), ("GrandWarfare.Flamewardens", "KingdomsAdopted"),
+                ("GrandWarfare.Flamewardens", "VengeanceHits"), ("ApexFactions.WhiteMageOrder", "BandsCalled"), ("ApexFactions.WhiteMageOrder", "MagesCalled"),
+                ("ApexFactions.WhiteMageOrder", "InfernalsSlain"), ("LivingWorld.InfernalClimate", "ChillHits"), ("LivingWorld.InfernalClimate", "BirthsChilled"),
+                ("CoreScale.FireBudget", "TotalMs"), ("CoreScale.FireBudget", "WorstMs"), ("GrandWarfare.Flamewardens", "TotalMs"), ("GrandWarfare.Flamewardens", "WorstMs"),
+                ("ApexFactions.WhiteMageOrder", "TotalMs"), ("ApexFactions.WhiteMageOrder", "WorstMs"), ("LivingWorld.InfernalClimate", "TotalMs"), ("LivingWorld.InfernalClimate", "WorstMs"),
+                ("LivingWorld.Engine", "TotalMs"), ("BalanceLabQA.Runner", "Ignited"), ("GrandWarfare.Flamewardens", "MaxGrief"),
             }) counters[type + "." + member] = Stat(type, member);
             _run["counters"] = counters;
             _run["autosaves_blocked"] = Main.AutosavesBlocked;
