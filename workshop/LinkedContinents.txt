@@ -1,0 +1,35 @@
+[h1]LinkedContinents: fleets that sail between your worlds[/h1]
+
+Make separate saves act like neighbouring continents. Soldiers who sail off one edge of a world land on the opposite coast of another the next time you open it. Each world stays its own size; only the travellers move.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+
+[h2]Features[/h2]
+[list]
+[*][b]Manual expeditions:[/b] send up to 12 soldiers from the strongest kingdom to the target world (never kings, leaders, captains or favorites).
+[*][b]Automatic ocean portals[/b] (off by default): kingdom boats with passengers that reach the outbound edge leave for the target world. Boats carrying kings, leaders, captains or favorites stay.
+[*][b]Arrivals:[/b] when you open the target world, travellers land on the coast opposite the edge they left from, with their names and traits, and join a kingdom of the same name if there is one.
+[*][b]Safe queue:[/b] everyone in transit is kept in one file that's written safely; an unreadable file is set aside instead of overwritten.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F11[/b]: Ocean Portal panel: type the exact name of the target world, pick the outbound edge (East, West, North, South), switch auto portals, send an expedition, receive waiting fleets.
+[*]Settings are in linked_continents_config.json.
+[/list]
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]SuiteHub:[/b] a Dispatch Ocean Expedition button on the power bar.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Worlds are matched by name: renaming a world changes where its fleets go.
+[*]Travellers keep species, name and traits, but not items, level, health or family.
+[*]Travellers are really removed from the world they leave; at most 200 fleets wait in the queue.
+[*]No Harmony patches, so it doesn't clash with other mods' code.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/LinkedContinents.md]LinkedContinents on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

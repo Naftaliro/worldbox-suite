@@ -1,0 +1,38 @@
+[h1]EraChronicle: kingdom eras and a world history[/h1]
+
+Kingdoms climb through five eras as they grow, and every world keeps its own chronicle: snapshots of who ruled what, and a Hall of Legends of heroes, fallen kingdoms and great wars.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+
+[h2]Features[/h2]
+[list]
+[*][b]Five eras:[/b] Dawn Age, Bronze Kingdoms (60 people, 2 cities), Iron Empires (160, 3), Gunpowder & Sail (400, 5) and High Hegemony (800, 8). Reaching one heals the king and some soldiers and hands out wise, blessed and veteran traits.
+[*][b]Chronicle snapshots:[/b] every 5 years: every kingdom's era, population, cities and king, every active war and its dead.
+[*][b]Hall of Legends:[/b] heroes who reach 25 kills or 100 renown, how they fell, kingdoms founded and fallen, and wars that end with 100+ dead.
+[*][b]One chronicle per world:[/b] a stable id inside the save keeps worlds with the same name apart, and playing on from an older save starts its own branch.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F7[/b]: EraChronicle panel with the latest era milestones, switches and Record Snapshot Now.
+[*]Settings (interval, legend thresholds, limits) are in erachronicle_config.json.
+[/list]
+
+[h2]Reading the history[/h2]
+The chronicle is written as JSON files in the mod's chronicles folder. The free [url=https://github.com/Naftaliro/worldbox-suite]WorldBox Studio[/url] app reads them: border replays over the centuries, population charts and the Hall of Legends. In the game itself you see the latest era milestones.
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]ApexFactions:[/b] dragon bonds, fallen dragon protectors and Legendary Ascensions go into the Hall of Legends.
+[*][b]LivingWorld:[/b] climate eras, big land reclamations and new islands go into the Hall of Legends.
+[*][b]SuiteHub:[/b] a Record Chronicle Snapshot button on the power bar.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Era rewards are real gameplay bonuses; switch era progression off if you only want the record.
+[*]Removing the mod is harmless: the only thing it leaves in a save is the world's chronicle id and a small flag on legendary heroes.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/EraChronicle.md]EraChronicle on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

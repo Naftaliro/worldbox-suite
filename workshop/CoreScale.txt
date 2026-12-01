@@ -1,0 +1,40 @@
+[h1]CoreScale: giant maps that stay playable[/h1]
+
+Giant map sizes, hyper speed up to 60x, and everything that keeps huge, fast, crowded worlds from grinding to a halt. Kingdoms, cities, armies, leaders and favorites are never thinned.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+
+[h2]Features[/h2]
+[list]
+[*][b]Giant maps:[/b] Colossal (12x12), Continental (16x16), Planetary (20x20) and Leviathan (24x24) chunks, right in the game's own Create New World screen. The camera zooms out further on big maps.
+[*][b]Hyper speed:[/b] a real 60x speed, and the game's hourglass button cycles 5x, 10x, 20x, 40x, 60x.
+[*][b]Adaptive LOD:[/b] at 3k, 8k and 15k living units (or when FPS drops) it trims cosmetic work: shadows, shakes, sparkles, flashes, animation and flora spread, then staggers AI and target scans. Turbo Mode does this all the time.
+[*][b]Battalion compression:[/b] in mega-wars (12k+ kingdom population) big armies fold a few soldiers into a stronger veteran captain, so unit counts drop without weakening the army.
+[*][b]Carrying capacity:[/b] wild species slow their births as they fill their home biomes and stop when full, so long worlds level off by themselves. Kingdoms and god-power spawns are never limited.
+[*][b]Population Guard:[/b] the emergency backstop. When a world is over its unit budget or one wild species runs away (demons, fire elementals...), the excess is removed a few hundred per frame, newest first, with no big hitch.
+[*][b]Performance Safety:[/b] if frames stay very slow for 20 seconds, it steps hyper speed down a notch (and tells you) instead of letting the game freeze.
+[*]Stability fixes for two game crashes on big, many-core worlds.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F8[/b]: Perf HUD with live FPS, population, LOD tier, speed buttons and every switch.
+[*]All settings (unit budgets, capacities, LOD thresholds and more) are in corescale_config.json in the mod folder.
+[/list]
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]SuiteHub:[/b] Cycle Hyper Speed, Turbo Mode and Population Guard buttons on the bottom power bar.
+[*][b]LivingWorld:[/b] ice ages and droughts change biome sizes, and carrying capacity follows them, so cold creatures thrive in an ice age.
+[*][b]ApexFactions:[/b] keeps giant wild hordes small enough to found kingdoms sensibly.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Battalion compression really removes the merged soldiers (their health and renown go to the captain).
+[*]Performance Safety only ever slows the game down; raise the speed yourself again.
+[*]Other performance mods that skip the same unit updates may double up with it.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/CoreScale.md]CoreScale on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

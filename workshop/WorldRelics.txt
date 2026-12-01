@@ -1,0 +1,41 @@
+[h1]WorldRelics: walls, highways, bridges and ruins[/h1]
+
+Prosperous cities wall themselves in, capitals grow citadels, major cities are joined by wide highways, friendly coasts get bridges, and fallen cities leave ruins that crack, grow moss and go wild over the centuries. Plus an optional Dense Cities mode and tectonic events.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+
+[h2]Features[/h2]
+[list]
+[*][b]City walls:[/b] cities with 85+ people build gated stone walls, iron from 260+. Farmland is left alone.
+[*][b]Imperial highways:[/b] 2-3 tile wide cobblestone roads between major friendly or allied cities, with small bridges over narrow water.
+[*][b]Capital citadels:[/b] a double-thick gated fortress ring around major capitals, where defenders slowly heal.
+[*][b]Sea bridges:[/b] stone causeways across narrow straits between allied coastal cities.
+[*][b]Centuries-long ruins:[/b] a fallen city's walls turn cracked and ancient after 45 years, mossy after 120, wild and overgrown after 210.
+[*][b]Dense Cities[/b] (off by default): compact footprints, up to 2.5x housing in manors and halls, 30% faster building. Fully reversible.
+[*][b]Empire-Safe Tectonic Rift:[/b] carves a widening ocean strait across the map, moving units to safety and leaving inland cities untouched.
+[*][b]Pangaea Drift:[/b] slides two halves of a continent apart across the ocean, carrying units along. It knocks down every building in the world first, so save before you try it.
+[*]Optional rare natural rifts.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]Alt+R[/b]: WorldRelics panel with build-now buttons, every switch, tectonics controls (speed, width, stop) and a list of ruin sites with Go buttons.
+[*]Settings are in worldrelics_config.json.
+[/list]
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]SuiteHub:[/b] build-now, age-ruins and tectonics buttons on the power bar, and one switch for all the city systems.
+[*][b]VisualPolish:[/b] Extended HD Zoom keeps walls and highways visible further out.
+[*][b]LivingWorld:[/b] it never fills a strait, so bridges still have something to cross.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Walls, roads and bridges are ordinary game tiles and stay in your save.
+[*]The ruin list isn't saved: after a reload, existing ruins stop aging.
+[*]Dense Cities edits the game's building definitions while it's on.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/WorldRelics.md]WorldRelics on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

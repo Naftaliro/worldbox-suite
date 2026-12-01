@@ -1,0 +1,42 @@
+[h1]VisualPolish: a clearer, prettier map and WorldBox TV[/h1]
+
+Buildings and units stay sharp further out, neighbouring kingdoms get colors you can tell apart, borders read clearly, and there are lighting moods, a photo mode and WorldBox TV, a camera that directs itself.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+
+[h2]Features[/h2]
+[list]
+[*][b]Extended HD Zoom:[/b] the game switches to its blocky pixel map later (2.5x by default, up to 6x), or never with Always HD.
+[*][b]Distinct Kingdom Colors:[/b] when a smaller or newer kingdom's color is too close to a bigger neighbour's, it gets the palette color that stands out most.
+[*][b]Enhanced Borders:[/b] brighter territory borders at any zoom.
+[*][b]Lighting presets:[/b] Crisp Vibrant, Golden Hour, Moonlit Night, Parchment Atlas, Mocha Twilight, or a dynamic day/night cycle. Plus a soft vignette.
+[*][b]Always Day:[/b] hides night, moon, ash and storm darkness on your screen only; world ages keep working.
+[*][b]Lock Age of Hope:[/b] keeps the world in the Age of Hope (this one does change the world).
+[*][b]Photo mode:[/b] hide the interface for clean screenshots.
+[*][b]WorldBox TV:[/b] a hands-off camera for a world on a second monitor. It glides to the biggest battles, sieges, new and falling kingdoms, revolts, disasters and dragons, names them in a small caption, and drifts over the land in between. Any click, scroll or key hands the camera back to you for a few seconds.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F9[/b]: VisualPolish panel (all switches, sliders and TV options). Changes save automatically.
+[*][b]F6[/b]: photo mode.
+[*][b]Alt+T[/b]: WorldBox TV on/off. [b]Alt+N[/b]: next shot.
+[*]All keys can be changed in visualpolish_config.json.
+[/list]
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]SuiteHub:[/b] Always Day, Colors & Borders, HD Zoom and WorldBox TV switches on the bottom power bar.
+[*][b]LivingWorld:[/b] climate eras, new islands and land reclamation become TV shots.
+[*][b]ApexFactions:[/b] Legendary Ascensions become TV shots.
+[*]Other mods can send WorldBox TV their own events (see the guide).
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Recolored kingdoms keep their new color in the save.
+[*]With CoreScale, Extended HD Zoom means CoreScale's "zoomed out" savings kick in later.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/VisualPolish.md]VisualPolish on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]
