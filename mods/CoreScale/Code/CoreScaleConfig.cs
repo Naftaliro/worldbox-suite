@@ -57,6 +57,12 @@ namespace CoreScale
         public float SafetySlowFrameMs = 250f; // A frame slower than this many milliseconds counts as struggling (range 50 to 2000)
         public float SafetySlowSeconds = 20f; // Seconds of struggling before Performance Safety steps in (range 5 to 300)
 
+        // Fire Budget: a ceiling on how much of the world can burn at once (burning tiles are expensive)
+        public bool EnableFireBudget = true; // Past the budget, new flames sputter out more and more often and the oldest fires burn out. Fire from god powers, dragons and bombs always burns
+        public int FireBudgetMin = 400; // Burning tiles any map may have before flames start to sputter (range 50 to 100000)
+        public float FireBudgetPer1000Tiles = 3f; // Bigger maps may burn more: burning tiles per 1000 tiles of map; a bit less at 20x to 60x speed (range 0.1 to 100)
+        public bool FireRainOverBlazes = true; // While the world is over its fire budget, the game's own rain falls over the biggest blazes
+
         // Camera zoom bounds for massive and stitched maps
         public float ZoomOutMultiplier = 2.4f;
         public float ZoomInMin = 4.0f;
