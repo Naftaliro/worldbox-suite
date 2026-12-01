@@ -1,13 +1,16 @@
 // Applying a difficulty & pace preset to the installed suite mods. Before anything is written, the
 // settings files the preset touches are copied into a backup folder (with a manifest saying
-// which files didn't exist yet), so "Undo last preset" puts them back exactly. No Electron here,
+// which files didn't exist yet), so "Undo last preset" puts them back exactly. The files live in
+// each mod's data folder (mods_config/<UID>/); a mod that hasn't started since 1.2 still has its
+// old copy in the mod folder, which is what gets backed up then, and undo writes it back to the
+// data folder (the mod reads that one first, so it's the same settings). No Electron here,
 // so tests run it against fake game folders; mods.ts wires it to IPC.
 
 import { promises as fs } from 'fs'
 import path from 'path'
-import { discoverMods, GameRunningError, readModConfig, writeModConfig, type ConfigSchema } from '../../shared/mods'
+import { dataWritePath, discoverMods, GameRunningError, readModConfig, resolveDataFile, writeModConfig, type ConfigSchema, type ModDataLocation } from '../../shared/mods'
 import { PRESETS, findPreset, presetChanges, type Preset, type PresetChange } from '../../shared/mods/presets'
-import { bundledMods, configSchemasFor, friendlyError, type ModsDeps, type OpResult } from './modsCore'
+import { bundledMods, configSchemasFor, dataLocation, friendlyError, type ModsDeps, type OpResult } from './modsCore'
 
 export interface PresetInfo {
   id: string
@@ -45,7 +48,7 @@ export function listPresets(): PresetInfo[] {
   return PRESETS.map(({ id, name, tagline, description }) => ({ id, name, tagline, description }))
 }
 
-interface Target { folder: string; dir: string; schemas: ConfigSchema[] }
+interface Target { folder: string; loc: ModDataLocation; schemas: ConfigSchema[] }
 
 /** Installed suite mods the preset touches: folder -> where its settings live + its schemas */
 async function targets(deps: ModsDeps, preset: Preset): Promise<Map<string, Target>> {
@@ -56,8 +59,9 @@ async function targets(deps: ModsDeps, preset: Preset): Promise<Map<string, Targ
     const b = bundled.find(x => x.folder === folder)
     if (!b) continue
     const mod = inv.mods.find(m => m.uid === b.decl.uid && m.source === 'mods' && !m.shadowedBy)
+      ?? (deps.modsConfigDir ? inv.mods.find(m => m.uid === b.decl.uid && m.source === 'workshop' && !m.shadowedBy) : undefined)
     if (!mod) continue
-    out.set(folder, { folder, dir: mod.declDir, schemas: await configSchemasFor(b) })
+    out.set(folder, { folder, loc: dataLocation(deps, mod), schemas: await configSchemasFor(b) })
   }
   return out
 }
@@ -70,7 +74,7 @@ async function currentValues(t: Map<string, Target>, preset: Preset): Promise<Re
     cur[folder] = {}
     for (const fileName of Object.keys(files)) {
       const schema = tg.schemas.find(s => s.fileName === fileName)
-      if (schema) cur[folder][fileName] = (await readModConfig(tg.dir, schema)).values
+      if (schema) cur[folder][fileName] = (await readModConfig(tg.loc, schema)).values
     }
   }
   return cur
@@ -108,9 +112,9 @@ export async function applyPreset(deps: ModsDeps, id: string, backupRoot: string
       if (!tg) continue
       for (const fileName of Object.keys(files)) {
         if (!tg.schemas.some(s => s.fileName === fileName)) continue
-        const src = path.join(tg.dir, fileName)
-        let existed = true
-        try { await fs.copyFile(src, path.join(dir, `${folder}__${fileName}`)) } catch { existed = false }
+        const { path: src, where } = await resolveDataFile(tg.loc, fileName)
+        let existed = where !== 'none'
+        if (existed) { try { await fs.copyFile(src, path.join(dir, `${folder}__${fileName}`)) } catch { existed = false } }
         manifest.files.push({ folder, fileName, existed })
       }
     }
@@ -125,7 +129,7 @@ export async function applyPreset(deps: ModsDeps, id: string, backupRoot: string
       for (const [fileName, values] of Object.entries(files)) {
         const schema = tg.schemas.find(s => s.fileName === fileName)
         if (!schema) continue
-        const res = await writeModConfig(tg.dir, schema, values)
+        const res = await writeModConfig(tg.loc, schema, values)
         if (!res.ok) throw new Error(`${folder}: ${Object.entries(res.errors).map(([k, v]) => `${k} ${v}`).join(', ')}`)
         changed += Object.keys(values).length
       }
@@ -169,7 +173,7 @@ export async function undoLastPreset(deps: ModsDeps, backupRoot: string): Promis
       if (!/^[\w.-]+\.json$/.test(f.fileName) || !/^[\w.-]+$/.test(f.folder)) continue
       const tg = t.get(f.folder)
       if (!tg) continue
-      const dst = path.join(tg.dir, f.fileName)
+      const dst = await dataWritePath(tg.loc, f.fileName)
       if (f.existed) {
         const tmp = `${dst}.tmp-${process.pid}`
         await fs.copyFile(path.join(dir, `${f.folder}__${f.fileName}`), tmp)

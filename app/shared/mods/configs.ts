@@ -1,6 +1,7 @@
-// Suite mod settings: each mod saves a Newtonsoft JSON file (e.g. corescale_config.json) inside
-// its own Mods/<Folder> folder. The field list, types and defaults come from the mod's C#
-// config class, so the editor reads them from the bundled Code/*.cs instead of hard-coding.
+// Suite mod settings: each mod saves a Newtonsoft JSON file (e.g. corescale_config.json) in its
+// data folder, <persistentDataPath>/mods_config/<UID>/ (up to 1.1: inside its Mods/<Folder>; see
+// suiteData.ts). The field list, types and defaults come from the mod's C# config class, so the
+// editor reads them from the bundled Code/*.cs instead of hard-coding.
 //
 // Newtonsoft writes floats with a decimal point (180.0) and enums/KeyCodes as numbers. We keep
 // that: a float stays a float literal and unknown keys are written back untouched.
@@ -9,6 +10,7 @@ import { randomBytes } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
 import { parseLenientJson } from './modJson'
+import { dataWritePath, resolveDataFile, type DataFileWhere, type DataLocationArg } from './suiteData'
 
 export type ConfigFieldType = 'bool' | 'int' | 'float' | 'string' | 'enum' | 'keycode' | 'map' | 'list' | 'unknown'
 
@@ -194,11 +196,14 @@ export function parseConfigClass(src: string, className: string, fileName: strin
   return { className, fileName, fields }
 }
 
-/** Find `Path.Combine(<x>, "something_config.json")` and the class it lives in. */
+/**
+ * Find `SuiteData.ReadPath(<x>, "something_config.json")` (or the 1.1 form,
+ * `Path.Combine(<x>, "something_config.json")`) and the class it lives in.
+ */
 export function findConfigDeclarations(src: string): { className: string; fileName: string }[] {
   const out: { className: string; fileName: string }[] = []
   const clean = stripCsComments(src)
-  for (const m of clean.matchAll(/Path\.Combine\(\s*\w+\s*,\s*"([^"]+_config\.json)"\s*\)/g)) {
+  for (const m of clean.matchAll(/(?:Path\.Combine|SuiteData\.(?:ReadPath|WritePath))\(\s*\w+\s*,\s*"([^"]+_config\.json)"\s*\)/g)) {
     // the class whose body contains this position
     const before = clean.slice(0, m.index)
     const classes = [...before.matchAll(/\bclass\s+(\w+)/g)]
@@ -333,7 +338,10 @@ export function validateConfig(schema: ConfigSchema, values: Record<string, unkn
 
 export interface ModConfigFile {
   schema: ConfigSchema
+  /** the file the current values come from (the data folder's path when there's none yet) */
   path: string
+  /** 'mod-folder': still the 1.1 copy the mod hasn't moved yet (or a default it ships) */
+  where: DataFileWhere
   exists: boolean
   /** Current values: the file merged over the schema defaults */
   values: Record<string, unknown>
@@ -341,32 +349,35 @@ export interface ModConfigFile {
   parseError?: string
 }
 
-export async function readModConfig(installedModDir: string, schema: ConfigSchema): Promise<ModConfigFile> {
-  const p = path.join(installedModDir, schema.fileName)
+/** `loc`: the mod's data location, or a plain folder that holds everything (1.1 layout). */
+export async function readModConfig(loc: DataLocationArg, schema: ConfigSchema): Promise<ModConfigFile> {
+  const { path: p, where } = await resolveDataFile(loc, schema.fileName)
   const defaults: Record<string, unknown> = {}
   for (const f of schema.fields) if (f.default !== undefined) defaults[f.name] = f.default
   let text: string
-  try { text = await fs.readFile(p, 'utf8') } catch { return { schema, path: p, exists: false, values: defaults } }
+  try { text = await fs.readFile(p, 'utf8') } catch { return { schema, path: p, where: 'none', exists: false, values: defaults } }
   try {
     const doc = parseConfigJson(text)
-    return { schema, path: p, exists: true, values: { ...defaults, ...doc.values } }
+    return { schema, path: p, where, exists: true, values: { ...defaults, ...doc.values } }
   } catch (e) {
-    return { schema, path: p, exists: true, values: defaults, parseError: (e as Error).message }
+    return { schema, path: p, where, exists: true, values: defaults, parseError: (e as Error).message }
   }
 }
 
 /**
- * Save edited values. Keeps keys we don't know about, keeps the file's key order, and writes
- * float fields (per schema or per the existing file) with a decimal point.
+ * Save edited values into the data folder. Starts from the current file (the data folder's copy,
+ * else the mod folder's old one), keeps keys we don't know about and the file's key order, and
+ * writes float fields (per schema or per the existing file) with a decimal point.
  */
-export async function writeModConfig(installedModDir: string, schema: ConfigSchema, edited: Record<string, unknown>): Promise<ConfigValidation> {
+export async function writeModConfig(loc: DataLocationArg, schema: ConfigSchema, edited: Record<string, unknown>): Promise<ConfigValidation> {
   const check = validateConfig(schema, edited)
   if (!check.ok) return check
-  const p = path.join(installedModDir, schema.fileName)
+  const current = (await resolveDataFile(loc, schema.fileName)).path
+  const p = await dataWritePath(loc, schema.fileName)
   let base: Record<string, unknown> = {}
   const floatKeys = new Set(schema.fields.filter(f => f.type === 'float').map(f => f.name))
   try {
-    const doc = parseConfigJson(await fs.readFile(p, 'utf8'))
+    const doc = parseConfigJson(await fs.readFile(current, 'utf8'))
     base = doc.values
     for (const k of doc.floatKeys) if (!schema.fields.some(f => f.name === k && f.type !== 'float')) floatKeys.add(k)
   } catch { /* new or broken file: start from scratch */ }

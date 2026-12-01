@@ -54,9 +54,15 @@ export interface BundledMod {
 
 export interface SuiteModState {
   bundled: BundledMod
+  /** the copy that counts: the one in Mods (or Mods_Disabled), else a Workshop copy */
   installed?: FoundMod
-  /** installed but its files differ from the bundled release */
+  /**
+   * installed but its files differ from the bundled release. Never set for a Workshop copy:
+   * Steam keeps that one up to date, and the app doesn't write into Steam's folders.
+   */
   outdated: boolean
+  /** copies of this mod in Steam's Workshop folder (loaded only when there's none in Mods) */
+  workshopCopies: FoundMod[]
 }
 
 export interface ModInventory {
@@ -191,10 +197,33 @@ async function hashTree(root: string, rel: string, h: ReturnType<typeof createHa
     return
   }
   let data = await fs.readFile(abs)
+  // NML rewrites mod.json itself (Workshop id, tags, AI disclosure, its own key order); only
+  // what the mod declares counts
+  if (rel === 'mod.json') data = Buffer.from(canonicalModJson(data.toString('utf8')))
   // git can check out text with CRLF on Windows; don't let that count as a change
-  if (TEXT_EXT.has(path.extname(abs).toLowerCase())) data = Buffer.from(data.toString('utf8').replace(/\r\n/g, '\n'))
+  else if (TEXT_EXT.has(path.extname(abs).toLowerCase())) data = Buffer.from(data.toString('utf8').replace(/\r\n/g, '\n'))
   h.update(`${rel}\0${data.length}\0`)
   h.update(data)
+}
+
+/**
+ * Keys NML's in-game uploader writes into mod.json (ModDeclare.Save after an upload, a tag
+ * toggle or the AI disclosure window). They belong to the installed copy, not to the release.
+ */
+export const NML_OWNED_MOD_JSON_KEYS = ['steam_id', 'tags', 'ai_attribution', 'ai_badge_corner', 'ai_badge_style', 'ai_check_code', 'ai_check_art', 'ai_check_translation', 'ai_check_audio']
+
+/**
+ * mod.json reduced to what the mod declares, in a fixed order, so the same declaration hashes the
+ * same whether it's the repo's file or NML's rewrite of it (which normalizes GUID and adds
+ * defaults like "ModType": 0). Unreadable text is hashed as it is.
+ */
+export function canonicalModJson(text: string): string {
+  try {
+    const d = parseModJson(text)
+    return JSON.stringify([d.name, d.author, d.version, d.description, d.uid, d.repoUrl ?? '', d.iconPath ?? '', d.dependencies, d.optionalDependencies, d.incompatibleWith, d.modType, d.targetGameBuild || 0])
+  } catch {
+    return text.replace(/\r\n/g, '\n')
+  }
 }
 
 /** sha256 over the managed items of a mod folder (configs, chronicles etc. excluded) */
@@ -226,9 +255,11 @@ export async function suiteState(inventory: ModInventory, bundled: BundledMod[])
   const out: SuiteModState[] = []
   for (const b of bundled) {
     const installed = inventory.mods.find(m => m.uid === b.decl.uid && !m.shadowedBy && m.source !== 'workshop')
+      ?? inventory.mods.find(m => m.uid === b.decl.uid && m.source !== 'workshop')
       ?? inventory.mods.find(m => m.uid === b.decl.uid)
-    const outdated = installed ? (await hashManagedContent(installed.declDir)) !== b.contentHash : false
-    out.push({ bundled: b, installed, outdated })
+    const outdated = installed && installed.source !== 'workshop' ? (await hashManagedContent(installed.declDir)) !== b.contentHash : false
+    const workshopCopies = inventory.mods.filter(m => m.uid === b.decl.uid && m.source === 'workshop')
+    out.push({ bundled: b, installed, outdated, workshopCopies })
   }
   return out
 }
