@@ -3,7 +3,7 @@
   "author": "naftaliro",
   "version": "1.1.0",
   "GUID": "dev.3hz.worldbox.corescale",
-  "description": "Custom giant map sizes (up to 24x24 chunks), adaptive simulation LOD throttling, multi-core parallelism tuning, army battalion compression, extended zoom, and an F8 performance HUD.",
+  "description": "Keeps giant, fast, crowded worlds playable: map sizes up to 24x24 chunks, 10x to 60x speed, automatic detail tiers with an F8 performance HUD, army battalions, wildlife carrying capacity, a population guard, a fire budget, and crash and save guards.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
   "iconPath": "preview.png",
   "tags": [

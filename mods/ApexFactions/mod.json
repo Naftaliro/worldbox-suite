@@ -3,7 +3,7 @@
   "author": "naftaliro",
   "version": "1.1.0",
   "GUID": "dev.3hz.worldbox.apexfactions",
-  "description": "Warden 'Sleeping Giant' peaceful-until-provoked doctrine with configurable 15% mercy ceasefires, Living Kingdoms (every creature from demons and mages to fire elementals and ghosts can found a kingdom), Instant Species Awakener (Wolfkin & wild subspecies), and True Feral Pack Domains (F12 HUD).",
+  "description": "Who gets a kingdom, and how they behave: the Warden sentinel species (peaceful until provoked), animal kingdoms with 30 species personalities and Wolfkin, Living Kingdoms (demons, mages, cold ones, skeletons, bandits and more found realms), dragons that adopt a kingdom as its protector, and the Order of White Mages who answer fire. Panel: Alt+A.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
   "iconPath": "preview.png",
   "tags": [

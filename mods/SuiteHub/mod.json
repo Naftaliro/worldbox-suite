@@ -3,7 +3,7 @@
   "author": "naftaliro",
   "version": "1.1.0",
   "GUID": "dev.3hz.worldbox.suitehub",
-  "description": "Native WorldBox bottom power-bar tab for the entire suite, floating War & Diplomacy monitor, live Battlefield Conflict Radar, and in-game Multi-Continent World Builder.",
+  "description": "Two power-bar tabs for the suite mods you have installed, a live war ticker, a war & diplomacy monitor with a jump-to-battle button, and an in-game multi-continent world builder. Works alone; each suite mod adds its own buttons. F2 to F5.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
   "iconPath": "preview.png",
   "tags": [

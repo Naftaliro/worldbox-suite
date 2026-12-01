@@ -3,7 +3,7 @@
   "author": "naftaliro",
   "version": "1.1.0",
   "GUID": "dev.3hz.worldbox.linkedcontinents",
-  "description": "Connect separate continent worlds across ocean borders so fleets and invasion armies cross between saves without 100x RAM overhead (F11 Ocean Portal HUD).",
+  "description": "Link separate saves across an ocean edge: soldiers and fleets that sail off the map are queued and land on the matching coast of the other world, with their names, traits, level and health. Panel: F11.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
   "iconPath": "preview.png",
   "tags": [

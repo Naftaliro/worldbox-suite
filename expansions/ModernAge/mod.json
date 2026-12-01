@@ -3,7 +3,7 @@
   "author": "naftaliro",
   "version": "1.1.0",
   "GUID": "dev.3hz.worldbox.modernage",
-  "description": "Opt-in 3-tier industrial and modern warfare expansion: Tier 1 blackpowder & counters, Tier 2 light tanks/prop fighters/early helis/flak, Tier 3 MBTs/jets/attack helis/radar SAMs, 6 government systems, highways, and international trade/lend-lease (Alt+M HUD).",
+  "description": "Opt-in firearms expansion: kingdoms climb three tech tiers from muskets to tanks, jets and radar SAMs, each with counters, plus governments, highways and lend-lease between allies. Panel: Alt+M.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
   "iconPath": "preview.png",
   "tags": [

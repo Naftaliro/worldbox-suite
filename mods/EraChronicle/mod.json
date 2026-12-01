@@ -3,7 +3,7 @@
   "author": "naftaliro",
   "version": "1.1.0",
   "GUID": "dev.3hz.worldbox.erachronicle",
-  "description": "5-tier kingdom era progression with veteran milestones and automated JSON world-history snapshots readable in WorldBox Studio (F7 Chronicle HUD).",
+  "description": "Kingdoms climb five eras with rewards, and every world keeps its own history: snapshots, milestones and a Hall of Legends of heroes, wars and fallen kingdoms (browse it in WorldBox Studio). Panel: F7.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
   "iconPath": "preview.png",
   "tags": [
