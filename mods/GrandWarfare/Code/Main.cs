@@ -7,7 +7,7 @@ using UnityEngine;
 
 namespace GrandWarfare
 {
-    public class Main : MonoBehaviour, IMod
+    public partial class Main : MonoBehaviour, IMod
     {
         public static Main Instance { get; private set; }
         public static GrandWarfareConfig Settings { get; private set; }
@@ -31,6 +31,7 @@ namespace GrandWarfare
         private Vector2 _geoScroll;
         private float _supplyTimer = 0f;
         private float _navalTimer = 0f;
+        private float _blockadeTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
         private Rect _windowRect = new Rect(590, 86, 405, 505);
 
@@ -86,7 +87,11 @@ namespace GrandWarfare
                 case "espionage_chaotic": return Settings.ChaoticEspionageMode;
                 case "geopolitics": return Settings.EnableGeopoliticsAndTrade;
                 case "flamewardens": return Settings.EnableFlamewardens;
-                case "warfare_suite": return Settings.EnableEspionage && Settings.EnableGeopoliticsAndTrade;
+                // the bundle switch flips all seven, so it reads as on while any of them is
+                case "warfare_suite":
+                    return Settings.EnableEspionage || Settings.EnableGeopoliticsAndTrade || Settings.EnableNavalCombat
+                        || Settings.EnableCoastalBombardment || Settings.EnableNavalBlockades || Settings.EnableSupplyAttrition
+                        || Settings.EnableDefensePacts;
                 default: return false;
             }
         }
@@ -176,7 +181,7 @@ namespace GrandWarfare
         public string ToggleWarfareAndIntelBundle()
         {
             if (Settings == null) return "";
-            bool next = !(Settings.EnableEspionage && Settings.EnableGeopoliticsAndTrade);
+            bool next = !GetState("warfare_suite");
             Settings.EnableEspionage = next;
             Settings.EnableGeopoliticsAndTrade = next;
             Settings.EnableNavalCombat = next;
@@ -221,6 +226,7 @@ namespace GrandWarfare
         public static void ResetWorldState()
         {
             DefensePacts.Clear();
+            PactStore.OnWorldCleared();
             ActiveBlockades.Clear();
             EspionageSystem.ResetWorldState();
             GeopoliticsAndTradeSystem.ResetWorldState();
@@ -228,12 +234,11 @@ namespace GrandWarfare
             Flamewardens.ResetWorldState();
         }
 
-        public string FormTopDefensePact()
-        {
-            int before = DefensePacts.Count;
-            DiplomacyPactSystem.TryLinkTopPeacefulKingdoms();
-            return DefensePacts.Count > before ? "Formed defense pact between top 2 peaceful kingdoms!" : "Defense pact refreshed for top peaceful kingdoms.";
-        }
+        /// <summary>Forges the next defense pact: the biggest kingdom with the fewest pacts and its best partner.</summary>
+        public string FormTopDefensePact() => PactStore.ForgeNext();
+
+        /// <summary>A defense pact between the kingdom at the tile and its best partner.</summary>
+        public string ForgeDefensePactAtTile(WorldTile tile) => PactStore.ForgePactAtTile(tile);
 
         private void Update()
         {
@@ -273,11 +278,23 @@ namespace GrandWarfare
                     {
                         _supplyTimer = 0f;
                         SupplyLineSystem.TickSupplyAttrition();
-                        if (Settings.EnableNavalBlockades)
-                        {
-                            NavalCombatSystem.TickNavalBlockades();
-                        }
                     }
+                }
+
+                // blockades run on their own clock (same cadence as supply), so turning supply
+                // attrition off doesn't quietly turn blockades off too
+                if (Settings.EnableNavalBlockades)
+                {
+                    _blockadeTimer += dt;
+                    if (_blockadeTimer >= Settings.SupplyCheckInterval)
+                    {
+                        _blockadeTimer = 0f;
+                        NavalCombatSystem.TickNavalBlockades();
+                    }
+                }
+                else if (ActiveBlockades.Count > 0)
+                {
+                    ActiveBlockades.Clear();
                 }
             }
             catch (Exception e)
@@ -325,6 +342,13 @@ namespace GrandWarfare
             {
                 _warRoomTab = 2;
             }
+            if (GameUiStyle.ToggleButton(
+                "Powers",
+                _warRoomTab == 3,
+                "War Powers|Armory Blessing, Anoint War Hero, Royal Dynasty Blessing, Mercenaries, the 2-click spy and the pact forge: press one, then click the map."))
+            {
+                _warRoomTab = 3;
+            }
             GUILayout.EndHorizontal();
 
             GUILayout.Space(6);
@@ -337,9 +361,13 @@ namespace GrandWarfare
             {
                 DrawIntelligenceTab();
             }
-            else
+            else if (_warRoomTab == 2)
             {
                 DrawGeopoliticsTab();
+            }
+            else
+            {
+                DrawPowersTab();
             }
 
             GameUiStyle.CaptureTooltip();
@@ -351,7 +379,7 @@ namespace GrandWarfare
             var world = MapBox.instance;
             long activeWars = world?.wars != null ? world.wars.countActiveWars() : 0;
 
-            GameUiStyle.Label($"Active Wars: {activeWars}  |  Pacts: {DefensePacts.Count}", "War Room Overview|Ongoing world wars and mutual defense treaties currently enforced by GrandWarfare.", isHeader: true);
+            GameUiStyle.Label($"Active Wars: {activeWars}  |  Pacts: {PactStore.PactCount()}", "War Room Overview|Ongoing world wars and mutual defense treaties currently enforced by GrandWarfare.", isHeader: true);
             GameUiStyle.Label($"Naval Volleys: {NavalVolleysFired}  |  Ships Sunk: {ShipsSunk}", "Naval Combat Stats|Broadside volleys exchanged and enemy vessels sunk during this session.");
             GameUiStyle.Label($"Supply Attrition: {AttritionTicksApplied}  |  Blockades: {ActiveBlockades.Count}", "Logistics & Blockades|Attrition ticks dealt to overextended armies and enemy ports currently under naval blockade.");
             GUILayout.Space(6);
@@ -377,7 +405,7 @@ namespace GrandWarfare
             if (GameUiStyle.ToggleButton(
                 $"Naval Blockades: {(Settings.EnableNavalBlockades ? "ON" : "OFF")}",
                 Settings.EnableNavalBlockades,
-                "Port Blockades|Enemy ships holding within 24 tiles of a hostile coastal city drain nutrition from its defending garrison.|Saved automatically"))
+                "Port Blockades|Enemy ships holding within 24 tiles of a hostile coastal city drain nutrition from its defending garrison. Works with or without supply attrition.|Saved automatically"))
             {
                 Settings.EnableNavalBlockades = !Settings.EnableNavalBlockades;
                 Settings.Save(_declare.FolderPath);
@@ -411,10 +439,10 @@ namespace GrandWarfare
             }
 
             if (GameUiStyle.Button(
-                "Form Pact: Top 2 Peaceful Kingdoms",
-                "Forge Defense Pact|Links the two largest non-hostile kingdoms into a mutual defense treaty so they defend each other if invaded."))
+                "Forge Next Defense Pact",
+                "Forge Defense Pact|The biggest kingdom with the fewest pacts signs a mutual defense pact with its best partner (its own alliance first, then a kingdom it likes, then the closest; never an enemy). Press again for the next kingdom. To choose the kingdom yourself, use the Powers tab.|Pacts are kept in the save"))
             {
-                DiplomacyPactSystem.TryLinkTopPeacefulKingdoms();
+                try { WorldTip.showNowTop(FormTopDefensePact(), false); } catch { }
             }
         }
 
@@ -436,7 +464,7 @@ namespace GrandWarfare
             if (GameUiStyle.ToggleButton(
                 $"AI Auto-Spies: {(Settings.EnableAutoEspionage ? "ON" : "OFF (Manual Only)")}",
                 Settings.EnableAutoEspionage,
-                "AI Autonomous Spy Dispatch|OFF by default so spies only launch when you pick Origin → Target kingdoms with the Suite: Powers Spy brush. Turn ON to let rival AI kingdoms also dispatch spies periodically.|Saved automatically"))
+                "AI Autonomous Spy Dispatch|OFF by default so spies only launch when you pick Origin → Target kingdoms (Powers tab here, or SuiteHub's Spy brush). Turn ON to let rival AI kingdoms also dispatch spies periodically.|Saved automatically"))
             {
                 ToggleAutoEspionage();
             }
@@ -552,7 +580,7 @@ namespace GrandWarfare
                     {
                         GeopoliticsAndTradeSystem.CycleGovernment(k);
                     }
-                    if (GameUiStyle.Button("Spec", $"Cycle {k.name} Specialty|Switch between Balanced, Breadbasket, Armory State, Maritime Hub, and Research Hub.", GUILayout.Width(42)))
+                    if (GameUiStyle.Button("Spec", $"Cycle {k.name} Specialty|Switch between Balanced, Breadbasket (feeds allies), Armory State (arms allies), Maritime Hub (port gold and trade boats) and Research Hub (schools a few of its people every pulse; with ModernAge it also shares tech tiers with allies).", GUILayout.Width(42)))
                     {
                         GeopoliticsAndTradeSystem.CycleSpecialty(k);
                     }
@@ -981,36 +1009,6 @@ namespace GrandWarfare
             setA.Add(b.id);
             setB.Add(a.id);
             Debug.Log($"[GrandWarfare] Defense pact formed between {a.name} and {b.name}");
-        }
-
-        public static void TryLinkTopPeacefulKingdoms()
-        {
-            var world = MapBox.instance;
-            if (world?.kingdoms == null) return;
-
-            var civs = new List<Kingdom>();
-            var kingdomsSnapshot = new List<Kingdom>(world.kingdoms);
-            for (int i = 0; i < kingdomsSnapshot.Count; i++)
-            {
-                Kingdom k = kingdomsSnapshot[i];
-                if (k != null && k.isCiv() && k.isAlive())
-                {
-                    civs.Add(k);
-                }
-            }
-            civs.Sort((a, b) => b.getPopulationPeople().CompareTo(a.getPopulationPeople()));
-
-            for (int i = 0; i < civs.Count; i++)
-            {
-                for (int j = i + 1; j < civs.Count; j++)
-                {
-                    if (!civs[i].isEnemy(civs[j]))
-                    {
-                        AddDefensePact(civs[i], civs[j]);
-                        return;
-                    }
-                }
-            }
         }
 
         // When a war starts, pull any defense-pact allies of the defender onto the defending side

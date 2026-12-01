@@ -505,6 +505,10 @@ namespace GrandWarfare
             LaunchSpyMission(chosenOrigin, chosenTarget, candidate, showToast: false, isAutoDispatch: true);
         }
 
+        /// <summary>True between the spy brush's first click (origin) and its second (target).</summary>
+        public static bool HasPendingOrigin =>
+            _pendingOriginKingdomId > 0 && Time.unscaledTime - _pendingOriginTimestamp <= PendingOriginTimeoutSeconds;
+
         public static string SelectSpyKingdomAtTile(WorldTile tile)
         {
             EnsureAssetsRegistered();
@@ -917,7 +921,7 @@ namespace GrandWarfare
             return direct;
         }
 
-        private static Kingdom FindKingdomAtOrNearTile(MapBox world, WorldTile tile, float maxDistTiles)
+        internal static Kingdom FindKingdomAtOrNearTile(MapBox world, WorldTile tile, float maxDistTiles)
         {
             if (tile?.zone?.city != null && tile.zone.city.isAlive())
             {
