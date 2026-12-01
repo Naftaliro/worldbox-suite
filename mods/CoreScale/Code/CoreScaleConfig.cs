@@ -16,7 +16,7 @@ namespace CoreScale
         public float AutoTargetFps = 30f; // Frame rate Auto tries to hold before trimming more (range 15 to 60)
         public bool SkipAnimationsInStrategicZoom = true; // No walk animations, building wobble, sparkles or tile flashes while zoomed far out, where they're too small to see
         public bool ThrottleParticlesAndFlashes = true; // Lets the tiers cap particles, slash effects and tile flashes
-        public bool UnlockParallelism = true; // Keeps the game's multi-threaded job and chunk updates off (they crash big worlds on many-core CPUs) and gives the garbage collector short slices instead of long pauses
+        public bool KeepParallelJobsOff = true; // Stability: keeps the game's multi-threaded job and chunk updates off (they crash big worlds on many-core CPUs; costs about 2 to 3 ms a frame) and gives the garbage collector short slices instead of long pauses. Off leaves the game's own choice alone
         public bool ForceDisableShadows = false; // Unit and building shadows always off
         public bool EnableBattalionCompression = true;
         public int BattalionPopThreshold = 12000;
@@ -66,10 +66,15 @@ namespace CoreScale
         public bool FireRainOverBlazes = true; // While the world is over its fire budget, the game's own rain falls over the biggest blazes
 
         // Camera zoom bounds for massive and stitched maps
-        public float ZoomOutMultiplier = 2.4f;
-        public float ZoomInMin = 4.0f;
+        public float ZoomOutMultiplier = 2.4f; // How much further than vanilla you can zoom out on big maps (range 0.5 to 20). Zooming in closer is VisualPolish's CloseZoomMin
 
         public KeyCode OverlayToggleKey = KeyCode.F8;
+
+        // Until 1.2 KeepParallelJobsOff was called UnlockParallelism (the opposite of what it did);
+        // an older file's value is read into the new name, same meaning. ZoomInMin was never used
+        // and is dropped (an old file's key is simply ignored).
+        [JsonProperty("UnlockParallelism")]
+        private bool LegacyUnlockParallelism { set => KeepParallelJobsOff = value; }
 
         public static CoreScaleConfig LoadOrCreate(string modFolder)
         {

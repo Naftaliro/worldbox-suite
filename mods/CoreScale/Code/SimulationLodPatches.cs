@@ -84,7 +84,7 @@ namespace CoreScale
 
         public static void ApplyParallelSettings()
         {
-            if (Main.Settings == null || !Main.Settings.UnlockParallelism) return;
+            if (Main.Settings == null || !Main.Settings.KeepParallelJobsOff) return;
 
             // Keep both parallel flags off: parallel_jobs_updater races EnemyFinderContainer.getData
             // on disposed kingdoms on high-thread CPUs, and parallel_chunk_manager races RegionPathFinder.
