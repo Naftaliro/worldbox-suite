@@ -244,7 +244,7 @@ namespace WorldRelics
                     DenseCitiesSystem.Apply(Settings.EnableDenseCities);
                 }
 
-                if (Config.paused || MapBox.instance == null) return;
+                if (Config.paused || MapBox.instance == null || SmoothLoader.isLoading()) return;
 
                 float dt = Time.deltaTime;
                 TectonicDriftSystem.Tick(dt);

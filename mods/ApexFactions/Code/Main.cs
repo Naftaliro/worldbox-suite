@@ -289,6 +289,8 @@ namespace ApexFactions
                 SpeciesPersonalityRegistry.EnsureOpinionsRegistered();
                 AlienThreatSystem.EnsureOpinionRegistered();
                 LivingKingdomsSystem.EnsureCatalog();
+                // a world half-way through loading has kingdoms and units without their data yet
+                if (SmoothLoader.isLoading()) return;
                 DetectWorldChange();
 
                 if (Config.paused) return;

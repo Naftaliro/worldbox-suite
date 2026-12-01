@@ -247,7 +247,7 @@ namespace GrandWarfare
                 EspionageSystem.EnsureAssetsRegistered();
                 GeopoliticsAndTradeSystem.EnsureAssetsRegistered();
 
-                if (Config.paused || MapBox.instance == null) return;
+                if (Config.paused || MapBox.instance == null || SmoothLoader.isLoading()) return;
 
                 float dt = Time.deltaTime;
                 EspionageSystem.Tick(dt);

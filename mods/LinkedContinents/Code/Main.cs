@@ -245,7 +245,7 @@ namespace LinkedContinents
                 ToggleHud();
             }
 
-            if (Config.paused || MapBox.instance == null) return;
+            if (Config.paused || MapBox.instance == null || SmoothLoader.isLoading()) return;
 
             _scanTimer += Time.deltaTime;
             if (_scanTimer >= Settings.ScanIntervalSeconds)
