@@ -62,6 +62,7 @@ namespace LivingWorld
             _islandsPending = false;
             _pendingRedraw = 0;
             ClimateSystem.OnWorldBound();
+            InfernalClimate.Reset();
             Companions.OnWorldLoaded();
         }
 
@@ -125,7 +126,7 @@ namespace LivingWorld
             LivingWorldConfig cfg = Main.Settings;
             MapBox world = MapBox.instance;
             if (cfg == null || world == null || !Config.game_loaded) return;
-            if (!cfg.EnableClimateCycles && !cfg.EnableLandReclamation && !cfg.EnableSeaReclamation && !cfg.EnableArtificialIslands) return;
+            if (!cfg.EnableClimateCycles && !cfg.EnableLandReclamation && !cfg.EnableSeaReclamation && !cfg.EnableArtificialIslands && !cfg.EnableInfernalClimate) return;
             if (!TileKit.EnsureReady() || !WorldStore.EnsureBound(world)) return;
             WorldState s = WorldStore.Current;
 
@@ -142,6 +143,7 @@ namespace LivingWorld
 
             YearNow = TileKit.CurrentYear(world);
             ClimateSystem.AddWork(s, cfg, years);
+            InfernalClimate.Tick(world, s, cfg, years);
             _yearAccum = Math.Min(_yearAccum + years, 3f);
             if (_yearAccum >= 1f && Jobs.Count == 0)
             {
