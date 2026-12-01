@@ -42,7 +42,7 @@ emergency only: `python -m tools.balancelab restore <backup-folder>` puts the ga
 }
 ```
 
-`world` is a folder holding `map.wbox` (a slot) or `map.wbax` (an autosave); the lab copies it first. `template` makes a fresh world with `tools.wbox`, and `"seed": "default"` drops in humans, elves, orcs, dwarves, demon/ice-spirit/skeleton/bandit packs, lone mages, animals, fire elementals and a Warden colony so every system has something to do. `years` stops a run early once that many game years have passed.
+`world` is a folder holding `map.wbox` (a slot) or `map.wbax` (an autosave); the lab copies it first. `template` makes a fresh world with `tools.wbox`, and `"seed": "default"` drops in humans, elves, orcs, dwarves, demon/ice-spirit/skeleton/bandit packs, lone mages, animals, fire elementals and a Warden colony so every system has something to do. `years` stops a run early once that many game years have passed. `"ignite": 150` (with `"igniteSeconds": 10`) is a fire stress test: that many random burnable tiles are set alight every few seconds, the same load in every run, so the fire budget can be measured on and off.
 
 the presets come from `app/shared/mods/presets.json`, the same file the app's Mods page uses, so every preset the app offers can be measured here.
 

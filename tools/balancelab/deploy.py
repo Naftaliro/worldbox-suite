@@ -169,5 +169,8 @@ def build_request(session: dict, staged: list[tuple[dict, Path]]) -> dict:
             "speed": spec.get("speed", "x40"),
             "seed": seed or [],
             "seedWardens": bool(spec.get("seedWardens", seed is not None and seed != [])),
+            # fire stress: set this many random burnable tiles alight every igniteSeconds (0 = off)
+            "ignite": int(spec.get("ignite", 0)),
+            "igniteSeconds": float(spec.get("igniteSeconds", 10)),
         })
     return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True, "runs": runs}

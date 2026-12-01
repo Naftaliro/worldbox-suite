@@ -33,6 +33,8 @@ namespace BalanceLabQA
         public string speed = "x40";
         public List<SeedGroup> seed = new List<SeedGroup>();
         public bool seedWardens = false;
+        public int ignite = 0;             // fire stress: random burnable tiles set alight every igniteSeconds
+        public float igniteSeconds = 10f;
     }
 
     public class LabRequest
@@ -193,7 +195,7 @@ namespace BalanceLabQA
                         _startYear = MapBox.instance.map_stats.history_current_year;
                         _run["start_year"] = _startYear;
                         OpenCsv(run.name);
-                        _state = 3; _timer = 0f; _sampleTimer = 0f; _worst = 0f; _frameSum = 0f; _frames = 0;
+                        _state = 3; _timer = 0f; _sampleTimer = 0f; _igniteTimer = 0f; _worst = 0f; _frameSum = 0f; _frames = 0;
                         Sample();
                     }
                     else if (_timer > 600f) { _run["error"] = "load timeout"; _state = 1; }
@@ -203,6 +205,11 @@ namespace BalanceLabQA
                     _worst = Mathf.Max(_worst, dt); _frameSum += dt; _frames++;
                     _sampleTimer += dt;
                     var cur = _req.runs[_idx];
+                    if (cur.ignite > 0)
+                    {
+                        _igniteTimer += dt;
+                        if (_igniteTimer >= Math.Max(1f, cur.igniteSeconds)) { _igniteTimer = 0f; Ignite(cur.ignite); }
+                    }
                     if (_sampleTimer >= _req.sampleSeconds) { _sampleTimer = 0f; Sample(); Flush(); }
                     int yearsPassed = MapBox.instance.map_stats.history_current_year - _startYear;
                     if (_timer > cur.seconds || (cur.years > 0 && yearsPassed >= cur.years))
@@ -214,6 +221,29 @@ namespace BalanceLabQA
                     }
                     break;
             }
+        }
+
+        // ---------- fire stress ----------
+
+        private float _igniteTimer;
+        public static int Ignited;
+        private static readonly MethodInfo StartFire = typeof(WorldTile).GetMethod("startFire", BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Instance);
+        private readonly System.Random _fireRng = new System.Random(1206560);
+
+        // Lightning-strike style: forced fires on random burnable land, so the same load hits every
+        // run; whether it spreads is up to the game (and CoreScale's fire budget)
+        private void Ignite(int count)
+        {
+            var world = MapBox.instance;
+            if (world == null || StartFire == null || MapBox.width <= 0) return;
+            int done = 0;
+            for (int tries = 0; tries < count * 20 && done < count; tries++)
+            {
+                WorldTile t = world.GetTile(_fireRng.Next(MapBox.width), _fireRng.Next(MapBox.height));
+                if (t?.Type == null || !t.Type.burnable || t.Type.liquid) continue;
+                try { if ((bool)StartFire.Invoke(t, new object[] { true })) done++; } catch { }
+            }
+            Ignited += done;
         }
 
         // ---------- seeding a fresh world ----------
@@ -484,6 +514,9 @@ namespace BalanceLabQA
                 ("CoreScale.FireBudget", "FiresDoused"), ("GrandWarfare.Flamewardens", "TotalTrained"), ("GrandWarfare.Flamewardens", "KingdomsAdopted"),
                 ("GrandWarfare.Flamewardens", "VengeanceHits"), ("ApexFactions.WhiteMageOrder", "BandsCalled"), ("ApexFactions.WhiteMageOrder", "MagesCalled"),
                 ("ApexFactions.WhiteMageOrder", "InfernalsSlain"), ("LivingWorld.InfernalClimate", "ChillHits"), ("LivingWorld.InfernalClimate", "BirthsChilled"),
+                ("CoreScale.FireBudget", "TotalMs"), ("CoreScale.FireBudget", "WorstMs"), ("GrandWarfare.Flamewardens", "TotalMs"), ("GrandWarfare.Flamewardens", "WorstMs"),
+                ("ApexFactions.WhiteMageOrder", "TotalMs"), ("ApexFactions.WhiteMageOrder", "WorstMs"), ("LivingWorld.InfernalClimate", "TotalMs"), ("LivingWorld.InfernalClimate", "WorstMs"),
+                ("LivingWorld.Engine", "TotalMs"), ("BalanceLabQA.Runner", "Ignited"),
             }) counters[type + "." + member] = Stat(type, member);
             _run["counters"] = counters;
             _run["autosaves_blocked"] = Main.AutosavesBlocked;
