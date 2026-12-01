@@ -41,6 +41,9 @@ namespace BalanceLabQA
         public float sampleSeconds = 20f;
         public bool quitWhenDone = true;
         public List<LabRun> runs = new List<LabRun>();
+        public bool probePanels = false;            // open each suite mod's panel for a few seconds per run
+        public List<string> suiteMods = new List<string>();   // every suite folder (= namespace)
+        public List<string> expectMods = new List<string>();  // the ones switched on for this launch
     }
 
     public class Main : MonoBehaviour, IMod
@@ -164,7 +167,11 @@ namespace BalanceLabQA
             switch (_state)
             {
                 case 0: // wait for the main menu world
-                    if (Config.game_loaded && MapBox.instance != null && !SmoothLoader.isLoading() && _timer > 8f) { _state = 1; _timer = 0f; }
+                    if (Config.game_loaded && MapBox.instance != null && !SmoothLoader.isLoading() && _timer > 8f)
+                    {
+                        _state = 1; _timer = 0f;
+                        RecordLoadedMods();
+                    }
                     break;
                 case 1: // load the next world copy by path
                     _idx++;
@@ -173,6 +180,7 @@ namespace BalanceLabQA
                     _run = new Dictionary<string, object> { { "name", r.name }, { "folder", r.folder } };
                     _runs.Add(_run);
                     _wars.Clear(); _kingdoms.Clear();
+                    _probeStage = 0;
                     _samples = new List<Dictionary<string, object>>();
                     _run["samples"] = _samples;
                     _loaded = false;
@@ -204,6 +212,7 @@ namespace BalanceLabQA
                     _sampleTimer += dt;
                     var cur = _req.runs[_idx];
                     if (_sampleTimer >= _req.sampleSeconds) { _sampleTimer = 0f; Sample(); Flush(); }
+                    if (_req.probePanels) ProbePanels();
                     int yearsPassed = MapBox.instance.map_stats.history_current_year - _startYear;
                     if (_timer > cur.seconds || (cur.years > 0 && yearsPassed >= cur.years))
                     {
@@ -213,6 +222,67 @@ namespace BalanceLabQA
                         Flush();
                     }
                     break;
+            }
+        }
+
+        // ---------- is each suite mod there, and do its panels draw? ----------
+
+        private static MonoBehaviour FindSuiteMain(string ns)
+        {
+            foreach (var mb in UnityEngine.Object.FindObjectsOfType<MonoBehaviour>())
+                if (mb != null && mb.GetType().FullName == ns + ".Main") return mb;
+            return null;
+        }
+
+        private void RecordLoadedMods()
+        {
+            var loaded = new List<string>();
+            foreach (string ns in _req.suiteMods ?? new List<string>())
+                if (FindSuiteMain(ns) != null) loaded.Add(ns);
+            _result["suite_mods_loaded"] = loaded;
+            _result["suite_mods_expected"] = _req.expectMods;
+            _result["suite_mods_missing"] = (_req.expectMods ?? new List<string>()).Where(m => !loaded.Contains(m)).ToList();
+            Flush();
+        }
+
+        private int _probeStage;
+        private float _probeStart;
+        private int _probeErrors;
+        private readonly List<KeyValuePair<MonoBehaviour, FieldInfo>> _probed = new List<KeyValuePair<MonoBehaviour, FieldInfo>>();
+
+        // 10 s into a run: switch on every bool _show* field of each live suite mod's Main (what its
+        // hotkey toggles), let OnGUI draw it for 6 s, then switch them off again and record how
+        // many errors the log got meanwhile.
+        private void ProbePanels()
+        {
+            if (_probeStage == 0 && _timer > 10f)
+            {
+                _probed.Clear();
+                var opened = new List<string>();
+                foreach (string ns in _req.expectMods ?? new List<string>())
+                {
+                    var main = FindSuiteMain(ns);
+                    if (main == null) continue;
+                    foreach (var f in main.GetType().GetFields(BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public))
+                    {
+                        if (f.FieldType != typeof(bool) || !f.Name.StartsWith("_show")) continue;
+                        try { f.SetValue(main, true); _probed.Add(new KeyValuePair<MonoBehaviour, FieldInfo>(main, f)); opened.Add(ns + "." + f.Name); }
+                        catch (Exception e) { _run["panel_error_" + ns] = e.Message; }
+                    }
+                }
+                _run["panels_opened"] = opened;
+                lock (_errors) { _probeErrors = _errors.Count; }
+                _probeStart = _timer;
+                _probeStage = 1;
+            }
+            else if (_probeStage == 1 && _timer - _probeStart > 6f)
+            {
+                foreach (var kv in _probed)
+                {
+                    try { if (kv.Key != null) kv.Value.SetValue(kv.Key, false); } catch { }
+                }
+                lock (_errors) { _run["panel_errors"] = _errors.Count - _probeErrors; }
+                _probeStage = 2;
             }
         }
 

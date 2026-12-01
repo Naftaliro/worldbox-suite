@@ -1,10 +1,15 @@
 """One lab session, start to finish: lock -> backup -> deploy -> play -> collect -> restore ->
 verify -> unlock. If anything goes wrong after the backup, the restore still runs; if the restore
-itself can't be verified the lock is kept so nobody else starts the game on top of a mess."""
+itself can't be verified the lock is kept so nobody else starts the game on top of a mess.
+
+A session can also list `modSets`: several game launches under one lock and one backup, each with
+only some suite mods on (the rest switched off with NeoModLoader's own flag). That's how each mod
+is checked on its own without backing up the autosaves eleven times."""
 
 from __future__ import annotations
 
 import json
+import re
 import shutil
 import time
 from datetime import datetime
@@ -20,11 +25,82 @@ def _log(msg: str) -> None:
     print(f"[{datetime.now():%H:%M:%S}] {msg}", flush=True)
 
 
+def mod_sets(session: dict) -> list[dict] | None:
+    """The launches a `modSets` session asks for: [{"name", "mods": [folders]}], or None."""
+    raw = session.get("modSets")
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not raw:
+        raise ValueError("modSets must be a non-empty list")
+    out = []
+    for i, entry in enumerate(raw):
+        mods = entry.get("mods") if isinstance(entry, dict) else entry
+        if isinstance(mods, str):
+            mods = [mods]
+        if not isinstance(mods, list) or not all(isinstance(m, str) for m in mods):
+            raise ValueError(f"modSets[{i}] must be a folder name, a list of them, or {{\"name\", \"mods\"}}")
+        unknown = [m for m in mods if m not in SUITE_FOLDERS]
+        if unknown:
+            raise ValueError(f"modSets[{i}]: not suite mods: {', '.join(unknown)}")
+        name = entry.get("name") if isinstance(entry, dict) else None
+        out.append({"name": re.sub(r"[^\w-]", "_", name or "+".join(mods) or "none"), "mods": mods})
+    return out
+
+
+def prepare_mods(env: Env, profile: str, deploy_from_repo: bool, only: list[str] | None = None) -> list[str]:
+    """Deploy the repo's mods and set NML's on/off flags. `only`: just these suite mods are on
+    (and only they are deployed); the other installed suite mods are switched off. Returns the
+    folders that are on."""
+    if only is not None:
+        if deploy_from_repo:
+            deploy.deploy_suite(env, only)
+            _log(f"deployed {', '.join(only) or 'no suite mods'} from the repo")
+        uids = {f: deploy.mod_uid(env.mods_dir / f / "mod.json") for f in SUITE_FOLDERS if (env.mods_dir / f / "mod.json").is_file()}
+        deploy.set_records(env, {uid: f not in only for f, uid in uids.items()}, recompile=[uids[f] for f in only if f in uids] if deploy_from_repo else [])
+        return [f for f in only if f in uids]
+    if deploy_from_repo:
+        folders = [f for f in SUITE_FOLDERS if f != "ModernAge" or profile == "modern" or (env.mods_dir / f).is_dir()]
+        deploy.deploy_suite(env, folders)
+        _log(f"deployed {len(folders)} suite mods from the repo")
+    uids = {f: deploy.mod_uid(env.mods_dir / f / "mod.json") for f in SUITE_FOLDERS if (env.mods_dir / f / "mod.json").is_file()}
+    # vanilla: every suite mod off (only the harness runs), the baseline the suite is measured against
+    disabled = {uid: profile == "vanilla" for f, uid in uids.items()}
+    if "ModernAge" in uids:
+        disabled[uids["ModernAge"]] = profile != "modern"
+    deploy.set_records(env, disabled, recompile=list(uids.values()) if deploy_from_repo else [])
+    return [f for f, uid in uids.items() if not disabled[uid]]
+
+
+def play_once(env: Env, request: dict, out: Path) -> None:
+    """Drop in the harness, start WorldBox, wait for it to quit (or close it), collect the results."""
+    deploy.deploy_harness(env, request)
+    budget = sum(r["seconds"] + LOAD_ALLOWANCE_S for r in request["runs"]) + 300
+    _log(f"launching WorldBox ({len(request['runs'])} run(s), up to {budget / 60:.0f} min)")
+    safety.launch_game()
+    if not safety.wait_for(safety.game_running, 180):
+        raise RuntimeError("WorldBox didn't start within 3 minutes")
+    started = time.monotonic()
+    exited = safety.wait_for(lambda: not safety.game_running(), budget, poll=10)
+    if not exited:
+        _log("time budget exceeded; closing WorldBox")
+        safety.kill_game()
+        safety.wait_for(lambda: not safety.game_running(), 60)
+    _log(f"WorldBox closed after {(time.monotonic() - started) / 60:.1f} min")
+    time.sleep(3)
+    out.mkdir(parents=True, exist_ok=True)
+    for p in env.qa_dir.glob("lab_*"):
+        if p.is_file():
+            shutil.copy2(p, out / p.name)
+    if (env.user_dir / "Player.log").is_file():
+        shutil.copy2(env.user_dir / "Player.log", out / "Player.log")
+
+
 def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: float = 0, deploy_from_repo: bool = True, after: list[Path] | None = None) -> Path:
     label = session["label"]
     profile = session.get("profile", "classic")
     if profile not in ("classic", "modern", "vanilla"):
         raise ValueError("profile must be 'classic', 'modern' or 'vanilla'")
+    sets = mod_sets(session)
     # don't even queue for the lock until these files exist (e.g. another job's "done" marker)
     if after:
         _log("waiting for: " + ", ".join(str(p) for p in after))
@@ -58,41 +134,34 @@ def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: floa
         # stage worlds (copies, never the player's files)
         staged = [(spec, deploy.stage_world(spec, out)) for spec in session["runs"]]
         request = deploy.build_request(session, staged)
+        request["probePanels"] = bool(session.get("probePanels", False))
+        request["suiteMods"] = list(SUITE_FOLDERS)
 
-        if deploy_from_repo:
-            folders = [f for f in SUITE_FOLDERS if f != "ModernAge" or profile == "modern" or (env.mods_dir / f).is_dir()]
-            deploy.deploy_suite(env, folders)
-            _log(f"deployed {len(folders)} suite mods from the repo")
-        uids = {f: deploy.mod_uid(env.mods_dir / f / "mod.json") for f in SUITE_FOLDERS if (env.mods_dir / f / "mod.json").is_file()}
-        # vanilla: every suite mod off (only the harness runs), the baseline the suite is measured against
-        disabled = {uid: profile == "vanilla" for f, uid in uids.items()}
-        if "ModernAge" in uids:
-            disabled[uids["ModernAge"]] = profile != "modern"
-        deploy.set_records(env, disabled, recompile=list(uids.values()) if deploy_from_repo else [])
-        touched = [] if profile == "vanilla" else deploy.apply_preset(env, session.get("preset", "classic"), session.get("overrides"))
-        _log(f"preset {session.get('preset', 'classic')} -> {len(touched)} settings files")
-        deploy.deploy_harness(env, request)
-
-        budget = sum(r["seconds"] + LOAD_ALLOWANCE_S for r in request["runs"]) + 300
-        _log(f"launching WorldBox ({len(request['runs'])} run(s), up to {budget / 60:.0f} min)")
-        safety.launch_game()
-        if not safety.wait_for(safety.game_running, 180):
-            raise RuntimeError("WorldBox didn't start within 3 minutes")
-        started = time.monotonic()
-        exited = safety.wait_for(lambda: not safety.game_running(), budget, poll=10)
-        if not exited:
-            _log("time budget exceeded; closing WorldBox")
-            safety.kill_game()
-            safety.wait_for(lambda: not safety.game_running(), 60)
-        _log(f"WorldBox closed after {(time.monotonic() - started) / 60:.1f} min")
-        time.sleep(3)
-
-        # collect
-        for p in env.qa_dir.glob("lab_*"):
-            if p.is_file():
-                shutil.copy2(p, out / p.name)
-        if (env.user_dir / "Player.log").is_file():
-            shutil.copy2(env.user_dir / "Player.log", out / "Player.log")
+        if sets is None:
+            on = prepare_mods(env, profile, deploy_from_repo)
+            touched = [] if profile == "vanilla" else deploy.apply_preset(env, session.get("preset", "classic"), session.get("overrides"))
+            _log(f"preset {session.get('preset', 'classic')} -> {len(touched)} settings files")
+            play_once(env, {**request, "expectMods": on}, out)
+        else:
+            for i, s in enumerate(sets, 1):
+                if safety.game_running():
+                    raise RuntimeError("WorldBox is still running; stopping before the next launch")
+                set_out = out / f"{i:02d}-{s['name']}"
+                _log(f"launch {i}/{len(sets)}: {', '.join(s['mods']) or 'no suite mods'} on")
+                on = prepare_mods(env, profile, deploy_from_repo, only=s["mods"])
+                if session.get("preset"):
+                    deploy.apply_preset(env, session["preset"], session.get("overrides"))
+                set_out.mkdir(parents=True, exist_ok=True)
+                (set_out / "set.json").write_text(json.dumps({**s, "on": on}, indent=2), encoding="utf-8")
+                try:
+                    play_once(env, {**request, "label": f"{label} {s['name']}", "expectMods": on}, set_out)
+                except RuntimeError as e:
+                    # one launch failing shouldn't cost the others; the restore at the end still runs
+                    _log(f"launch {i} failed: {e}")
+                    (set_out / "launch_error.txt").write_text(repr(e), encoding="utf-8")
+                    if safety.game_running():
+                        safety.kill_game()
+                        safety.wait_for(lambda: not safety.game_running(), 60)
     except BaseException as e:
         _log(f"session error: {e!r}")
         (out / "session_error.txt").write_text(repr(e), encoding="utf-8")

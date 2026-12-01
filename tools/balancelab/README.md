@@ -7,10 +7,10 @@ pure python (no pip installs) plus a small temporary harness mod, `BalanceLabQA`
 ## what a session does
 
 1. takes the **game lock** (a folder; only one session at a time on a PC), waiting if someone else has it. with the lock free, a running WorldBox means you're playing, so the session refuses to start.
-2. **backs up** everything a session can touch, with a sha256 manifest: `saves/`, `autosaves/`, `Player.log`, `Player-prev.log`, the game's `Mods/`, NeoModLoader's `mod_compile_records.json` and its `CompiledMods/` cache.
+2. **backs up** everything a session can touch, with a sha256 manifest: `saves/`, `autosaves/`, `Player.log`, `Player-prev.log`, `mods_config/` (where the suite mods keep their settings and chronicles since 1.2, one folder per mod UID), the game's `Mods/`, NeoModLoader's `mod_compile_records.json` and its `CompiledMods/` cache.
 3. pauses the old PowerShell install's scheduled updater, if there is one.
 4. copies each run's world into the lab's own folder (or generates a fresh one from a template and seeds it with life). **save slots are never written.**
-5. deploys the repo's suite mods, switches ModernAge on or off with NeoModLoader's own flag (the profile), writes the preset's settings, and drops in the harness with its request.
+5. deploys the repo's suite mods, switches ModernAge on or off with NeoModLoader's own flag (the profile), writes the preset's settings (into each mod's `mods_config/<UID>/` folder), and drops in the harness with its request.
 6. starts WorldBox through Steam. the harness blocks autosaves, loads each world copy by path, runs it at the requested speed for N minutes (or N game years), samples it every few seconds, writes `lab_result.json` + one `lab_<run>.csv` per world, and quits the game.
 7. collects the results, **restores everything exactly** and verifies it against the manifest. if anything still differs, the lab keeps the lock and says where the backup is, so nobody starts the game on top of a mess. a clean restore deletes the backup (autosaves are big).
 
@@ -39,6 +39,19 @@ emergency only: `python -m tools.balancelab restore <backup-folder>` puts the ga
     { "name": "old-world", "world": "C:/copies/save3", "minutes": 8, "speed": "x60" },
     { "name": "fresh", "template": "template:continents", "minutes": 6, "speed": "x40", "seed": "default" }
   ]
+}
+```
+
+### one mod at a time
+
+`modSets` runs several game launches under one lock and one backup, each with only the listed suite mods on (they're deployed from the repo; every other installed suite mod is switched off with NeoModLoader's flag). `probePanels` makes the harness open each running mod's panels (every `_show*` switch its hotkey flips) for 6 seconds, 10 seconds into each run, and count the log errors meanwhile. `lab_result.json` then has `suite_mods_loaded` / `suite_mods_missing`, and each run `panels_opened` and `panel_errors`. Results land in one folder per launch.
+
+```json
+{
+  "label": "standalone",
+  "probePanels": true,
+  "modSets": ["CoreScale", "EraChronicle", { "name": "hub+warfare", "mods": ["SuiteHub", "GrandWarfare"] }],
+  "runs": [{ "name": "tick", "template": "template:continents", "minutes": 1.5, "speed": "x20", "seed": "default" }]
 }
 ```
 

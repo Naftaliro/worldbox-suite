@@ -56,6 +56,11 @@ class Env:
         return self.game_dir / "Mods"
 
     @property
+    def mods_config_dir(self) -> Path:
+        """NML's settings folder; each suite mod keeps its player files in mods_config/<UID>/."""
+        return self.user_dir / "mods_config"
+
+    @property
     def nml_dir(self) -> Path:
         return self.game_dir / "worldbox_Data" / "StreamingAssets" / "mods" / "NML"
 

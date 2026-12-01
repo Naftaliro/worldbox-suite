@@ -79,24 +79,34 @@ def load_presets(path: Path = PRESETS_FILE) -> dict[str, dict]:
     return {p["id"]: p for p in data["presets"]}
 
 
+def data_dir(env: Env, mod_dir: Path) -> Path:
+    """Where a suite mod (1.2+) keeps its settings: <user data>/mods_config/<UID>/."""
+    return env.mods_config_dir / mod_uid(mod_dir / "mod.json")
+
+
 def apply_settings(env: Env, settings: dict[str, dict[str, dict[str, Any]]]) -> list[str]:
-    """Write values into the installed mods' settings files, keeping every other key."""
+    """Write values into the installed mods' settings files, keeping every other key. Files go to
+    the mod's data folder (what 1.2+ reads first); the current values come from there, or from the
+    old copy in the mod folder that the mod hasn't moved over yet."""
     touched = []
     for folder, files in settings.items():
         mod_dir = env.mods_dir / folder
         if not (mod_dir / "mod.json").is_file():
             continue
+        dest_dir = data_dir(env, mod_dir)
         for file_name, values in files.items():
             if not re.fullmatch(r"[\w.-]+\.json", file_name):
                 raise ValueError(f"bad settings file name {file_name!r}")
-            p = mod_dir / file_name
+            p = dest_dir / file_name
+            src = p if p.is_file() else mod_dir / file_name
             current: dict[str, Any] = {}
-            if p.is_file():
+            if src.is_file():
                 try:
-                    current = json.loads(p.read_text(encoding="utf-8-sig"))
+                    current = json.loads(src.read_text(encoding="utf-8-sig"))
                 except ValueError:
                     current = {}
             current.update(values)
+            p.parent.mkdir(parents=True, exist_ok=True)
             p.write_text(json.dumps(current, indent=2), encoding="utf-8")
             touched.append(f"{folder}/{file_name}")
     return touched

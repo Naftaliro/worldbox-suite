@@ -55,6 +55,8 @@ def tracked(env: Env) -> list[tuple[str, Path]]:
         ("autosaves", env.user_dir / "autosaves"),
         ("Player.log", env.user_dir / "Player.log"),
         ("Player-prev.log", env.user_dir / "Player-prev.log"),
+        # the suite mods' settings and saved data (1.2+): mods_config/<UID>/, also NML's BasicMod configs
+        ("mods_config", env.mods_config_dir),
         ("Mods", env.mods_dir),
         ("mod_compile_records.json", env.records_file),
         ("CompiledMods", env.compiled_dir),
