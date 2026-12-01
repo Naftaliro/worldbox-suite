@@ -2,6 +2,22 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## 1.2.0
+
+fire and ice: fire elementals stay a real, dramatic threat, kingdoms learn to fight back, and the world stops melting your PC while it burns.
+
+### mods
+
+* **CoreScale: fire budget.** burning tiles are some of the most expensive things in a world, and a few hundred fire elementals set the ground alight with every step. past a budget of burning tiles (scaled to map size, a little lower at 20x to 60x speed and while frames are slow), new flames sputter out more and more often, the game's own rain falls over the biggest blazes (a rain cloud drifts in, the drops put the fire out and sting fire elementals, just like the Rain power) and far past it the oldest fires burn out. fire from god powers, dragons, bombs and lava always burns. the F8 HUD shows active fires against the budget. settings: `EnableFireBudget`, `FireBudgetMin`, `FireBudgetPer1000Tiles`, `FireRainOverBlazes`.
+* **CoreScale: fire elementals get their own, smaller slice of land** (`FireElementalLandShare`, 0.08) instead of the 0.25 every species without a home biome gets, shared by all five kinds together (they were each getting the full share). *Chaos* keeps it at 0.25.
+* **GrandWarfare: Flamewardens.** a kingdom that keeps losing people and cities to fire, fire elementals or demons trains Flamewardens, announced once ("The kingdom of X trains Flamewardens"): a few at a time, its warriors fighting near the flames or on infernal land become fire-proof (the game's own trait). when the fire is long gone they stand down and lose it again (babies who inherited it the game's way keep it), so one bad century doesn't make a realm immune to dragons forever. a kingdom whose city burned also hunts fire creatures with vengeance for a while: its people deal extra damage to fire elementals and demons. both show up on WorldBox TV and in the Hall of Legends.
+* **ApexFactions: the Order of White Mages.** when fire elementals and demons seriously threaten a city, a small band of fire-warded white mages appears at the edge of town and hunts them. one band at a time, with cooldowns per kingdom and for the world and a cap on how many serve at once. they're wild white mages, so a mage who slays enough may ascend and found a white mage realm of its own under the usual Living Kingdoms rules. on WorldBox TV and in the Hall of Legends too.
+* **LivingWorld: fire & ice.** fire elementals lose a little health and breed less on snow and ice, during an Ice Age and while the game's era brings rain or winter, and a big fire elemental outbreak makes the next climate era likelier to be an Ice Age. subtle on purpose.
+
+### under the hood
+
+* Balance Lab samples burning and burned tiles, fire elementals and the new fire counters.
+
 ## 1.1.0
 
 a world that keeps changing, kingdoms of every kind, legends worth remembering, and a camera that watches it all for you.
