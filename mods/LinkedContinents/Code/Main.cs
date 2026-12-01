@@ -514,6 +514,7 @@ namespace LinkedContinents
                             }
                         }
                     }
+                    RestoreLevelAndHealth(spawned, rec);
                 }
 
                 FleetsReceived++;
@@ -524,6 +525,36 @@ namespace LinkedContinents
             if (changed)
             {
                 WriteQueue(remaining);
+            }
+        }
+
+        /// <summary>
+        /// A unit arrives as experienced and as hurt as it left: its level comes back (up to what its
+        /// species can reach), its stats are refreshed with the traits it brought, then its health
+        /// is set to what it had at departure (never above its new maximum).
+        /// </summary>
+        // not public in the game's assembly
+        private static readonly System.Reflection.MethodInfo MaxLevelMethod = HarmonyLib.AccessTools.Method(typeof(Actor), "getMaxPossibleLevel", Type.EmptyTypes);
+        private static readonly System.Reflection.MethodInfo UpdateStatsMethod = HarmonyLib.AccessTools.Method(typeof(Actor), "updateStats", Type.EmptyTypes);
+
+        private static void RestoreLevelAndHealth(Actor unit, PortalUnitRecord rec)
+        {
+            if (unit == null || rec == null) return;
+            try
+            {
+                ActorData data = GetActorData(unit);
+                if (data != null && rec.Level > 1)
+                {
+                    int max = MaxLevelMethod?.Invoke(unit, null) is int m ? Math.Max(1, m) : rec.Level;
+                    data.level = Math.Min(rec.Level, max);
+                }
+                unit.setStatsDirty();
+                UpdateStatsMethod?.Invoke(unit, null);
+                if (rec.Health > 0) unit.setHealth(rec.Health, true);
+            }
+            catch (Exception e)
+            {
+                Debug.LogWarning($"[LinkedContinents] Couldn't restore level/health of an arriving unit: {e.Message}");
             }
         }
 
