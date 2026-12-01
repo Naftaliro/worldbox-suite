@@ -29,7 +29,7 @@ namespace GrandWarfare
 
         // Flamewardens: kingdoms that keep losing to fire learn to fight it
         public bool EnableFlamewardens = true; // Kingdoms that keep losing people and cities to fire, fire elementals or demons train fire-proof Flamewardens, and a kingdom whose city burned takes vengeance for a while
-        public float FlamewardenGriefThreshold = 30f; // Losses to fire before a kingdom trains Flamewardens: each person lost counts 1, each badly burning city 5, and it fades over a few decades (range 5 to 500)
+        public float FlamewardenGriefThreshold = 20f; // Losses to fire before a kingdom trains Flamewardens: each person lost counts 1, each badly burning city 5, and it fades over a few decades (range 5 to 500)
         public int FlamewardensPerCheck = 2; // Warriors fighting near fire one kingdom trains every few seconds (range 1 to 20)
         public float VengeanceYears = 12f; // Years a kingdom whose city burned hunts fire creatures with extra fury; 0 turns vengeance off (range 0 to 200)
         public float VengeanceDamageBonus = 0.5f; // Extra damage its people deal to fire elementals and demons meanwhile (range 0 to 3)
