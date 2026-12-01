@@ -194,4 +194,6 @@ def build_request(session: dict, staged: list[tuple[dict, Path]]) -> dict:
             "saveReload": bool(spec.get("saveReload", False)),
         })
     return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True,
-            "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])), "runs": runs}
+            "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])),
+            "frameLog": bool(session.get("frame_log", False)), "pathStats": bool(session.get("path_stats", False)),
+            "dirtyStats": bool(session.get("dirty_stats", False)), "runs": runs}

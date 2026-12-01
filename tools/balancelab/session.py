@@ -109,6 +109,7 @@ def play_once(env: Env, request: dict, out: Path) -> None:
 
 def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: float = 0, deploy_from_repo: bool = True, after: list[Path] | None = None) -> Path:
     label = session["label"]
+    out_root = out_root.resolve()  # the game loads the world copies by this path, so it must be absolute
     profile = session.get("profile", "classic")
     if profile not in ("classic", "modern", "vanilla"):
         raise ValueError("profile must be 'classic', 'modern' or 'vanilla'")

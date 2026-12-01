@@ -81,12 +81,31 @@ a run can also check what the mods do:
 
 `world` is a folder holding `map.wbox` (a slot) or `map.wbax` (an autosave); the lab copies it first. `template` makes a fresh world with `tools.wbox`, and `"seed": "default"` drops in humans, elves, orcs, dwarves, demon/ice-spirit/skeleton/bandit packs, lone mages, animals, fire elementals and a Warden colony so every system has something to do. `years` stops a run early once that many game years have passed. `"ignite": 150` (with `"igniteSeconds": 10`) is a fire stress test: that many random burnable tiles are set alight every few seconds, the same load in every run, so the fire budget can be measured on and off.
 
+### vanilla vs suite benchmarks
+
+a `modSets` entry with no mods (`{ "name": "vanilla", "mods": [] }`) is the game with only NeoModLoader and the harness, so one session can measure vanilla and the full suite on the same worlds, speeds and camera. the player's worlds usually don't load without the suite (a Warden kingdom is enough), so `python -m tools.balancelab vanilla-copy <world folder> <new folder>` makes a copy both can load: Wardens become humans, the suite's own traits are dropped, everything else stays. `python -m tools.wbox stitch --layout grid --mode full ...` puts copies side by side for a bigger map.
+
+intensity scenes are actions too, all plain game calls so vanilla and the suite get the same load:
+
+* `lab.war:<n>` starts n wars between the biggest kingdoms not fighting yet,
+* `lab.spawn:<asset>:<n>` drops n wild units in packs of 50 on random land; `lab.kill:<asset>` kills every one of them at once through the game's own damage (a full-health divine hit), `lab.remove:<asset>` removes them outright,
+* `lab.power:<id>:<n>` uses a god power n times around the biggest cities (`meteorite`, `earthquake`, `tornado`; bombs like `atomic_bomb` drop where they're used),
+* `lab.ignite:<n>` sets n random burnable tiles alight once,
+* `lab.mark` does nothing but mark where a scene starts.
+
+`"frame_log": true` keeps every frame's time per run (`frames_ms`; the frame after a sample is negative, it carries the harness's own counting) and the world's statistics at the start and end (`stats_start` / `stats_end`: births, deaths by cause, wars, kingdoms, ...). name runs `<world>.<scene>.<variant>.<repeat>` and:
+
+* `python -m tools.balancelab bench <result folders>` splits each run into its steady part (after the warm-up, before the first action) and its scene (from `lab.mark`, else the first action): fps, p50/p95/p99, the worst frame, frames over 100 and 500 ms and the seconds lost in them, years per minute, garbage collections; mean ± spread over the repeats, one row per world, scene and launch (+ variant),
+* `python -m tools.balancelab equiv <result folders>` lists what happened in the worlds per variant (per game year), with the run-to-run spread, to check that an optimization doesn't change how worlds play.
+
+two more breakdowns (measurement only; they cost time, so take fps from runs without them): `"path_stats": true` puts every unit pathfinding request in a bucket by unit kind, same or other island and outcome, with the time in it and in the A* search, the A* nodes, and how often a unit asks for the same target again (after a failure, too); `"dirty_stats": true` counts which game methods mark units' stats for recalculation and how many recalculate per tick.
+
 the presets come from `app/shared/mods/presets.json`, the same file the app's Mods page uses, so every preset the app offers can be measured here.
 
 ## what gets measured
 
 per sample (`lab_<run>.csv`): year, units (in kingdoms / wild), fps and worst frame, kingdoms (classic / creature / Warden), creature share of all people, the largest kingdom's share, active wars, wars started/ended, alliances, spy missions, coups and peaceful takeovers, living kingdoms founded, ModernAge tiers and vehicles, EraChronicle eras, governments, and the CoreScale guard's counters.
 
-per run (`lab_result.json`): a steady-state `perf` summary after the warm-up (fps, mean/p50/p95/p99/worst frame, frames over 100 and 250 ms, game years per real minute, units, GC collections and managed memory, CoreScale's LOD tier share), the `profile` table when timing is on, every war (start, end, attacker/defender and their species, winner, deaths, Warden or creature involvement), every kingdom (species, birth, fall, peak size), and the mods' own counters.
+per run (`lab_result.json`): a steady-state `perf` summary after the warm-up (fps, mean/p50/p95/p99/worst frame, frames over 100, 250, 500 and 1000 ms, game years per real minute, units, GC collections and managed memory, CoreScale's LOD tier share), the `profile` table when timing is on, every war (start, end, attacker/defender and their species, winner, deaths, Warden or creature involvement), every kingdom (species, birth, fall, peak size), and the mods' own counters.
 
 `report` turns result folders into one table and a card per run with small charts, plus flags for things worth a look: one kingdom holding most people (**dominance**), **creature takeover**, **collapse**, long stretches with **no war at all**, **war spam**, espionage merging too many realms, a **tier 3 sweep**, Wardens losing most of their wars, low fps and logged errors.
