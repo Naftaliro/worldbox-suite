@@ -10,22 +10,23 @@ namespace CoreScale
     {
         public bool EnableCustomMapSizes = true;
         public bool UnlockHyperSpeed = true;
-        public bool EnableAdaptiveLOD = true;
-        public bool TurboMode = false;
-        public bool EnableFpsGovernor = true;
-        public bool SkipAnimationsInStrategicZoom = true;
-        public bool ThrottleParticlesAndFlashes = true;
-        public bool UnlockParallelism = true;
-        public bool ForceDisableShadows = false;
+        public bool EnableAdaptiveLOD = true; // Trims detail in steps (tiers 1 to 3) as the world gets crowded or frames get slow; the F8 HUD shows the tier, why, and what it trims
+        public bool TurboMode = false; // Always at least tier 2, plus extra trims (fewer effects, no shadows) for the fastest hyper speed on huge worlds
+        public bool EnableFpsGovernor = true; // Auto: raises the tier one step when frames stay slower than the target frame rate and lowers it again when there's headroom
+        public float AutoTargetFps = 30f; // Frame rate Auto tries to hold before trimming more (range 15 to 60)
+        public bool SkipAnimationsInStrategicZoom = true; // No walk animations, wobble, sparkles or tile flashes while zoomed far out, where they're too small to see
+        public bool ThrottleParticlesAndFlashes = true; // Lets the tiers cap particles, slash effects and tile flashes
+        public bool UnlockParallelism = true; // Keeps the game's multi-threaded job and chunk updates off (they crash big worlds on many-core CPUs) and gives the garbage collector short slices instead of long pauses
+        public bool ForceDisableShadows = false; // Unit and building shadows always off
         public bool EnableBattalionCompression = true;
         public int BattalionPopThreshold = 12000;
         public int MinArmySizeForCompression = 30;
         public int SoldiersPerRegimentMerge = 5;
 
         // Population thresholds for progressive batch time-slicing
-        public int LodTier1Population = 3000;
-        public int LodTier2Population = 8000;
-        public int LodTier3Population = 15000;
+        public int LodTier1Population = 3000; // Live units for tier 1: cosmetic trims only (range 500 to 500000)
+        public int LodTier2Population = 8000; // Live units for tier 2: also staggers enemy search, new decisions and walk animations (range 1000 to 500000)
+        public int LodTier3Population = 15000; // Live units for tier 3: also staggers behaviour updates (range 2000 to 1000000)
 
         // Population Guard: stops runaway wild monsters (demons, fire elementals) from freezing big worlds
         public bool EnablePopulationGuard = true; // Thins out wild monsters when the world gets too crowded. Never touches kingdoms, cities, armies, leaders, favorites or boats
@@ -35,7 +36,7 @@ namespace CoreScale
         public int WildSpeciesHardCap = 2000; // Most wild units one species may have (range 100 to 100000)
         public int WildSpeciesKeepAtLeast = 100; // Never thin a wild species below this many (range 25 to 10000)
         public int PopulationGuardRemovalsPerFrame = 250; // Fewest units to remove per frame while thinning (range 10 to 5000)
-        public float PopulationGuardFrameBudgetMs = 8f; // Time per frame to spend thinning; a frozen world gets up to a quarter of its frame time (range 1 to 250)
+        public float PopulationGuardFrameBudgetMs = 8f; // Time per frame to spend thinning; a slow world gets up to a quarter of its frame time, and one past half a second per frame up to a whole frame (range 1 to 250)
         public float PopulationGuardIntervalSeconds = 3f; // Seconds between population checks (range 0.5 to 60)
         public float PopulationGuardGraceSeconds = 120f; // Units created in the last this-many real seconds are never removed (range 0 to 3600)
 

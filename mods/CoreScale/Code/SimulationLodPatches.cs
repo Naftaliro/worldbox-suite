@@ -24,6 +24,15 @@ namespace CoreScale
             try { PopulationGuard.OnWorldLoaded(); } catch { }
             try { CarryingCapacity.OnWorldLoaded(); } catch { }
             try { PerformanceSafety.OnWorldLoaded(); } catch { }
+            try { PerformanceLod.OnWorldLoaded(); } catch { }
+        }
+
+        // One call per simulation tick (hyper speed runs two or three ticks per frame)
+        [HarmonyPrefix]
+        [HarmonyPatch(nameof(MapBox.updateSimulation))]
+        private static void UpdateSimulationPrefix()
+        {
+            SimulationLodPatches.SimTick++;
         }
     }
 
@@ -36,6 +45,10 @@ namespace CoreScale
         private static readonly FieldInfo QualityChangerField =
             AccessTools.Field(typeof(MapBox), "quality_changer");
 
+        /// <summary>Simulation ticks so far. Behaviour throttles take turns per tick, not per frame:
+        /// at 60x a frame is three ticks, and skipping whole frames held a unit up to three ticks.</summary>
+        public static int SimTick;
+
         private static QualityChanger _cachedQualityChanger;
         private static MapBox _cachedWorld;
 
@@ -45,8 +58,18 @@ namespace CoreScale
             return QualityChangerField.GetValue(world) as QualityChanger;
         }
 
+        private static int _strategicFrame = -1;
+        private static bool _strategic;
+
+        // Asked by every throttled batch job on every tick; the zoom only changes between frames, so
+        // look it up once per frame (isLowRes is itself patched by other mods, which made these
+        // calls one of the suite's biggest costs on big worlds)
         public static bool IsStrategicZoom()
         {
+            int frame = Main.CurrentFrameCount;
+            if (frame == _strategicFrame) return _strategic;
+            _strategicFrame = frame;
+            _strategic = false;
             var world = MapBox.instance;
             if (world == null) return false;
             if (!ReferenceEquals(world, _cachedWorld) || _cachedQualityChanger == null)
@@ -54,7 +77,8 @@ namespace CoreScale
                 _cachedWorld = world;
                 _cachedQualityChanger = GetQualityChanger(world);
             }
-            return _cachedQualityChanger != null && _cachedQualityChanger.isLowRes();
+            _strategic = _cachedQualityChanger != null && _cachedQualityChanger.isLowRes();
+            return _strategic;
         }
 
         public static void ApplyParallelSettings()
@@ -100,22 +124,47 @@ namespace CoreScale
             {
                 return false;
             }
-            if (Main.Settings.TurboMode || Main.EffectiveLodTier >= 2)
+            bool turbo = Main.Settings.TurboMode;
+            int tier = Main.EffectiveLodTier;
+            // at hyper speed a frame runs two or three ticks but only the last picture is ever
+            // seen: from tier 1 a batch animates on the first tick of a frame only
+            if ((turbo || tier >= 1) && !FirstTickThisFrame(ref _animFrame, __instance.batch_id)) return false;
+            if (turbo || tier >= 2)
             {
                 return ((Main.CurrentFrameCount + __instance.batch_id) & 1) == 0;
             }
             return true;
         }
 
-        // Skip purely cosmetic hit wobble in strategic zoom or under load
+        // Whether to see on screen: also only needed once per frame
         [HarmonyPrefix]
-        [HarmonyPatch("updateShake")]
-        private static bool ActorShakePrefix()
+        [HarmonyPatch("updateVisibility")]
+        private static bool ActorVisibilityPrefix(BatchActors __instance)
         {
-            if (Main.Settings == null) return true;
-            if (Main.Settings.TurboMode || Main.EffectiveLodTier >= 1) return false;
-            if (Main.Settings.SkipAnimationsInStrategicZoom && IsStrategicZoom()) return false;
+            if (__instance == null || Main.Settings == null) return true;
+            if (!Main.Settings.TurboMode && Main.EffectiveLodTier < 1) return true;
+            return FirstTickThisFrame(ref _visFrame, __instance.batch_id);
+        }
+
+        private static int[] _animFrame = new int[64], _visFrame = new int[64];
+
+        /// <summary>True for a batch's first call in this frame (per job, by batch id).</summary>
+        public static bool FirstTickThisFrame(ref int[] frames, int batchId)
+        {
+            if (batchId < 0) return true;
+            if (batchId >= frames.Length) Array.Resize(ref frames, Math.Max(batchId + 1, frames.Length * 2));
+            int frame = Time.frameCount + 1; // +1 so the array's zeroes never match frame 0
+            if (frames[batchId] == frame) return false;
+            frames[batchId] = frame;
             return true;
+        }
+
+        /// <summary>Cosmetic hit wobble is trimmed: in strategic zoom, at tier 1+, or in Turbo Mode.</summary>
+        public static bool TrimShakes()
+        {
+            var s = Main.Settings;
+            if (s == null) return false;
+            return s.TurboMode || Main.EffectiveLodTier >= 1 || (s.SkipAnimationsInStrategicZoom && IsStrategicZoom());
         }
 
         // Throttle ambient cosmetic checks at LOD Tier 1+
@@ -149,7 +198,7 @@ namespace CoreScale
             if (__instance == null) return true;
             int tier = Main.EffectiveLodTier;
             if (tier < 2 && (Main.Settings == null || !Main.Settings.TurboMode)) return true;
-            return ((Main.CurrentFrameCount + __instance.batch_id) & 1) == 0;
+            return ((SimTick + __instance.batch_id) & 1) == 0;
         }
 
         // Time-slice heavy AI decisions across batches at LOD Tier 2+ (smoothly staggered by batch_id)
@@ -161,7 +210,7 @@ namespace CoreScale
             int tier = Main.EffectiveLodTier;
             if (tier < 2) return true;
             int stride = tier >= 3 ? 4 : 2;
-            return ((Main.CurrentFrameCount + __instance.batch_id) % stride) == 0;
+            return ((SimTick + __instance.batch_id) % stride) == 0;
         }
 
         [HarmonyPrefix]
@@ -169,20 +218,49 @@ namespace CoreScale
         private static bool UpdateAiPrefix(BatchActors __instance)
         {
             if (__instance == null || Main.EffectiveLodTier < 3) return true;
-            return ((Main.CurrentFrameCount + __instance.batch_id) & 1) == 0;
+            return ((SimTick + __instance.batch_id) & 1) == 0;
         }
     }
 
-    // Cull building cosmetic shakes & stagger massive flora spread loops on giant maps
+    // Hit wobble: while trimmed, new shakes don't start; shakes already running always finish, so
+    // nothing is left frozen half-way off its spot (skipping the shake update itself did that)
+    [HarmonyPatch]
+    public static class ShakeLodPatches
+    {
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(Actor), nameof(Actor.startShake))]
+        private static bool ActorStartShakePrefix() => !SimulationLodPatches.TrimShakes();
+
+        [HarmonyPrefix]
+        [HarmonyPatch(typeof(Building), nameof(Building.startShake))]
+        private static bool BuildingStartShakePrefix() => !SimulationLodPatches.TrimShakes();
+    }
+
+    // Stagger flora spread across batches on giant maps without slowing it down
     [HarmonyPatch(typeof(BatchBuildings))]
     public static class BuildingLodPatches
     {
-        [HarmonyPrefix]
-        [HarmonyPatch("updateShake")]
-        private static bool BuildingShakePrefix()
+        private static readonly AccessTools.FieldRef<BatchBuildings, float> ElapsedRef = Ref("_elapsed");
+        private static readonly AccessTools.FieldRef<BatchBuildings, float> TreesRef = Ref("_timer_spread_trees");
+        private static readonly AccessTools.FieldRef<BatchBuildings, float> PlantsRef = Ref("_timer_spread_plants");
+        private static readonly AccessTools.FieldRef<BatchBuildings, float> FungiRef = Ref("_timer_spread_fungi");
+
+        private static AccessTools.FieldRef<BatchBuildings, float> Ref(string name)
         {
-            if (Main.Settings == null) return true;
-            return !Main.Settings.TurboMode && Main.EffectiveLodTier < 1 && !(Main.Settings.SkipAnimationsInStrategicZoom && SimulationLodPatches.IsStrategicZoom());
+            try { return AccessTools.FieldRefAccess<BatchBuildings, float>(name); }
+            catch { return null; }
+        }
+
+        private static int[] _visFrame = new int[64];
+
+        // Whether to see on screen: only needed once per frame, however many ticks it runs
+        [HarmonyPrefix]
+        [HarmonyPatch("updateVisibility")]
+        private static bool BuildingVisibilityPrefix(BatchBuildings __instance)
+        {
+            if (__instance == null || Main.Settings == null) return true;
+            if (!Main.Settings.TurboMode && Main.EffectiveLodTier < 1) return true;
+            return SimulationLodPatches.FirstTickThisFrame(ref _visFrame, __instance.batch_id);
         }
 
         [HarmonyPrefix]
@@ -193,38 +271,39 @@ namespace CoreScale
             return !Main.Settings.TurboMode && Main.EffectiveLodTier < 1 && !(Main.Settings.SkipAnimationsInStrategicZoom && SimulationLodPatches.IsStrategicZoom());
         }
 
+        // Each batch spreads its trees (plants, fungi) once per interval, all batches on the same
+        // tick. Under load a batch only spreads on its own turn of every 2nd or 4th frame, which
+        // spreads that spike out; its interval clock keeps running in between, so forests grow
+        // exactly as fast as in vanilla (an earlier version paused the clock: 2 to 4 times slower)
+        private static bool Stagger(BatchBuildings b, AccessTools.FieldRef<BatchBuildings, float> timer)
+        {
+            if (b == null || timer == null || ElapsedRef == null) return true;
+            var s = Main.Settings;
+            int tier = Main.EffectiveLodTier;
+            bool turbo = s != null && s.TurboMode;
+            if (tier < 1 && !turbo) return true;
+            int stride = tier >= 2 || turbo ? 4 : 2;
+            if (((Main.CurrentFrameCount + b.batch_id) % stride) == 0) return true;
+            ref float t = ref timer(b);
+            if (t >= 0f)
+            {
+                t -= ElapsedRef(b);
+                if (t <= 0f) t = 0.0001f; // due: goes off on this batch's next turn
+            }
+            return false;
+        }
+
         [HarmonyPrefix]
         [HarmonyPatch("updateSpreadTrees")]
-        private static bool SpreadTreesPrefix(BatchBuildings __instance)
-        {
-            if (__instance == null) return true;
-            int tier = Main.EffectiveLodTier;
-            if (tier < 1 && (Main.Settings == null || !Main.Settings.TurboMode)) return true;
-            int stride = tier >= 2 || (Main.Settings != null && Main.Settings.TurboMode) ? 4 : 2;
-            return ((Main.CurrentFrameCount + __instance.batch_id) % stride) == 0;
-        }
+        private static bool SpreadTreesPrefix(BatchBuildings __instance) => Stagger(__instance, TreesRef);
 
         [HarmonyPrefix]
         [HarmonyPatch("updateSpreadPlants")]
-        private static bool SpreadPlantsPrefix(BatchBuildings __instance)
-        {
-            if (__instance == null) return true;
-            int tier = Main.EffectiveLodTier;
-            if (tier < 1 && (Main.Settings == null || !Main.Settings.TurboMode)) return true;
-            int stride = tier >= 2 || (Main.Settings != null && Main.Settings.TurboMode) ? 4 : 2;
-            return ((Main.CurrentFrameCount + __instance.batch_id) % stride) == 0;
-        }
+        private static bool SpreadPlantsPrefix(BatchBuildings __instance) => Stagger(__instance, PlantsRef);
 
         [HarmonyPrefix]
         [HarmonyPatch("updateSpreadFungi")]
-        private static bool SpreadFungiPrefix(BatchBuildings __instance)
-        {
-            if (__instance == null) return true;
-            int tier = Main.EffectiveLodTier;
-            if (tier < 1 && (Main.Settings == null || !Main.Settings.TurboMode)) return true;
-            int stride = tier >= 2 || (Main.Settings != null && Main.Settings.TurboMode) ? 4 : 2;
-            return ((Main.CurrentFrameCount + __instance.batch_id) % stride) == 0;
-        }
+        private static bool SpreadFungiPrefix(BatchBuildings __instance) => Stagger(__instance, FungiRef);
     }
 
     // Prevent CPU->GPU texture re-uploads from tile flash spam in strategic view / Turbo Mode
