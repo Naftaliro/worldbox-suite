@@ -64,6 +64,8 @@ to force the old script install instead of the app: `$env:WORLDBOX_CLASSIC_INSTA
 
 ## what's in the pack
 
+each mod also works on its own. the full guide for every mod (features, hotkeys, every setting, what it saves, which extras light up next to which other mods) is in [`docs/mods/`](docs/mods/README.md).
+
 ### classic core pack (`mods/` — no firearms)
 
 * **SuiteHub** (`F2`–`F5`): two native bottom tabs (**Suite: Powers** & **Suite: Rules**) with 32×32 worldbox-style icons and tooltips, a live **War Ticker** (`F3`), a **War & Diplomacy Monitor** (`F4`) with war causes, casualties, opinion breakdowns, camera jumps and force-peace, and the in-game **Multi-Continent World Builder** (`F2`).

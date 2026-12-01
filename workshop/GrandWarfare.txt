@@ -1,0 +1,39 @@
+[h1]GrandWarfare: navies, supply lines, trade and spies[/h1]
+
+Wars with more moving parts: warships that fight and blockade, armies that wear down far from home, defense pacts, governments and real alliance trade, and physical spies who can end with a palace coup and a peaceful union of two kingdoms.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url]. Works on its own; its four god powers and the 2-click spy brush are on SuiteHub's power bar.
+
+[h2]Features[/h2]
+[list]
+[*][b]Naval broadsides:[/b] warships of warring kingdoms fire on enemy boats and can sink them; with no ship in range they shell enemy soldiers on the coast.
+[*][b]Blockades:[/b] enemy ships holding near a port starve its garrison.
+[*][b]Supply lines:[/b] army soldiers far from their own cities slowly lose food and health.
+[*][b]Defense pacts:[/b] forge a pact in the War Room and partners join defensive wars.
+[*][b]Governments:[/b] Monarchy, Republic, Collectivist, Merchant League, Military Junta, Technocracy, each with a small steady bonus. Republics are better liked.
+[*][b]Alliance trade:[/b] Breadbaskets ship food to hungry allies, Armory States send war materials to allies at war, Maritime Hubs send gold, coastal kingdoms launch trade boats.
+[*][b]Espionage:[/b] a real spy travels on foot or by boat to a rival court and works up from infiltrator to court insider to city leader to the throne. Counter-intelligence can catch them (and start a war). Hold the throne long enough and the two kingdoms unite peacefully. AI spies are optional and off by default.
+[*][b]Divine interventions[/b] (via SuiteHub): Armory Blessing, Anoint War Hero, Royal Dynasty Blessing, Deploy Mercenary Company.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F10[/b]: War Room with Warfare, Intel & Spies and Geopolitics tabs: live stats, every switch, Forge Defense Pact, Instant Covert Operation, a government and specialty list you can change per kingdom.
+[*]Settings (ranges, damage, supply distance and more) are in grandwarfare_config.json.
+[/list]
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]SuiteHub:[/b] the four god powers, the spy brush (click origin kingdom, then target), one master switch, and war causes in its War Monitor.
+[*][b]ApexFactions:[/b] a spy caught by a Warden kingdom always wakes the Sleeping Giant.
+[*][b]ModernAge:[/b] shares GrandWarfare's governments, Armory Blessing hands out modern gear, Research Hubs share tech.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Defense pacts, spy missions and governments you changed by hand reset when you reload a world.
+[*]Blockades only run while supply attrition is on.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/GrandWarfare.md]GrandWarfare on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

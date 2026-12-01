@@ -1,0 +1,30 @@
+[h1]SuiteHub: the power bar for worldbox-suite[/h1]
+
+The front door for the whole pack: two tabs on WorldBox's own bottom power bar, Suite: Powers and Suite: Rules, with pixel-art icons and native tooltips. Plus a live war ticker, a war & diplomacy monitor and an in-game multi-continent world builder.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url]. Works on its own, but most of its buttons belong to the other suite mods: subscribe to the ones you want and their buttons start working.
+
+[h2]Features[/h2]
+[list]
+[*][b]Suite: Powers:[/b] click-on-map brushes and one-click actions: drop Wardens and Wolfkin, Bless Dragon, awaken animals (ApexFactions); Armory Blessing, Anoint War Hero, Royal Blessing, Mercenaries, the 2-click spy (GrandWarfare); highways, walls, bridges, ruin aging and tectonics (WorldRelics); ocean expeditions (LinkedContinents); chronicle snapshots (EraChronicle); hyper speed (CoreScale); Advance the Climate (LivingWorld); tech tiers, tanks and jets (ModernAge, only when installed).
+[*][b]Suite: Rules:[/b] on/off switches that light up when on: Turbo Mode, Population Guard, Always Day, Kingdom Colors & Borders, HD Zoom, WorldBox TV, War Ticker, Warfare & Trade, Animal Kingdoms, Living Kingdoms, Dense Cities & Infrastructure, Living World, Co-Op Host, ModernAge Auto Tech.
+[*][b]Live War Ticker:[/b] a compact top-right feed of active wars with causes, the dead and a Go button.
+[*][b]War & Diplomacy Monitor:[/b] every war with its cause, starter, strength, casualties and opinion drivers, Jump and Force Peace buttons, live battle hotspots, and a relations matrix.
+[*][b]Jump to Active Battle:[/b] the camera goes straight to the latest clash.
+[*][b]Multi-Continent World Builder:[/b] make a new world with twin continents, four quadrants, a north/south divide or an archipelago, two biomes, a chosen ocean width, stepping-stone islands and starting settlers. Asks for a second click before replacing your world.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F2[/b]: World Builder. [b]F3[/b]: War Ticker on/off. [b]F4[/b]: War & Diplomacy Monitor. [b]F5[/b]: Suite hub with a button for every suite mod's panel.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Buttons for suite mods you don't have stay on the bar and just say the mod isn't loaded.
+[*]The Pangaea Drift button (WorldRelics) knocks down every building in the world when it starts. Save first.
+[*]Force Peace can't end a Warden retaliation early (ApexFactions).
+[/list]
+
+Full guide: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/SuiteHub.md]SuiteHub on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

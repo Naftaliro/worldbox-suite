@@ -1,0 +1,38 @@
+[h1]LivingWorld: climate eras and kingdoms that reshape the land[/h1]
+
+A world that changes over the centuries. Ice ages, droughts, volcanic eras and verdant ages roll across the land and then fade, while kingdoms slowly reclaim ruined land, build out into the sea and raise new islands.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+
+[h2]Features[/h2]
+[list]
+[*][b]Climate eras:[/b] every century or two an Ice Age creeps down from the poles, a Great Drought spreads out of the deserts, or a Volcanic Era spreads from lava and mountains. Each spreads as a moving front, holds, then fades and hands every tile back the way it came. A Verdant Age heals ruined land for good. Houses, farms, roads and walls are never touched, and special biomes stay put. With Gaia's Covenant on, only Verdant Ages happen.
+[*][b]Land reclamation:[/b] cities with spare gold fund projects that turn wasteland, corruption, infernal ground, creep and climate damage back into fertile soil, a few tiles a year.
+[*][b]Sea reclamation:[/b] crowded coastal cities pay stone and wood to fill coves and shallows next to their land. Straits and channels are never cut, lakes are left alone, deep ocean is never touched.
+[*][b]Artificial islands:[/b] crowded maritime kingdoms raise small named islands in shallow seas near their cities.
+[*]All of it is capped per city, kingdom and world, and runs inside a small per-frame time budget.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]Alt+L[/b]: LivingWorld panel with the current era, projects and islands, every switch, a climate intensity slider, Advance the Climate and Run a Reclamation Year.
+[*]About 50 settings (era lengths and weights, costs, caps) are in livingworld_config.json.
+[/list]
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]CoreScale:[/b] wild creatures' habitats follow the biomes, so cold creatures thrive in an ice age and shrink back after it.
+[*][b]VisualPolish:[/b] climate eras, islands and reclamations become WorldBox TV shots.
+[*][b]EraChronicle:[/b] climate eras, big reclamations and new islands go into the Hall of Legends.
+[*][b]SuiteHub:[/b] Advance the Climate and a Living World switch on the power bar.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]Everything LivingWorld knows is saved inside your world, so eras pick up exactly where they were.
+[*]Turning it off mid-era (or removing it) leaves the land as it is at that moment.
+[*]It's slow on purpose: best on worlds left running at speed.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/LivingWorld.md]LivingWorld on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

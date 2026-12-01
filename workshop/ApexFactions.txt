@@ -1,0 +1,39 @@
+[h1]ApexFactions: Wardens, animal and creature kingdoms, dragon protectors[/h1]
+
+Who gets to have a kingdom, and how they behave once they do. A new sentinel species, 30 kinds of animals and almost every other creature founding kingdoms, and wild dragons that adopt one.
+
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+
+[h2]Features[/h2]
+[list]
+[*][b]Wardens:[/b] a rare, very strong peacekeeper species with its own animated sprites. Wardens never declare wars. Attack them and the Sleeping Giant wakes: they refuse peace until the aggressor is down to 15% of its people (5% the second time, no mercy the third).
+[*][b]Anti-alien coalition:[/b] during an alien invasion other kingdoms band together, and alien slayers salvage fireproofing, rare metals and Alien Blasters.
+[*][b]Animal kingdoms:[/b] when 10 wild animals of a kind gather on free land they wake up and found a kingdom. 30 species with their own temperaments: penguins with the Tux Pact, raccoons and foxes that raid, snakes that betray their allies (or keep to themselves) and more. Choose all, only apex and smart animals, or pick per species.
+[*][b]Feral domains:[/b] wild packs crown an Alpha and claim a named hunting ground.
+[*][b]Living Kingdoms:[/b] demons, mages, necromancers, druids, cold ones, ghosts, skeletons, angels, fairies, bandits, aliens, insects and more found kingdoms when enough gather. Lone mages, necromancers, druids and plague doctors found a realm once old or battle-hardened. Most of those stay small orders, but now and then one is a Legendary Ascension with no limit at all. Fire elementals serve demon kingdoms. Every creature has its own switch.
+[*][b]Dragon protectors:[/b] a wild dragon that rests near a kingdom in peace for a few years bonds with it: it never burns that kingdom, hunts its enemies, and is mourned when it falls.
+[/list]
+
+[h2]Controls[/h2]
+[list]
+[*][b]F12[/b]: panel with Wardens & Rules, Species Manager and Living Kingdoms tabs (spawn Wardens or Wolfkin, awaken species, every per-species and per-creature switch, Bless the Dragons). F12 is also Steam's screenshot key; you can change it in the settings.
+[*]Settings are in apexfactions_config.json and apexfactions_dragons_config.json.
+[/list]
+
+[h2]Pairs well with[/h2]
+[list]
+[*][b]SuiteHub:[/b] Drop Wardens, Drop Wolfkin and Bless Dragon brushes, Awaken All Animals, and switches for animal and creature kingdoms.
+[*][b]CoreScale:[/b] keeps giant wild hordes in check so they found kingdoms sensibly.
+[*][b]EraChronicle:[/b] dragon bonds, fallen protectors and Legendary Ascensions go into the Hall of Legends.
+[*][b]VisualPolish:[/b] Legendary Ascensions and creature kingdoms show up on WorldBox TV.
+[*][b]GrandWarfare:[/b] spies caught by Wardens always start a Warden retaliation.
+[/list]
+
+[h2]Good to know[/h2]
+[list]
+[*]A world with Wardens or creature kingdoms expects this mod to be on when it loads.
+[*]Warden grudges and retaliations reset when you reload a world.
+[/list]
+
+Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/ApexFactions.md]ApexFactions on GitHub[/url]
+Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]
