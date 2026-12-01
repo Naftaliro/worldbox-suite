@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using HarmonyLib;
 using UnityEngine;
 
 namespace ModernAge
@@ -49,13 +50,29 @@ namespace ModernAge
             return $"Deployed {what} for {k.name}{limit}!";
         }
 
+        // City.kingdom isn't public in the game's assembly
+        private static readonly AccessTools.FieldRef<City, Kingdom> CityKingdomRef = InitCityKingdomRef();
+
+        private static AccessTools.FieldRef<City, Kingdom> InitCityKingdomRef()
+        {
+            try { return AccessTools.FieldRefAccess<City, Kingdom>("kingdom"); }
+            catch { return null; }
+        }
+
+        private static Kingdom CityKingdom(City c)
+        {
+            if (c == null || CityKingdomRef == null) return null;
+            try { return CityKingdomRef(c); } catch { return null; }
+        }
+
         /// <summary>The kingdom that owns the tile, else the one with the closest city (within 40 tiles).</summary>
         private static Kingdom KingdomForTile(MapBox world, WorldTile tile)
         {
             try
             {
                 City c = tile.zone?.city;
-                if (c != null && c.isAlive() && c.kingdom != null && c.kingdom.isAlive() && c.kingdom.isCiv()) return c.kingdom;
+                Kingdom owner = CityKingdom(c);
+                if (c != null && c.isAlive() && owner != null && owner.isAlive() && owner.isCiv()) return owner;
             }
             catch { }
 
@@ -65,7 +82,7 @@ namespace ModernAge
             foreach (City c in new List<City>(world.cities))
             {
                 if (c == null || !c.isAlive()) continue;
-                Kingdom k = c.kingdom;
+                Kingdom k = CityKingdom(c);
                 if (k == null || !k.isAlive() || !k.isCiv()) continue;
                 WorldTile t = c.getTile();
                 if (t == null) continue;

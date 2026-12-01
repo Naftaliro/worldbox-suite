@@ -523,6 +523,8 @@ namespace GrandWarfare
 
         private const int ScholarsPerPulse = 6;
         private const int ScholarExperience = 8;
+        // not public in the game's assembly
+        private static readonly MethodInfo AddExperienceMethod = AccessTools.Method(typeof(Actor), "addExperience", new[] { typeof(int) });
 
         private static void TrainScholars(Kingdom k, List<Actor> units)
         {
@@ -534,7 +536,8 @@ namespace GrandWarfare
                 if (u.asset == null || u.asset.is_boat) continue;
                 try
                 {
-                    u.addExperience(ScholarExperience);
+                    if (AddExperienceMethod == null) return;
+                    AddExperienceMethod.Invoke(u, new object[] { ScholarExperience });
                     taught++;
                 }
                 catch { }
