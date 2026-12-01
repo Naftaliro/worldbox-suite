@@ -296,7 +296,24 @@ namespace BalanceLabQA
             "living_founded", "ma_tier0", "ma_tier1", "ma_tier2", "ma_tier3", "ma_vehicles",
             "era1", "era2", "era3", "era4", "era5", "governments", "guard_removed", "capacity_blocked",
             "alien_threat", "alien_invaders", "wild_top",
+            "fires", "burned_tiles", "fire_elementals", "fire_elementals_wild", "fire_budget", "fire_sputtered", "fire_rains",
+            "flamewarden_kingdoms", "flamewardens_trained", "white_mage_bands", "white_mages_alive", "chill_hits",
         };
+
+        private static readonly FieldInfo FireTilesField = typeof(WorldBehaviourActionFire).GetField("_tiles", BindingFlags.NonPublic | BindingFlags.Public | BindingFlags.Static);
+
+        // burning tiles from the game's own set (WorldBehaviourActionFire), burned (cooling) tiles from its other set
+        private static int CountFires()
+        {
+            try { return FireTilesField?.GetValue(null) is ICollection<WorldTile> set ? set.Count : -1; }
+            catch { return -1; }
+        }
+
+        private static int CountBurned()
+        {
+            try { return WorldBehaviourActionBurnedTiles.countBurnedTiles(); }
+            catch { return -1; }
+        }
 
         private void Sample()
         {
@@ -304,11 +321,16 @@ namespace BalanceLabQA
             if (world == null) return;
             int year = world.map_stats.history_current_year;
             var units = world.units.units_only_alive;
-            int civUnits = 0, wildUnits = 0, vehicles = 0;
+            int civUnits = 0, wildUnits = 0, vehicles = 0, fireEl = 0, fireElWild = 0;
             var wildBySpecies = new Dictionary<string, int>();
             foreach (var a in units)
             {
                 if (a?.asset == null) continue;
+                if (a.asset.id != null && a.asset.id.StartsWith("fire_elemental"))
+                {
+                    fireEl++;
+                    if (a.kingdom == null || !a.kingdom.isCiv()) fireElWild++;
+                }
                 if (a.kingdom != null && a.kingdom.isCiv()) civUnits++;
                 else if (!a.asset.is_boat)
                 {
@@ -422,6 +444,11 @@ namespace BalanceLabQA
                 Stat("CoreScale.PopulationGuard", "TotalRemoved"), Stat("CoreScale.CarryingCapacity", "BirthsBlocked"),
                 Stat("ApexFactions.AlienThreatSystem", "IsAlienThreatActive"), Stat("ApexFactions.AlienThreatSystem", "ActiveAlienUnits"),
                 Csv(string.Join(" ", wildBySpecies.OrderByDescending(kv => kv.Value).Take(5).Select(kv => $"{kv.Key}={kv.Value}"))),
+                CountFires().ToString(Inv), CountBurned().ToString(Inv), fireEl.ToString(Inv), fireElWild.ToString(Inv),
+                Stat("CoreScale.FireBudget", "Budget"), Stat("CoreScale.FireBudget", "Sputtered"), Stat("CoreScale.FireBudget", "RainsCalled"),
+                Stat("GrandWarfare.Flamewardens", "KingdomsTraining"), Stat("GrandWarfare.Flamewardens", "TotalTrained"),
+                Stat("ApexFactions.WhiteMageOrder", "BandsCalled"), Stat("ApexFactions.WhiteMageOrder", "MagesAlive"),
+                Stat("LivingWorld.InfernalClimate", "ChillHits"),
             };
             _csv?.WriteLine(string.Join(",", row));
             _csv?.Flush();
@@ -453,6 +480,10 @@ namespace BalanceLabQA
                 ("ModernAge.ModernCombatPatches", "BulletsDeflected"), ("ModernAge.ModernCombatPatches", "ArmorKillsCountered"),
                 ("ModernAge.ModernCombatPatches", "AirIntercepts"),
                 ("CoreScale.PopulationGuard", "TotalRemoved"), ("CoreScale.PerformanceSafety", "Interventions"),
+                ("CoreScale.FireBudget", "PeakFires"), ("CoreScale.FireBudget", "Sputtered"), ("CoreScale.FireBudget", "RainsCalled"),
+                ("CoreScale.FireBudget", "FiresDoused"), ("GrandWarfare.Flamewardens", "TotalTrained"), ("GrandWarfare.Flamewardens", "KingdomsAdopted"),
+                ("GrandWarfare.Flamewardens", "VengeanceHits"), ("ApexFactions.WhiteMageOrder", "BandsCalled"), ("ApexFactions.WhiteMageOrder", "MagesCalled"),
+                ("ApexFactions.WhiteMageOrder", "InfernalsSlain"), ("LivingWorld.InfernalClimate", "ChillHits"), ("LivingWorld.InfernalClimate", "BirthsChilled"),
             }) counters[type + "." + member] = Stat(type, member);
             _run["counters"] = counters;
             _run["autosaves_blocked"] = Main.AutosavesBlocked;
