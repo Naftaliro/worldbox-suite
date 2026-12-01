@@ -6,7 +6,7 @@ import { createHash } from 'crypto'
 import { promises as fs } from 'fs'
 import path from 'path'
 import type { GameInstall } from './detect'
-import { parseModJson, type ModDeclaration } from './modJson'
+import { compareVersions, parseModJson, type ModDeclaration } from './modJson'
 import { isDisabled, readRecordsFile, type RecordsFile } from './nmlRecords'
 
 /** Files/folders a suite mod release owns. Anything else in the folder is the player's. */
@@ -227,7 +227,9 @@ export async function suiteState(inventory: ModInventory, bundled: BundledMod[])
   for (const b of bundled) {
     const installed = inventory.mods.find(m => m.uid === b.decl.uid && !m.shadowedBy && m.source !== 'workshop')
       ?? inventory.mods.find(m => m.uid === b.decl.uid)
-    const outdated = installed ? (await hashManagedContent(installed.declDir)) !== b.contentHash : false
+    // a newer copy (put there by a newer app or the old updater) is never replaced with this one
+    const newer = !!installed && compareVersions(installed.decl?.version ?? '', b.decl.version ?? '') > 0
+    const outdated = installed && !newer ? (await hashManagedContent(installed.declDir)) !== b.contentHash : false
     out.push({ bundled: b, installed, outdated })
   }
   return out

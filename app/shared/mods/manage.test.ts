@@ -154,6 +154,21 @@ describe('installSuiteMod', () => {
     expect(rec.compile_timestamp).toBe(0)
   })
 
+  it('never calls a newer installed copy outdated (an old app must not downgrade it)', async () => {
+    const g = makeGame(tempDir())
+    const b = bundle('EraChronicle')
+    await installSuiteMod({ install: g, bundled: b, isGameRunning: closed, enable: true })
+    const dir = path.join(g.modsDir, 'EraChronicle')
+    const decl = JSON.parse(readFileSync(path.join(dir, 'mod.json'), 'utf8'))
+    write(path.join(dir, 'Code', 'NewerFeature.cs'), '// from a later release')
+
+    // same version, different files: a fix shipped without a bump still counts
+    expect((await suiteState(await discoverMods(g), [b]))[0].outdated).toBe(true)
+
+    write(path.join(dir, 'mod.json'), JSON.stringify({ ...decl, version: '99.0.0' }))
+    expect((await suiteState(await discoverMods(g), [b]))[0].outdated).toBe(false)
+  })
+
   it('keeps a switched-off mod off when updating', async () => {
     const g = makeGame(tempDir())
     const b = bundle('CoopHost')
