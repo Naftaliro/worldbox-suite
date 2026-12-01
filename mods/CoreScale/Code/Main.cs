@@ -128,7 +128,7 @@ namespace CoreScale
             Settings.Save(_declare.FolderPath);
             RefreshLodState();
             return Settings.TurboMode
-                ? "CoreScale Turbo Mode: ON (detail tier 2 or higher, no shadows, very few effects)"
+                ? "CoreScale Turbo Mode: ON (detail tier 3, no shadows, very few effects)"
                 : "CoreScale Turbo Mode: OFF";
         }
 
@@ -292,7 +292,7 @@ namespace CoreScale
             if (GameUiStyle.ToggleButton(
                 $"Turbo: {(Settings.TurboMode ? "ON" : "OFF")}",
                 Settings.TurboMode,
-                "Turbo Mode|Always at least tier 2, with no shadows and very few effects: the fastest hyper speed on huge worlds. Turn it off to get full detail back.|Saved automatically"))
+                "Turbo Mode|Always tier 3 (the most trimming), with no shadows and very few effects: the fastest hyper speed on huge worlds. Turn it off to get full detail back.|Saved automatically"))
             {
                 ToggleTurboMode();
             }

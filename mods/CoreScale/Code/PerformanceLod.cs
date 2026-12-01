@@ -12,7 +12,7 @@ namespace CoreScale
     ///    couple of seconds the tier goes up one step, and when there's clear headroom for a while
     ///    it comes back down one step. It reacts to what this PC actually manages, so a fast PC
     ///    keeps full detail on a big world and a slow one gets help before it bogs down;
-    ///  - Turbo Mode: never below tier 2, plus its own extra trims.
+    ///  - Turbo Mode: always tier 3, plus its own extra trims.
     /// What each tier does is listed in <see cref="TierEffects"/> (the F8 HUD shows it).
     /// </summary>
     public static class PerformanceLod
@@ -76,10 +76,10 @@ namespace CoreScale
                 tier = GovernorTier;
                 why = $"Auto: {FrameMs:0} ms frames, target {TargetMs(s):0} ms";
             }
-            if (s.TurboMode && tier < 2)
+            if (s.TurboMode && tier < 3)
             {
-                tier = 2;
-                why = "Turbo Mode keeps at least tier 2";
+                tier = 3;
+                why = "Turbo Mode keeps tier 3";
             }
             Tier = tier;
             Reason = why;
@@ -136,10 +136,10 @@ namespace CoreScale
         {
             switch (tier)
             {
-                case 0: return turbo ? "" : "Full detail: nothing is trimmed.";
-                case 1: return "Tier 1: no hit wobble, slash or status sparkles, no unit shadows; flora spreads and idle hovering every 2nd frame; effects capped at 24 per frame.";
-                case 2: return "Tier 2: tier 1, plus walk animations every 2nd frame, enemy search and new decisions every 2nd frame, no tile flashes or building shadows, flora every 4th frame, effects capped at 12.";
-                default: return "Tier 3: tier 2, plus behaviour updates every 2nd frame and new decisions every 4th.";
+                case 0: return turbo ? "" : "Full detail: nothing you can see is trimmed (at 40x and 60x, picture-only work runs once per frame instead of once per tick).";
+                case 1: return "Tier 1: no hit wobble, slash or status sparkles, no unit shadows; idle hovering every 2nd frame; flora spread staggered across frames (same speed); effects capped at 24 per frame.";
+                case 2: return "Tier 2: tier 1, plus walk animations every 2nd frame, enemy search and new decisions every 2nd tick, no tile flashes or building shadows, hovering every 4th frame, effects capped at 12.";
+                default: return "Tier 3: tier 2, plus behaviour updates every 2nd tick and new decisions every 4th.";
             }
         }
     }

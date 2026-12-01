@@ -126,9 +126,9 @@ namespace CoreScale
             }
             bool turbo = Main.Settings.TurboMode;
             int tier = Main.EffectiveLodTier;
-            // at hyper speed a frame runs two or three ticks but only the last picture is ever
-            // seen: from tier 1 a batch animates on the first tick of a frame only
-            if ((turbo || tier >= 1) && !FirstTickThisFrame(ref _animFrame, __instance.batch_id)) return false;
+            // at hyper speed a frame runs two or three ticks but only one picture is ever drawn:
+            // a batch animates on the first tick of a frame only
+            if (OncePerFrame() && !FirstTickThisFrame(ref _animFrame, __instance.batch_id)) return false;
             if (turbo || tier >= 2)
             {
                 return ((Main.CurrentFrameCount + __instance.batch_id) & 1) == 0;
@@ -142,11 +142,21 @@ namespace CoreScale
         private static bool ActorVisibilityPrefix(BatchActors __instance)
         {
             if (__instance == null || Main.Settings == null) return true;
-            if (!Main.Settings.TurboMode && Main.EffectiveLodTier < 1) return true;
+            if (!OncePerFrame()) return true;
             return FirstTickThisFrame(ref _visFrame, __instance.batch_id);
         }
 
         private static int[] _animFrame = new int[64], _visFrame = new int[64];
+
+        /// <summary>Work that only feeds the picture (animation frames, what's on screen, the
+        /// map's unit pixels) runs once per frame instead of once per tick while Adaptive or Turbo
+        /// is on. One tick per frame (up to 20x) changes nothing; at 40x and 60x the same picture
+        /// costs half or a third. Both off: exactly vanilla.</summary>
+        public static bool OncePerFrame()
+        {
+            var s = Main.Settings;
+            return s != null && (s.EnableAdaptiveLOD || s.TurboMode);
+        }
 
         /// <summary>True for a batch's first call in this frame (per job, by batch id).</summary>
         public static bool FirstTickThisFrame(ref int[] frames, int batchId)
@@ -259,7 +269,7 @@ namespace CoreScale
         private static bool BuildingVisibilityPrefix(BatchBuildings __instance)
         {
             if (__instance == null || Main.Settings == null) return true;
-            if (!Main.Settings.TurboMode && Main.EffectiveLodTier < 1) return true;
+            if (!SimulationLodPatches.OncePerFrame()) return true;
             return SimulationLodPatches.FirstTickThisFrame(ref _visFrame, __instance.batch_id);
         }
 
@@ -304,6 +314,33 @@ namespace CoreScale
         [HarmonyPrefix]
         [HarmonyPatch("updateSpreadFungi")]
         private static bool SpreadFungiPrefix(BatchBuildings __instance) => Stagger(__instance, FungiRef);
+    }
+
+    // The map layer that paints every unit as a pixel (what you see zoomed out) repaints when its
+    // short interval runs out; at hyper speed that's every tick, two or three times per drawn
+    // frame. Paint at most once per frame: a due repaint waits for the next frame's first tick.
+    [HarmonyPatch(typeof(UnitLayer), "UpdateDirty")]
+    public static class UnitLayerOncePerFrame
+    {
+        private static readonly AccessTools.FieldRef<MapLayer, float> TimerRef = InitTimer();
+        private static int _paintedFrame = -1;
+
+        private static AccessTools.FieldRef<MapLayer, float> InitTimer()
+        {
+            try { return AccessTools.FieldRefAccess<MapLayer, float>("timer"); }
+            catch { return null; }
+        }
+
+        [HarmonyPrefix]
+        private static bool Prefix(UnitLayer __instance)
+        {
+            if (__instance == null || TimerRef == null || !SimulationLodPatches.OncePerFrame()) return true;
+            if (TimerRef(__instance) > 0f) return true; // just counting down: vanilla
+            int frame = Time.frameCount;
+            if (frame == _paintedFrame) return false;    // already painted this frame; stays due
+            _paintedFrame = frame;
+            return true;
+        }
     }
 
     // Prevent CPU->GPU texture re-uploads from tile flash spam in strategic view / Turbo Mode

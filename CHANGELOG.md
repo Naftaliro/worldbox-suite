@@ -2,6 +2,23 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## 1.2.0
+
+steadier long worlds and big populations.
+
+### mods
+
+* **CoreScale: detail tiers you can read.** the F8 HUD now says which detail tier the world is on, why (how many units, slow frames, or Turbo Mode), and exactly what that tier trims, with Adaptive, Auto and Turbo switches side by side. every LOD setting in the app has a plain description.
+* **CoreScale: Auto** (on by default) watches how long frames take on your PC: slower than its target (`AutoTargetFps`, 30) for a couple of seconds and it trims one tier more, plenty of room for ten seconds and it gives one back. it used to jump straight to the heaviest tier the moment fps dipped under 28.
+* **CoreScale:** behaviour throttles (enemy search, new decisions, behaviour updates) take turns per simulation tick instead of per frame, so at 40x/60x a unit waits at most one tick, not a whole frame of three. at 40x and 60x, work that only feeds the picture (walk animations, what's on screen, the zoomed-out map's unit pixels) runs once per drawn frame instead of once per tick, with Adaptive or Turbo on.
+* **CoreScale: Turbo Mode** now always runs the most-trimmed tier (3) instead of tier 2, so it's actually faster than what Auto does on its own.
+* **CoreScale:** forests, plants and fungi spread exactly as fast as in vanilla on crowded worlds again (the old stagger quietly slowed them to a half or a quarter), and units or buildings hit just as trimming kicked in no longer stay stuck half-way off their spot.
+* **CoreScale:** a save that loads with a giant wild horde is thinned in one or two long frames instead of half a minute of multi-second ones.
+* **CoreScale: saves never fail because of one broken plot.** a plot that still pointed at a city (kingdom, war) the game had already recycled made every autosave and manual save of a long world fail ("error while auto saving"). the broken reference is now saved as "none"; the live plot is left alone.
+* **CoreScale:** no more `InputField.GenerateCaret` error spam (and the error console popping open) when a text field still has focus while the game switches its interface canvas off, e.g. during a world load.
+* ApexFactions, GrandWarfare, LinkedContinents, WorldRelics and ModernAge wait for a world to finish loading before their periodic ticks (ApexFactions could throw on a half-loaded world).
+* Balance Lab: a steady-state frame summary per run (fps, p50/p95/p99/worst frame, years per minute, GC collections, LOD tier share), per-run mod settings and camera, and optional timing of the game's own sections, every batch job and every suite patch.
+
 ## 1.1.0
 
 a world that keeps changing, kingdoms of every kind, legends worth remembering, and a camera that watches it all for you.

@@ -11,7 +11,7 @@ namespace CoreScale
         public bool EnableCustomMapSizes = true;
         public bool UnlockHyperSpeed = true;
         public bool EnableAdaptiveLOD = true; // Trims detail in steps (tiers 1 to 3) as the world gets crowded or frames get slow; the F8 HUD shows the tier, why, and what it trims
-        public bool TurboMode = false; // Always at least tier 2, plus extra trims (fewer effects, no shadows) for the fastest hyper speed on huge worlds
+        public bool TurboMode = false; // Always tier 3, plus extra trims (fewer effects, no shadows) for the fastest hyper speed on huge worlds
         public bool EnableFpsGovernor = true; // Auto: raises the tier one step when frames stay slower than the target frame rate and lowers it again when there's headroom
         public float AutoTargetFps = 30f; // Frame rate Auto tries to hold before trimming more (range 15 to 60)
         public bool SkipAnimationsInStrategicZoom = true; // No walk animations, wobble, sparkles or tile flashes while zoomed far out, where they're too small to see
