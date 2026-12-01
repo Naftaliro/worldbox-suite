@@ -12,8 +12,9 @@ namespace ApexFactions
     /// Every few seconds the order looks at where fire elementals and demons are (wild ones, and those of
     /// kingdoms at war with the city's kingdom), bucketed into a coarse grid, and how much of each city
     /// is on fire (the game keeps a fire count per zone). A city with enough of them around it is
-    /// seriously threatened, and a small band of white mages appears at the edge of town, warded
-    /// against fire, and goes for the nearest infernal creature. They keep hunting while there is
+    /// seriously threatened, and a small band of white mages appears at the edge of town and goes
+    /// for the nearest infernal creature. They aren't warded against fire: a band can lose, and a
+    /// big horde still wins. They keep hunting while there is
     /// anything infernal near them; when the threat is gone for a while they leave the order's
     /// service and are ordinary white mages again.
     ///
@@ -31,7 +32,7 @@ namespace ApexFactions
         private const int Cell = 16;
         private const float ThreatRadius = 28f;
         private const float HuntRadius = 60f;
-        private const float DutyEndsAfterYears = 10f;
+        private const float DutyEndsAfterYears = 5f;
 
         private static readonly string[] Infernal =
             { "fire_elemental", "fire_elemental_horse", "fire_elemental_snake", "fire_elemental_blob", "fire_elemental_slug", "demon" };
@@ -233,8 +234,6 @@ namespace ApexFactions
                     Actor m = world.units.spawnNewUnit(MageId, t, true, false, 6f, null, false, true);
                     if (m == null) continue;
                     m.data.addFlag(OrderFlag);
-                    // the order comes warded against the flames it fights
-                    if (AssetManager.traits != null && AssetManager.traits.has("fire_proof") && !m.hasTrait("fire_proof")) m.addTrait("fire_proof", false);
                     MageLastSawThreat[m.getID()] = now;
                     mages.Add(m);
                 }

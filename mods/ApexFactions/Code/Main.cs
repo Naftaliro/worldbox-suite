@@ -736,7 +736,7 @@ namespace ApexFactions
             if (GameUiStyle.ToggleButton(
                 $"Order of White Mages: {(Settings.EnableWhiteMageOrder ? "ON" : "OFF")} ({WhiteMageOrder.MagesAlive}/{Settings.WhiteMageMaxServing} serving, {WhiteMageOrder.BandsCalled} bands)",
                 Settings.EnableWhiteMageOrder,
-                $"Order of White Mages|When fire elementals and demons seriously threaten a city ({Settings.WhiteMageThreat}+ around it), a band of {Settings.WhiteMageBandSize} fire-warded white mages appears there and hunts them. At most {Settings.WhiteMageMaxServing} serve at once, and the same kingdom waits {Settings.WhiteMageKingdomCooldownYears:0} years for the next band. A mage who slays enough may found a realm of its own."))
+                $"Order of White Mages|When fire elementals and demons seriously threaten a city ({Settings.WhiteMageThreat}+ around it), a band of {Settings.WhiteMageBandSize} white mages appears there and hunts them. At most {Settings.WhiteMageMaxServing} serve at once, and the same kingdom waits {Settings.WhiteMageKingdomCooldownYears:0} years for the next band. A mage who slays enough may found a realm of its own."))
             {
                 Settings.EnableWhiteMageOrder = !Settings.EnableWhiteMageOrder;
                 Settings.Save(_declare.FolderPath);
