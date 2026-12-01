@@ -32,7 +32,7 @@ namespace GrandWarfare
         private float _supplyTimer = 0f;
         private float _navalTimer = 0f;
         private float _lastUpdateWarnTime = -99f;
-        private Rect _windowRect = new Rect(590, 86, 405, 475);
+        private Rect _windowRect = new Rect(590, 86, 405, 505);
 
         public ModDeclare GetDeclaration() => _declare;
         public GameObject GetGameObject() => _gameObject;
@@ -85,6 +85,7 @@ namespace GrandWarfare
                 case "auto_espionage": return Settings.EnableAutoEspionage;
                 case "espionage_chaotic": return Settings.ChaoticEspionageMode;
                 case "geopolitics": return Settings.EnableGeopoliticsAndTrade;
+                case "flamewardens": return Settings.EnableFlamewardens;
                 case "warfare_suite": return Settings.EnableEspionage && Settings.EnableGeopoliticsAndTrade;
                 default: return false;
             }
@@ -224,6 +225,7 @@ namespace GrandWarfare
             EspionageSystem.ResetWorldState();
             GeopoliticsAndTradeSystem.ResetWorldState();
             DivineInterventionSystem.ResetWorldState();
+            Flamewardens.ResetWorldState();
         }
 
         public string FormTopDefensePact()
@@ -252,6 +254,7 @@ namespace GrandWarfare
                 float dt = Time.deltaTime;
                 EspionageSystem.Tick(dt);
                 GeopoliticsAndTradeSystem.Tick(dt);
+                Flamewardens.Tick(dt);
 
                 if (Settings.EnableNavalCombat)
                 {
@@ -395,6 +398,15 @@ namespace GrandWarfare
                 "Mutual Defense Pacts|Automatically pulls allied pact partners into defensive wars whenever a member kingdom is attacked.|Saved automatically"))
             {
                 Settings.EnableDefensePacts = !Settings.EnableDefensePacts;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            if (GameUiStyle.ToggleButton(
+                $"Flamewardens: {(Settings.EnableFlamewardens ? "ON" : "OFF")} ({Flamewardens.KingdomsTraining} training, {Flamewardens.TotalTrained} trained)",
+                Settings.EnableFlamewardens,
+                "Flamewardens|Kingdoms that keep losing people and cities to fire, fire elementals or demons train their warriors near the flames to be fire-proof, a few at a time. A kingdom whose city burned deals extra damage to fire creatures for a while. When the fire is long gone the Flamewardens stand down.|Saved automatically"))
+            {
+                Settings.EnableFlamewardens = !Settings.EnableFlamewardens;
                 Settings.Save(_declare.FolderPath);
             }
 
