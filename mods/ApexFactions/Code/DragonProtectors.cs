@@ -14,7 +14,7 @@ namespace ApexFactions
     public class DragonProtectorConfig
     {
         // Dragons can't become a people of their own, so instead one can adopt a kingdom as its protector
-        public bool EnableDragonProtectors = true;
+        public bool EnableDragonProtectors = true; // Dragons can bond (turning it off frees every protector)
         public int BondAfterYears = 5; // range 1..300: years a wild dragon must spend resting near the same kingdom, left in peace, before it adopts it
         public float BondRadiusTiles = 30f; // range 10..80: how close to one of that kingdom's cities counts as "near"
         public int MaxProtectorsPerKingdom = 1; // range 1..5

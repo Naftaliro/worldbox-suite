@@ -20,21 +20,21 @@ namespace VisualPolish
     [Serializable]
     public class VisualPolishConfig
     {
-        public VisualPreset Preset = VisualPreset.Vanilla;
-        public bool DynamicDayNightCycle = false;
-        public float CycleDurationSeconds = 180f;
-        public float VignetteStrength = 0f;
-        public float TintStrength = 0.14f;
+        public VisualPreset Preset = VisualPreset.Vanilla; // Lighting preset (Vanilla, CrispVibrant, GoldenHour, MoonlitNight, ParchmentAtlas, MochaTwilight)
+        public bool DynamicDayNightCycle = false; // The day/night color cycle
+        public float CycleDurationSeconds = 180f; // Length of one day/night cycle in real seconds (more than 5)
+        public float VignetteStrength = 0f; // Screen-edge darkening, 0 = off (range 0 to 0.65)
+        public float TintStrength = 0.14f; // Strength of the preset or day/night tint (range 0 to 0.35)
         public bool UnlockCloseZoom = true; // Lets you zoom in closer than the game allows
         public float CloseZoomMin = 2.5f; // Closest zoom with UnlockCloseZoom on; the game's own limit is 10, lower is closer (range 1 to 10)
-        public bool AutoDistinctKingdomColors = true;
-        public bool EnhancedBorders = true;
-        public bool ExtendedHdZoom = true;
-        public float HdZoomMultiplier = 2.5f;
-        public bool AlwaysDayClientSide = false;
+        public bool AutoDistinctKingdomColors = true; // Recolor kingdoms whose colors collide
+        public bool EnhancedBorders = true; // Brighter borders, more opaque minimap
+        public bool ExtendedHdZoom = true; // Keep sprites further out
+        public float HdZoomMultiplier = 2.5f; // How much further out sprites stay sharp (1 to 6 on the slider; 25 or more means Always HD)
+        public bool AlwaysDayClientSide = false; // Hide darkness overlays (visual only)
 
-        public KeyCode PanelToggleKey = KeyCode.F9;
-        public KeyCode PhotoModeKey = KeyCode.F6;
+        public KeyCode PanelToggleKey = KeyCode.F9; // Opens the window (also a button on SuiteHub's Suite: Windows tab; None: no key)
+        public KeyCode PhotoModeKey = KeyCode.F6; // Photo mode: hides the game's interface until pressed again (None: no key)
 
         // WorldBox TV (cinematic spectator camera)
         public KeyCode WorldTvKey = KeyCode.T; // Press with Alt to turn WorldBox TV on or off

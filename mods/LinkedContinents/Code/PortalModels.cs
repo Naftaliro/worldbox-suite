@@ -41,17 +41,17 @@ namespace LinkedContinents
     {
         // Off until the player picks a target world: when on, every passenger boat of a kingdom that
         // reaches the outbound edge is removed from this world (with its passengers) and queued.
-        public bool AutoEdgeTransfers = false;
-        public bool AutoReceiveOnLoad = true;
-        public int EdgeBandTiles = 6;
-        public float ScanIntervalSeconds = 4.0f;
-        public OceanEdge OutboundEdge = OceanEdge.East;
-        public string LinkedTargetWorld = "";
-        public KeyCode PortalHudKey = KeyCode.F11;
+        public bool AutoEdgeTransfers = false; // Boats reaching the outbound edge leave for the target world (needs a target)
+        public bool AutoReceiveOnLoad = true; // Land waiting fleets when a world is open
+        public int EdgeBandTiles = 6; // How close to the edge a boat must sail (2 or more)
+        public float ScanIntervalSeconds = 4.0f; // Seconds between edge checks
+        public OceanEdge OutboundEdge = OceanEdge.East; // Which map edge leads to the target world
+        public string LinkedTargetWorld = ""; // Exact name of the destination world
+        public KeyCode PortalHudKey = KeyCode.F11; // Opens the window (also a button on SuiteHub's Suite: Windows tab; None: no key)
         // 2: auto edge transfers became opt-in and the old built-in target world name was dropped.
         // Defaults to 0 so a file written before this field existed reads as old (a 2 here would be
         // filled in for missing fields and the migration would never run); new files are saved with 2.
-        public int ConfigVersion = 0;
+        public int ConfigVersion = 0; // Internal: used to update older settings files, don't change it
 
         public static LinkedContinentsConfig LoadOrCreate(string modFolder)
         {

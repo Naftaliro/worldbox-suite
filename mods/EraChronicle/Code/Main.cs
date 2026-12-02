@@ -13,16 +13,16 @@ namespace EraChronicle
     [Serializable]
     public class EraChronicleConfig
     {
-        public bool EnableEraProgression = true;
-        public bool EnableAutoSnapshots = true;
-        public int SnapshotIntervalYears = 5;
+        public bool EnableEraProgression = true; // Kingdom eras and their rewards
+        public bool EnableAutoSnapshots = true; // Write snapshots on a schedule
+        public int SnapshotIntervalYears = 5; // Years between snapshots (range 1 to 500)
         // Hall of Legends: heroes, kingdoms founded and fallen, great wars (written next to the snapshots)
-        public bool EnableLegends = true;
+        public bool EnableLegends = true; // The Hall of Legends
         public int LegendHeroKills = 25; // range 5..500
         public int LegendHeroRenown = 100; // range 10..5000
         public int LegendGreatWarDeaths = 100; // range 10..100000
         public int MaxLegends = 500; // range 50..5000
-        public KeyCode ChronicleHudKey = KeyCode.F7;
+        public KeyCode ChronicleHudKey = KeyCode.F7; // Opens the window (also a button on SuiteHub's Suite: Windows tab; None: no key)
 
         public void EnsureDefaults()
         {

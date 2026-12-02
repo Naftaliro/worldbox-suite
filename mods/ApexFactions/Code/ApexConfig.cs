@@ -10,27 +10,27 @@ namespace ApexFactions
     public class ApexFactionsConfig
     {
         // Warden "Sleeping Giant" Doctrine & Anti-Alien Countermeasures
-        public bool EnableWardenDoctrine = true;
-        public bool EnableAlienCountermeasures = true;
+        public bool EnableWardenDoctrine = true; // Wardens never declare war and retaliate when attacked
+        public bool EnableAlienCountermeasures = true; // Anti-alien coalition and xeno salvage
         public float MercyThresholdPercent = 15f; // Stop retaliation once aggressor drops to 15% of pre-war pop
-        public int MinSurvivorsFloor = 4;
+        public int MinSurvivorsFloor = 4; // Fewest people a retaliation leaves
 
         // Auto-Founding Literal Animal Kingdoms
-        public bool AutoFoundAnimalKingdoms = true;
+        public bool AutoFoundAnimalKingdoms = true; // Wild animal packs found kingdoms
         public int ClusterSizeToFound = 10; // range 4..25
-        public float ClusterRadiusTiles = 18f;
+        public float ClusterRadiusTiles = 18f; // How close together they must be (range 8 to 40)
         public string AnimalFoundingPreset = "AllEligible"; // "AllEligible", "ApexAndSmart", "Custom"
         public bool DeceitfulSnakesMode = true; // true = Serpent's Guile backstabbers, false = Peaceful Ambush isolationists
-        public Dictionary<string, bool> SpeciesAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, bool> SpeciesAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase); // Per-animal switches (used by Custom)
 
         // Wild Sovereignty / Feral Pack Domains
-        public bool EnableFeralDomains = true;
-        public int MinPackSizeForDomain = 5;
-        public float FeralDomainRadiusTiles = 26f;
+        public bool EnableFeralDomains = true; // Alphas and named hunting grounds
+        public int MinPackSizeForDomain = 5; // Pack size for a domain (3 or more)
+        public float FeralDomainRadiusTiles = 26f; // Domain size
 
         // Living Kingdoms: every living creature with a species of its own (demons, mages, cold ones,
         // fire elementals, bandits, fairies, angels, ghosts, skeletons, aliens, insects...) can found a kingdom
-        public bool EnableLivingKingdoms = true;
+        public bool EnableLivingKingdoms = true; // Creatures found kingdoms
         public int CreatureClusterSize = 8; // range 3..25
         public bool SolitaryAscension = true; // lone mages, necromancers and druids found a kingdom once they are old or battle-hardened
         public int SolitaryAscensionAgeYears = 25; // range 1..300
@@ -45,7 +45,7 @@ namespace ApexFactions
         // Most ascended realms stay orders and covens; now and then one becomes a legend and is left unbound.
         public int AscendedRealmMaxPopulation = 600; // Soft cap for a realm founded by a lone mage, necromancer, druid or plague doctor: its births slow from 80% of this and stop at it. 0 = no cap (range 0 to 5000)
         public float AscendedLegendaryChance = 0.1f; // Chance that an ascension is a Legendary Ascension: no cap at all, announced, and written into the Hall of Legends (range 0 to 1)
-        public Dictionary<string, bool> CreatureAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+        public Dictionary<string, bool> CreatureAllowed = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase); // Per-creature switches
 
         // Order of White Mages: answers when fire elementals and demons seriously threaten a city
         public bool EnableWhiteMageOrder = true; // A small band of white mages appears at a city that fire elementals and demons seriously threaten and fights them; a mage who slays enough may later found a realm of its own

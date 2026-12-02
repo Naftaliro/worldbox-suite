@@ -8,8 +8,8 @@ namespace CoreScale
     [Serializable]
     public class CoreScaleConfig
     {
-        public bool EnableCustomMapSizes = true;
-        public bool UnlockHyperSpeed = true;
+        public bool EnableCustomMapSizes = true; // Adds the 12x12–24x24 presets
+        public bool UnlockHyperSpeed = true; // 10x–60x on the game's hourglass button
         public bool EnableAdaptiveLOD = true; // Trims detail in steps (tiers 1 to 3) as the world gets crowded or frames get slow; the F8 HUD shows the tier, why, and what it trims
         public bool TurboMode = false; // Always tier 3, plus extra trims (fewer effects, no shadows) and Smooth Speed for the fastest hyper speed on huge worlds
         public bool EnableFpsGovernor = true; // Auto: raises the tier one step when frames stay slower than the target frame rate and lowers it again when there's headroom
@@ -27,10 +27,10 @@ namespace CoreScale
         public bool SmoothCamera = true; // While you zoom or pan, a frame runs only the simulation ticks that fit in the budget below, so the camera stays smooth on huge worlds at high speed; full speed again the moment the camera is still. The world plays exactly the same
         public float SmoothCameraBudgetMs = 40f; // Simulation time per frame while the camera moves, in milliseconds (range 10 to 200)
         public float SmoothCameraMaxHoldSeconds = 0.5f; // Longest the world waits while you keep moving the camera before it runs a tick anyway (range 0.1 to 5)
-        public bool EnableBattalionCompression = true;
-        public int BattalionPopThreshold = 12000;
-        public int MinArmySizeForCompression = 30;
-        public int SoldiersPerRegimentMerge = 5;
+        public bool EnableBattalionCompression = true; // Merge oversized armies
+        public int BattalionPopThreshold = 12000; // Kingdom population before automatic merging starts
+        public int MinArmySizeForCompression = 30; // Smallest army that gets merged (12 or more)
+        public int SoldiersPerRegimentMerge = 5; // Soldiers folded into the captain per pass (2 or more)
 
         // Population thresholds for progressive batch time-slicing
         public int LodTier1Population = 3000; // Live units for tier 1: cosmetic trims only (range 500 to 500000)
@@ -79,7 +79,7 @@ namespace CoreScale
         // Camera zoom bounds for massive and stitched maps
         public float ZoomOutMultiplier = 2.4f; // How much further than vanilla you can zoom out on big maps (range 0.5 to 20). Zooming in closer is VisualPolish's CloseZoomMin
 
-        public KeyCode OverlayToggleKey = KeyCode.F8;
+        public KeyCode OverlayToggleKey = KeyCode.F8; // Opens the window (also a button on SuiteHub's Suite: Windows tab; None: no key)
 
         // Up to 1.2.0 ShortGcSlices was called KeepParallelJobsOff, and up to 1.1 UnlockParallelism.
         // Both said they kept the game's parallel updates off, but the game sets that flag again
