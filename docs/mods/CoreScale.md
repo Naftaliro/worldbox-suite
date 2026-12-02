@@ -35,10 +35,10 @@ CoreScale picks a detail tier from three things, and the highest wins: how many 
 ### failed path memory (since 1.2.1)
 a unit that can't reach its target doesn't give up right away: it waits a moment and asks for the same path again, over and over until its task times out. vanilla runs the whole path search (A*, a few hundred tiles) every time and finds nothing again. on a busy archipelago that's around a hundred wasted searches every simulation tick, about a third of the frame.
 
-CoreScale remembers a search that found no path: its start and end tile, its settings, the route of regions it was allowed to cross, and which map chunks it looked at. the next identical search gets the same "no path" without running, as long as nothing it looked at has changed (no tile type and no region in those chunks, same route). the search reads nothing else, so the answer is exactly what it would have been; any change (a road, a field, terraforming, a new region) forgets the memory and the search runs again. everything around the search (the route through the regions, the unit's target, its waiting) still runs like vanilla. `RememberFailedPathSearches` (on).
+CoreScale remembers a search that found no path: its start and end tile, its settings, the route of regions it was allowed to cross, and which map chunks it looked at. the next identical search gets the same "no path" without running, as long as nothing it looked at has changed (no tile type and no region in those chunks, same route). the search reads nothing else, so the answer is exactly what it would have been; any change (a road, a field, terraforming, a new region) forgets the memory and the search runs again. everything around the search (the route through the regions, the unit's target, its waiting) still runs like vanilla. `RememberFailedPathSearches` (on). a check mode that still ran the real search behind every remembered answer compared 1.09 million of them in the Balance Lab, with no difference; on the archipelago it's worth about +22% fps (12.3 vs 10.0 fps at 40x) and a fifth of the frames over 100 ms, +14% on an 18×18 map of 14,000 units. measurements: [PERFORMANCE.md](../PERFORMANCE.md).
 
 ### smooth speed (opt-in, since 1.2.1)
-at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the `F8` HUD has the switch and shows how many ticks it held back.
+at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the `F8` HUD has the switch and shows how many ticks it held back. on the archipelago at 40x it gives ~25 fps instead of ~13 for about 5% less game speed (most of a frame's time there is the simulation ticks, so one fewer nearly doubles the frame rate).
 ### battalion compression
 when the world's kingdoms together have 12,000+ people (wild monsters don't count), every 25 seconds each army of 30+ soldiers folds up to 5 of its soldiers into its captain. the captain gets their pooled health, renown and the *veteran*, *strong* and *tough* traits (and *giant* after absorbing 5). kings, city leaders, favorites, units in a plot, units in boats, boats, Wardens, aliens/UFOs and spies are never merged. **Compress Mega-Armies Now** runs a pass right away, whatever the population.
 
@@ -152,6 +152,11 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 
 * **settings:** `corescale_config.json` in `mods_config/DEV_3HZ_WORLDBOX_CORESCALE/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_CORESCALE\`). panel switches save right away. a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
 * **in your world save:** nothing of CoreScale's own. the only lasting marks are the game's normal results: merged captains keep their traits, thinned units are gone, and (only with carrying capacity off) runaway wild subspecies keep the *Large Population* trait.
+
+## new in 1.2.1
+
+* **failed path memory** (`RememberFailedPathSearches`, on) and opt-in **Smooth Speed** (see above).
+* `KeepParallelJobsOff` is now `ShortGcSlices` (it never kept parallel jobs off; your value carries over); `ForceParallelJobsOff` really does, for troubleshooting.
 
 ## new in 1.2
 

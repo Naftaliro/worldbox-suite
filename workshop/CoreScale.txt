@@ -14,7 +14,9 @@ Giant map sizes, hyper speed up to 60x, and everything that keeps huge, fast, cr
 [*][b]Population Guard:[/b] the emergency backstop. When a world is over its unit budget or one wild species runs away (demons, fire elementals...), the excess is removed a few hundred per frame, newest first, with no big hitch.
 [*][b]Performance Safety:[/b] if frames stay very slow for 20 seconds, it steps hyper speed down a notch (and tells you) instead of letting the game freeze.
 [*][b]Fire budget:[/b] past a budget of burning tiles new flames sputter out, rain falls over the biggest blazes and the oldest fires burn out, so a world full of fire elementals doesn't melt your PC. God-power, dragon and bomb fire always burns.
-[*]Stability fixes for two game crashes on big, many-core worlds, and saves that never fail because of one broken plot.
+[*][b]Failed path memory:[/b] units that can't reach their target keep asking for the same path. A search that found no path is remembered and answered the same way until something it looked at changes, so the game stops redoing hundreds of identical searches every tick. Same answers as the game's own search, checked against it over a million times in testing.
+[*][b]Smooth Speed[/b] (off by default): at 40x and 60x, a frame that would run long runs one simulation tick fewer, so the picture stays smooth and game time slows down for a moment instead.
+[*]A guard against the game's enemy-finder error on big worlds, and saves that never fail because of one broken plot.
 [/list]
 
 [h2]Controls[/h2]
