@@ -28,7 +28,7 @@ CoreScale picks a detail tier from three things, and the highest wins: how many 
 
 * **Auto** (`EnableFpsGovernor`, on) watches how long frames take on your PC: slower than `AutoTargetFps` (30) for a couple of seconds and it trims one tier more; plenty of room for ten seconds and it gives one back.
 * **Strategic Anim Cull** skips sprite animation, building shakes, flashes and particles when you're zoomed far out to the pixel-map view.
-* **Turbo Mode** always runs tier 3, forces shadows off and limits effects to 6 per frame.
+* **Turbo Mode** always runs tier 3, forces shadows off, limits effects to 6 per frame and turns on Smooth Speed.
 * throttles take turns per simulation tick, so at 40x/60x a unit waits at most one tick; with Adaptive or Turbo on, work that only feeds the picture (walk animations, what's on screen, the zoomed-out map's unit pixels) runs once per drawn frame at 40x and 60x.
 * unit hit wobble always runs like vanilla (it doubles as the game's short damage cooldown), and forests, plants and fungi spread as fast as vanilla.
 
@@ -37,10 +37,12 @@ a unit that can't reach its target doesn't give up right away: it waits a moment
 
 CoreScale remembers a search that found no path: its start and end tile, its settings, the route of regions it was allowed to cross, and which map chunks it looked at. the next identical search gets the same "no path" without running, as long as nothing it looked at has changed (no tile type and no region in those chunks, same route). the search reads nothing else, so the answer is exactly what it would have been; any change (a road, a field, terraforming, a new region) forgets the memory and the search runs again. everything around the search (the route through the regions, the unit's target, its waiting) still runs like vanilla. `RememberFailedPathSearches` (on). a check mode that still ran the real search behind every remembered answer compared 1.43 million of them in the Balance Lab, with no difference; on the archipelago it's worth about +20% fps at 40x and a fifth of the frames over 100 ms, +14% on an 18×18 map of 14,000 units. measurements: [PERFORMANCE.md](../PERFORMANCE.md).
 
-### smooth speed (opt-in, since 1.2.1)
-at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the `F8` HUD has the switch and shows how many ticks it held back. on the archipelago at 40x it gives ~25 fps instead of ~13 for about 5% less game speed (most of a frame's time there is the simulation ticks, so one fewer nearly doubles the frame rate).
+### smooth speed, auto speed and smooth camera
+at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default, and always on with Turbo Mode), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the `F8` HUD has the switch and shows how many ticks it held back. with Turbo Mode the archipelago at 40x runs at 22.8 fps instead of 12.5, for 7% less game speed than the defaults (most of a frame's time there is the simulation ticks, so one fewer nearly doubles the frame rate).
 
-**Smooth Camera** (`SmoothCamera`, on) is for zooming and panning. the camera only moves once per frame, and on a huge world at high speed a frame is mostly simulation: one tick of an 18×18 map with 14,000 units takes ~120 ms, so zooming there crawled at 2–3 fps. while you zoom or pan, a frame now runs only the ticks that fit in `SmoothCameraBudgetMs` (40 ms), none if one tick alone is slower, but the world never waits longer than `SmoothCameraMaxHoldSeconds` (0.5 s) at a time. the moment the camera is still, the world runs at full speed again; following a unit doesn't count as moving. nothing about how the world plays changes (the game's delayed actions, like the stages of an earthquake, wait along with it). Balance Lab, zooming in and out continuously: the 18×18 map at 40x **32 fps instead of 3**, the archipelago at 60x **33 fps instead of 8**; game time runs at 30–70% of normal while the camera moves.
+**Auto Speed** (`AutoSpeed`, on) is for 60x on a slow world. every tick moves the world on by the same game time, so when one tick costs far more than drawing the frame, the third tick of 60x adds only a few percent of game speed but costs a third of the frame rate. Auto Speed measures what a tick and the rest of the frame cost and runs the fewest ticks per frame that keep the game speed within `AutoSpeedMaxLoss` (5%) of running them all. it only steps in when that trade is lopsided: on a fast world, or at 40x on the archipelago, it runs every tick. Balance Lab at 60x: the archipelago **12.9 fps instead of 9.2 for 5% less game speed**, the 18×18 map 3.4 instead of 2.3 for 3% less. the `F8` HUD has the switch and shows what it settled on.
+
+**Smooth Camera** (`SmoothCamera`, on) is for zooming and panning. the camera only moves once per frame, and on a huge world at high speed a frame is mostly simulation: one tick of an 18×18 map with 14,000 units takes ~120 ms, so zooming there crawled at 2–3 fps. while you zoom or pan, a frame now runs only the ticks that fit in `SmoothCameraBudgetMs` (40 ms), none if one tick alone is slower, but the world never waits longer than `SmoothCameraMaxHoldSeconds` (0.5 s) at a time. the moment the camera is still, the world runs at full speed again; following a unit doesn't count as moving. nothing about how the world plays changes (the game's delayed actions, like the stages of an earthquake, wait along with it). Balance Lab, zooming in and out continuously: the 18×18 map at 40x **32 fps instead of 3**, the archipelago at 60x **28 fps instead of 9**; game time runs at about half of normal (43–63%) while the camera moves.
 ### battalion compression
 when the world's kingdoms together have 12,000+ people (wild monsters don't count), every 25 seconds each army of 30+ soldiers folds up to 5 of its soldiers into its captain. the captain gets their pooled health, renown and the *veteran*, *strong* and *tough* traits (and *giant* after absorbing 5). kings, city leaders, favorites, units in a plot, units in boats, boats, Wardens, aliens/UFOs and spies are never merged. **Compress Mega-Armies Now** runs a pass right away, whatever the population.
 
@@ -101,7 +103,7 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `EnableCustomMapSizes` | on | | adds the 12x12–24x24 presets |
 | `UnlockHyperSpeed` | on | | 10x–60x on the game's hourglass button |
 | `EnableAdaptiveLOD` | on | | the population-based LOD tiers |
-| `TurboMode` | off | | always tier 3, shadows off, 6 effects per frame |
+| `TurboMode` | off | | always tier 3, shadows off, 6 effects per frame, Smooth Speed on |
 | `EnableFpsGovernor` | on | | Auto: trim a tier more when frames are slow, give it back when there's room |
 | `AutoTargetFps` | 30 | 15–60 | frame rate Auto tries to hold |
 | `SkipAnimationsInStrategicZoom` | on | | skip animation and effects when zoomed out to the pixel map |
@@ -112,6 +114,8 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `RememberFailedPathSearches` | on | | answer a repeated path search that already found no path, until something it looked at changes |
 | `SmoothSpeed` | off | | at 40x/60x, run one tick fewer in a frame that would be too slow |
 | `SmoothSpeedBudgetMs` | 50 | 20–500 | frame time Smooth Speed tries to stay under |
+| `AutoSpeed` | on | | at 60x (and 40x), run fewer ticks per frame when the extra ones add almost no game speed |
+| `AutoSpeedMaxLoss` | 0.05 | 0–0.5 | share of game speed Auto Speed may give up for frame rate |
 | `SmoothCamera` | on | | while you zoom or pan, run only the simulation ticks that fit in the budget below |
 | `SmoothCameraBudgetMs` | 40 | 10–200 | simulation time per frame while the camera moves |
 | `SmoothCameraMaxHoldSeconds` | 0.5 | 0.1–5 | longest the world waits while the camera keeps moving |
@@ -158,6 +162,15 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 
 * **settings:** `corescale_config.json` in `mods_config/DEV_3HZ_WORLDBOX_CORESCALE/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_CORESCALE\`). panel switches save right away. a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
 * **in your world save:** nothing of CoreScale's own. the only lasting marks are the game's normal results: merged captains keep their traits, thinned units are gone, and (only with carrying capacity off) runaway wild subspecies keep the *Large Population* trait.
+
+## new in 1.2.3
+
+* **Auto Speed** (`AutoSpeed`, on): at 60x on a slow world, skips a simulation tick that would add almost no game speed (see above).
+* Turbo Mode now turns on Smooth Speed too.
+
+## new in 1.2.2
+
+* **Smooth Camera** (`SmoothCamera`, on), a save that loads overrun by a horde is thinned while it loads, and no fire-budget rain over a packed horde.
 
 ## new in 1.2.1
 
@@ -207,7 +220,7 @@ Harmony patches (all prefixes only skip work or return early; postfixes only tig
 * `EnemyFinderContainer.getData` (prefix)
 * `Subspecies.hasReachedPopulationLimit` (postfix, only turns false into true)
 * `AStarFinder.FindPath` (prefix and postfix: failed path memory; the prefix only skips a search whose answer is already known), `ActorMove.lockRegionsForAStarSearch`, `ActorMove.cleanRegionSearch`, `MapChunk.calculateRegions` (postfix), `WorldTile.updateStats` (prefix and postfix; they only count changes)
-* `MapBox.checkMainSimulationUpdate` (prefix: Smooth Speed and Smooth Camera decide how many ticks a frame runs, with the game's own loop; `ForceParallelJobsOff`)
+* `MapBox.checkMainSimulationUpdate` (prefix: Auto Speed, Smooth Speed and Smooth Camera decide how many ticks a frame runs, with the game's own loop; `ForceParallelJobsOff`)
 * `DelayedActionsManager.update` (prefix: in a frame that ran no tick, game-time delayed actions wait too)
 
 public methods other mods call by reflection on `CoreScale.Main.Instance`: `GetState(key)` (`lod`, `turbo`, `anim_cull`, `no_shadows`, `battalions`, `hyper_speed`, `pop_guard`), `ToggleTurboMode`, `TogglePopulationGuard`, `ToggleAdaptiveLod`, `ToggleAnimCull`, `ToggleShadows`, `ToggleAutoBattalions`, `ToggleHyperSpeed`, `CycleHyperSpeed`, `CompressArmiesNow`, `ToggleHud`.

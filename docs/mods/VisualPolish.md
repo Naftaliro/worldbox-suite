@@ -120,7 +120,7 @@ works completely on its own.
 
 Harmony patches:
 
-* `QualityChanger.getZoomRateBoundLow`, `isLowRes`, `shouldRenderBuildings` (postfix)
+* `QualityChanger.getZoomRateBoundLow` (postfix); `isLowRes`, `shouldRenderBuildings` (postfix, only put in when Always HD is on: the game asks isLowRes thousands of times a frame)
 * `WorldAgeManager.getNightMod`, `shouldShowLights` (prefix)
 * `WorldAgeEffects.updateLayer` (prefix)
 * `ZoneCalculator.create` (postfix)

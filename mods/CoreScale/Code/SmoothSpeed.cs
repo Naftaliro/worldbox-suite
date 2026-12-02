@@ -38,10 +38,20 @@ namespace CoreScale
         /// <summary>Real time one simulation tick takes on this world lately, in ms.</summary>
         public static float TickMs { get; private set; }
 
+        /// <summary>Real time a frame spends outside the simulation ticks lately (drawing, UI, mods), in ms.</summary>
+        public static float RestMs { get; private set; }
+
+        /// <summary>Auto Speed: ticks per frame it settled on (0 = not active), and what that costs and
+        /// gains against running every tick: share of game speed given up, and extra frames per second.</summary>
+        public static int AutoTicks { get; private set; }
+        public static float AutoSpeedLoss { get; private set; }
+        public static float AutoFpsGain { get; private set; }
+
         /// <summary>True when this frame ran no tick at all (the game's delayed actions wait too).</summary>
         internal static bool HeldWholeFrame;
 
         private static int _ranLastFrame;
+        private static float _simMsLastFrame;
         private static float _lastTickAt;
         private static Vector3 _camPos;
         private static float _camSize, _movedAt = -99f;
@@ -63,7 +73,10 @@ namespace CoreScale
             TicksHeld = TicksRun = TicksHeldForCamera = 0;
             RecentHeldShare = 0f;
             TickMs = 0f;
+            RestMs = 0f;
+            AutoTicks = 0;
             _ranLastFrame = 0;
+            _simMsLastFrame = 0f;
             _movedAt = -99f;
             HeldWholeFrame = false;
         }
@@ -92,14 +105,43 @@ namespace CoreScale
         {
             HeldWholeFrame = false;
             var s = Main.Settings;
-            if (s == null || (!s.SmoothSpeed && !s.SmoothCamera) || UpdateSimulation == null || Elapsed == null || __instance == null) return true;
+            if (s == null || (!s.SmoothSpeed && !s.SmoothCamera && !s.AutoSpeed && !s.TurboMode) || UpdateSimulation == null || Elapsed == null || __instance == null) return true;
             TrackCamera();
             if (ScrollWindow.isWindowActive()) return true; // vanilla runs one tick with a window open
             var asset = Config.time_scale_asset;
             int ticks = asset != null ? asset.ticks : 1;
             int run = ticks;
 
-            if (s.SmoothSpeed && ticks > 1)
+            // what a frame costs besides the ticks: last frame's time minus the ticks it ran
+            float lastFrameMs = Time.unscaledDeltaTime * 1000f;
+            float rest = Mathf.Max(1f, lastFrameMs - _simMsLastFrame);
+            RestMs = RestMs <= 0f ? rest : Mathf.Lerp(RestMs, rest, 0.1f);
+
+            // Auto Speed: every tick moves the world on by the same game time, so a frame of n ticks
+            // gives n / (rest + n * tick) game time per real second. On a world where one tick costs
+            // far more than the rest of the frame, the third tick of 60x adds only a few percent of
+            // game speed but costs a third of the frame rate: run the fewest ticks that keep the game
+            // speed within AutoSpeedMaxLoss of running them all
+            AutoTicks = 0;
+            if (s.AutoSpeed && ticks > 1 && TickMs > 0f)
+            {
+                float maxLoss = Mathf.Clamp(s.AutoSpeedMaxLoss, 0f, 0.5f);
+                float full = ticks / (RestMs + ticks * TickMs);
+                for (int n = 1; n < ticks; n++)
+                {
+                    float rate = n / (RestMs + n * TickMs);
+                    if (rate >= full * (1f - maxLoss))
+                    {
+                        AutoTicks = n;
+                        AutoSpeedLoss = 1f - rate / full;
+                        AutoFpsGain = (RestMs + ticks * TickMs) / (RestMs + n * TickMs) - 1f;
+                        run = n;
+                        break;
+                    }
+                }
+            }
+
+            if ((s.SmoothSpeed || s.TurboMode) && ticks > 1 && run == ticks)
             {
                 // what the last frame would have cost with every tick (it may have run fewer)
                 float lastMs = Time.unscaledDeltaTime * 1000f;
@@ -131,9 +173,10 @@ namespace CoreScale
             // the same loop as the game's own, timed so Smooth Camera knows what a tick costs
             long start = System.Diagnostics.Stopwatch.GetTimestamp();
             for (int i = 0; i < run; i++) UpdateSimulation(__instance, Elapsed(__instance));
+            _simMsLastFrame = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000f / System.Diagnostics.Stopwatch.Frequency;
             if (run > 0)
             {
-                float ms = (System.Diagnostics.Stopwatch.GetTimestamp() - start) * 1000f / System.Diagnostics.Stopwatch.Frequency / run;
+                float ms = _simMsLastFrame / run;
                 TickMs = TickMs <= 0f ? ms : Mathf.Lerp(TickMs, ms, 0.2f);
                 _lastTickAt = Time.unscaledTime;
             }

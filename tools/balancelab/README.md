@@ -42,7 +42,7 @@ emergency only: `python -m tools.balancelab restore <backup-folder>` puts the ga
 }
 ```
 
-a run can also carry `"settings": { "CoreScale": { "TurboMode": true } }` (set on that mod's live settings for this run only and put back afterwards, so one session can compare Turbo off / on / adaptive on the same world), `"zoom": "far"` (whole map) or `"near"` (close on the biggest city), and `"warmup": 30` (seconds after loading left out of the frame-time summary). `"profile_timing": true` at the top level times the game's own Bench sections, every actor/building batch job and every suite patch and Update method; it costs a little fps, so compare fps from runs without it. `"profile_methods": ["ActorMove.goTo"]` times extra game methods (every overload).
+a run can also carry `"settings": { "CoreScale": { "TurboMode": true } }` (set on that mod's live settings for this run only and put back afterwards, so one session can compare Turbo off / on / adaptive on the same world), `"zoom": "far"` (whole map), `"near"` (close on the biggest city) or a number (the camera size over the biggest city), and `"warmup": 30` (seconds after loading left out of the frame-time summary). `"profile_timing": true` at the top level times the game's own Bench sections, every actor/building batch job and every suite patch and Update method; it costs a little fps, so compare fps from runs without it. `"profile_methods": ["ActorMove.goTo"]` times extra game methods (every overload).
 
 ### one mod at a time
 
@@ -75,7 +75,9 @@ a run can also check what the mods do:
 }
 ```
 
-* `actions` call a method by `Namespace.Type.Member` at `at` real seconds (on the type's `Instance`, or a static one); `arg` is empty, `"city"` (the biggest city's tile) or `"center"`. `with` / `without` list suite mods that must or must not be loaded, so one session can run different actions per `modSets` launch. built-ins: `lab.addRuinSite`, `lab.giveTrait:<id>:<n>`, `lab.zoomIn` (reports how close the camera got), `lab.worldBuilder:<size index>` (SuiteHub's builder, generates right away). each call and its answer goes into the run's `actions`.
+* `actions` call a method by `Namespace.Type.Member` at `at` real seconds (on the type's `Instance`, or a static one); `arg` is empty, `"city"` (the biggest city's tile) or `"center"`. `with` / `without` list suite mods that must or must not be loaded, so one session can run different actions per `modSets` launch. built-ins: `lab.addRuinSite`, `lab.giveTrait:<id>:<n>`, `lab.zoomIn` (reports how close the camera got), `lab.worldBuilder:<size index>` (SuiteHub's builder, generates right away). each call and its answer goes into the run's `actions`. `lab.zoomSweep:<seconds>:<count>` swings the camera between close in and the whole map like a mouse wheel (every frame's zoom goes into `zoom_frames`), `lab.zoomFar` / `lab.zoomNear` jump there.
+
+every session starts each suite mod from its default settings (its settings files are set aside like the rest of the player's files and restored afterwards); `"defaultSettings": false` at the top level keeps the player's own settings instead. a mod set's `overrides` and a run's `settings` apply on top of the defaults.
 * `probes` read values by path at the end (a trailing `.Count` works on collections; `lab:modernTiers` sums ModernAge's tech tiers), `traits` counts living units with each trait id, and the world's custom-data keys are listed too: `checks_end`.
 * `saveReload` saves the run's own world copy (the lab's folder, never a slot; the harness refuses any other path), loads it back and reads everything again: `checks_after_reload`. the copy is shared by every launch of a `modSets` session, so a later launch loads what an earlier one saved (that's how a save made with a mod is checked without it).
 

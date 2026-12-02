@@ -167,6 +167,8 @@ def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: floa
 
         if sets is None:
             on = prepare_mods(env, profile, deploy_from_repo)
+            if session.get("defaultSettings", True):
+                deploy.reset_settings(env, list(SUITE_FOLDERS))
             touched = [] if profile == "vanilla" else deploy.apply_preset(env, session.get("preset", "classic"), session.get("overrides"))
             _log(f"preset {session.get('preset', 'classic')} -> {len(touched)} settings files")
             play_once(env, {**request, "expectMods": on}, out)
@@ -188,6 +190,9 @@ def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: floa
                     runs = [runs_all[j]]
                 _log(f"launch {n}/{len(launches)}: {', '.join(s['mods']) or 'no suite mods'} on" + (f", run {runs[0]['name']}" if j is not None else ""))
                 on = prepare_mods(env, profile, deploy_from_repo, only=s["mods"], root=s.get("root"))
+                # the mods as they ship (plus the preset and overrides), not the player's own settings
+                if session.get("defaultSettings", True):
+                    deploy.reset_settings(env, list(SUITE_FOLDERS))
                 if session.get("preset"):
                     deploy.apply_preset(env, session["preset"], session.get("overrides"))
                 if s.get("overrides"):

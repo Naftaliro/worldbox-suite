@@ -123,6 +123,27 @@ class DeployTests(unittest.TestCase):
             self.assertEqual(cfg["NavalAttackRangeTiles"], 12.0)
             self.assertFalse(cfg["EnableEspionage"])
 
+    def test_reset_settings_starts_mods_from_defaults(self) -> None:
+        with tempfile.TemporaryDirectory() as t:
+            env = make_env(Path(t))
+            d = env.mods_config_dir / "DEV_3HZ_WORLDBOX_GRANDWARFARE"
+            (d / "chronicles").mkdir(parents=True)
+            (d / "grandwarfare_config.json").write_text(json.dumps({"TurboMode": True}))
+            (d / "migrated.json").write_text("{}")
+            removed = deploy.reset_settings(env, ["GrandWarfare", "CoreScale"])
+            # the player's settings in the data folder and the old copy in the mod folder are gone,
+            # markers and data stay; a mod that isn't installed is skipped
+            self.assertEqual(sorted(removed), ["GrandWarfare/grandwarfare_config.json"] * 2)
+            self.assertFalse((d / "grandwarfare_config.json").exists())
+            self.assertFalse((env.mods_dir / "GrandWarfare" / "grandwarfare_config.json").exists())
+            self.assertTrue((d / "migrated.json").exists())
+            self.assertTrue((d / "chronicles").is_dir())
+            # a preset afterwards writes only its own values on top of the defaults
+            deploy.apply_preset(env, "peaceful-sandbox")
+            cfg = json.loads((d / "grandwarfare_config.json").read_text())
+            self.assertFalse(cfg["EnableEspionage"])
+            self.assertNotIn("NavalAttackRangeTiles", cfg)
+
     def test_mod_sets(self) -> None:
         from tools.balancelab.session import mod_sets
 

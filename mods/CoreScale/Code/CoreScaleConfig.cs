@@ -11,7 +11,7 @@ namespace CoreScale
         public bool EnableCustomMapSizes = true;
         public bool UnlockHyperSpeed = true;
         public bool EnableAdaptiveLOD = true; // Trims detail in steps (tiers 1 to 3) as the world gets crowded or frames get slow; the F8 HUD shows the tier, why, and what it trims
-        public bool TurboMode = false; // Always tier 3, plus extra trims (fewer effects, no shadows) for the fastest hyper speed on huge worlds
+        public bool TurboMode = false; // Always tier 3, plus extra trims (fewer effects, no shadows) and Smooth Speed for the fastest hyper speed on huge worlds
         public bool EnableFpsGovernor = true; // Auto: raises the tier one step when frames stay slower than the target frame rate and lowers it again when there's headroom
         public float AutoTargetFps = 30f; // Frame rate Auto tries to hold before trimming more (range 15 to 60)
         public bool SkipAnimationsInStrategicZoom = true; // No walk animations, building wobble, sparkles or tile flashes while zoomed far out, where they're too small to see
@@ -22,6 +22,8 @@ namespace CoreScale
         public bool RememberFailedPathSearches = true; // Units that can't reach their target ask for the same path again and again; a search that found no path is remembered and answered the same way until something it looked at changes (same answers as the game's own search, much less work on busy worlds)
         public bool SmoothSpeed = false; // At 40x and 60x: when a frame would run over the budget below, run one simulation tick fewer in it, so the picture stays smooth and game time dips for a moment instead (the F8 HUD shows how much)
         public float SmoothSpeedBudgetMs = 50f; // Frame time Smooth Speed tries to stay under, in milliseconds (range 20 to 500)
+        public bool AutoSpeed = true; // At 40x and 60x, runs fewer simulation ticks per frame when the extra ones add almost no game speed (on huge worlds where one tick costs far more than drawing the frame), never giving up more than the share below. The world plays exactly the same
+        public float AutoSpeedMaxLoss = 0.05f; // Most game speed Auto Speed may give up for a smoother frame rate, as a share (range 0 to 0.5)
         public bool SmoothCamera = true; // While you zoom or pan, a frame runs only the simulation ticks that fit in the budget below, so the camera stays smooth on huge worlds at high speed; full speed again the moment the camera is still. The world plays exactly the same
         public float SmoothCameraBudgetMs = 40f; // Simulation time per frame while the camera moves, in milliseconds (range 10 to 200)
         public float SmoothCameraMaxHoldSeconds = 0.5f; // Longest the world waits while you keep moving the camera before it runs a tick anyway (range 0.1 to 5)

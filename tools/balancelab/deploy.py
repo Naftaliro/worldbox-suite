@@ -87,6 +87,24 @@ def data_dir(env: Env, mod_dir: Path) -> Path:
     return env.mods_config_dir / mod_uid(mod_dir / "mod.json")
 
 
+def reset_settings(env: Env, folders: list[str]) -> list[str]:
+    """Start every listed suite mod from its default settings: remove its settings files (the
+    *config.json files in its data folder, and an old copy in the mod folder) so the mod writes
+    fresh defaults, and a session measures the mods as they ship instead of the player's own
+    choices (Turbo Mode on, say). Chronicles and markers stay. The backup puts it all back."""
+    removed = []
+    for folder in folders:
+        mod_dir = env.mods_dir / folder
+        if not (mod_dir / "mod.json").is_file():
+            continue
+        for d in (data_dir(env, mod_dir), mod_dir):
+            for p in d.glob("*config.json") if d.is_dir() else []:
+                if p.is_file():
+                    p.unlink()
+                    removed.append(f"{folder}/{p.name}")
+    return removed
+
+
 def apply_settings(env: Env, settings: dict[str, dict[str, dict[str, Any]]]) -> list[str]:
     """Write values into the installed mods' settings files, keeping every other key. Files go to
     the mod's data folder (what 1.2+ reads first); the current values come from there, or from the

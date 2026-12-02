@@ -129,7 +129,7 @@ namespace CoreScale
             Settings.Save(_declare.FolderPath);
             RefreshLodState();
             return Settings.TurboMode
-                ? "CoreScale Turbo Mode: ON (detail tier 3, no shadows, very few effects)"
+                ? "CoreScale Turbo Mode: ON (detail tier 3, no shadows, very few effects, Smooth Speed)"
                 : "CoreScale Turbo Mode: OFF";
         }
 
@@ -346,11 +346,25 @@ namespace CoreScale
             }
 
             if (GameUiStyle.ToggleButton(
-                Settings.SmoothSpeed
-                    ? $"Smooth Speed: ON ({SmoothSpeed.RecentHeldShare:P0} of ticks held)"
+                Settings.AutoSpeed
+                    ? (SmoothSpeed.AutoTicks > 0
+                        ? $"Auto Speed: ON ({SmoothSpeed.AutoTicks} of {Config.time_scale_asset?.ticks ?? 0} ticks: -{SmoothSpeed.AutoSpeedLoss:P0} speed, +{SmoothSpeed.AutoFpsGain:P0} fps)"
+                        : "Auto Speed: ON (every tick pays off)")
+                    : "Auto Speed: OFF",
+                Settings.AutoSpeed,
+                $"Auto Speed|At 40x and 60x the game runs two or three simulation ticks every frame, and each one moves the world on by the same game time. On a huge world one tick can cost far more than drawing the frame, so the third tick of 60x adds only a few percent of game speed while taking a third of your frame rate. Auto Speed runs the fewest ticks that keep the game speed within {Settings.AutoSpeedMaxLoss:P0} of running them all. Here one tick takes {SmoothSpeed.TickMs:0} ms and the rest of the frame {SmoothSpeed.RestMs:0} ms. The world plays exactly the same.|Saved automatically"))
+            {
+                Settings.AutoSpeed = !Settings.AutoSpeed;
+                Settings.Save(_declare.FolderPath);
+            }
+
+            bool smoothSpeedOn = Settings.SmoothSpeed || Settings.TurboMode;
+            if (GameUiStyle.ToggleButton(
+                smoothSpeedOn
+                    ? $"Smooth Speed: ON{(Settings.TurboMode && !Settings.SmoothSpeed ? " (Turbo)" : "")} ({SmoothSpeed.RecentHeldShare:P0} of ticks held)"
                     : "Smooth Speed: OFF",
-                Settings.SmoothSpeed,
-                $"Smooth Speed|At 40x and 60x the game runs two or three simulation ticks every frame. With Smooth Speed on, a frame that would take longer than {Settings.SmoothSpeedBudgetMs:0} ms runs one tick fewer, so the picture stays smooth and game time slows down for a moment instead. The world plays exactly the same, just a little slower while it's busy.|Saved automatically"))
+                smoothSpeedOn,
+                $"Smooth Speed|At 40x and 60x the game runs two or three simulation ticks every frame. With Smooth Speed on, a frame that would take longer than {Settings.SmoothSpeedBudgetMs:0} ms runs one tick fewer, so the picture stays smooth and game time slows down for a moment instead. The world plays exactly the same, just a little slower while it's busy. Turbo Mode turns it on too.|Saved automatically"))
             {
                 Settings.SmoothSpeed = !Settings.SmoothSpeed;
                 Settings.Save(_declare.FolderPath);

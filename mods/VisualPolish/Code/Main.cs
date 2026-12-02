@@ -11,6 +11,21 @@ namespace VisualPolish
     public class Main : MonoBehaviour, IMod
     {
         public static Main Instance { get; private set; }
+
+        private bool _alwaysHdPatched;
+
+        /// <summary>Always HD's isLowRes patches go in at startup only if the settings ask for it; turned
+        /// on from the panel, they go in right then.</summary>
+        private void EnsureAlwaysHdPatched()
+        {
+            if (_alwaysHdPatched || _harmony == null || Settings == null || Settings.HdZoomMultiplier < 25f) return;
+            try
+            {
+                ExtendedHdZoomPatches.PatchAlwaysHd(_harmony);
+                _alwaysHdPatched = true;
+            }
+            catch (System.Exception e) { Debug.LogWarning("[VisualPolish] Always HD: " + e.Message); }
+        }
         public static VisualPolishConfig Settings { get; private set; }
 
         private ModDeclare _declare;
@@ -67,6 +82,7 @@ namespace VisualPolish
             {
                 _harmony = new Harmony(_declare.UID);
                 _harmony.PatchAll(Assembly.GetExecutingAssembly());
+                _alwaysHdPatched = Settings != null && Settings.HdZoomMultiplier >= 25f;
                 BuildTextures();
                 SyncRunners();
                 Debug.Log($"[VisualPolish] Loaded v{_declare.Version} (preset={Settings.Preset})");
@@ -447,6 +463,7 @@ namespace VisualPolish
                 Settings.ExtendedHdZoom = true;
                 Settings.HdZoomMultiplier = Settings.HdZoomMultiplier >= 25f ? 2.5f : 50f;
                 Settings.Save(_declare.FolderPath);
+                EnsureAlwaysHdPatched();
             }
             GUILayout.EndHorizontal();
 

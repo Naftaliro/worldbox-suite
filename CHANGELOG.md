@@ -2,6 +2,24 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## 1.2.3
+
+faster 60x on slow worlds, a one-switch Performance mode, and honest benchmark numbers.
+
+### mods
+
+* **CoreScale: Auto Speed** (`AutoSpeed`, on). every simulation tick moves the world on by the same game time, so on a world where one tick costs far more than drawing the frame, the third tick of 60x adds only a few percent of game speed but costs a third of the frame rate. Auto Speed measures both and runs the fewest ticks per frame that keep the game speed within `AutoSpeedMaxLoss` (5%) of running them all; on a fast world it never steps in. Balance Lab at 60x: a long-played 9×9 archipelago at 12.9 fps instead of 9.2 for 5% less game speed, an 18×18 map of 14,000 units at 3.4 instead of 2.3 for 3% less. switch in the `F8` HUD, which shows what it settled on.
+* **CoreScale: Turbo Mode turns on Smooth Speed**, so the one switch is a full performance mode: the archipelago at 40x runs at 22.8 fps, more than twice vanilla's 10.3, with 8% more game time per second than vanilla.
+* **VisualPolish:** the Always HD hooks are only installed once Always HD is used. they wrapped a check the game makes thousands of times a frame, for every player.
+
+### benchmarks, corrected
+
+the Balance Lab used to leave each mod's settings as the player had them, and the PC they ran on had CoreScale's Turbo Mode on, so the suite numbers published with 1.2.1 and 1.2.2 were measured with Turbo. the lab now starts every mod from its defaults for each test (the player's own settings are restored afterwards, exactly). measured again at the defaults, the archipelago at 40x: **12.5 fps with the suite vs 10.3 in vanilla (+21%)**, and 17% more game time per real second; Smooth Camera while zooming: 32 fps instead of 3 on the 18×18 map at 40x, 28 instead of 9 on the archipelago at 60x. README and [docs/PERFORMANCE.md](docs/PERFORMANCE.md) now show the default-settings numbers, with the older tables labelled.
+
+### for the repo
+
+* **Balance Lab:** sessions start every mod from its default settings (`defaultSettings`, on; a run's `settings` and a mod set's `overrides` still apply on top); a run's `zoom` can be a number (the camera size over the biggest city).
+
 ## 1.2.2
 
 smooth zooming on huge worlds, and no more freeze when a save loads overrun by a horde.

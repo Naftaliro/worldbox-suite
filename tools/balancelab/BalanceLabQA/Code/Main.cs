@@ -935,7 +935,8 @@ namespace BalanceLabQA
                     if (c != null && c.isAlive() && (best == null || c.getPopulationPeople() > best.getPopulationPeople())) best = c;
                 Actor a = best?.units?.FirstOrDefault(u => u != null && u.isAlive());
                 if (a != null) pos = new Vector3(a.current_position.x, a.current_position.y, pos.z);
-                size = 20f;
+                // "near" is close on it; a number is that camera size (orthographic) on the same spot
+                size = float.TryParse(zoom, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float z) ? z : 20f;
             }
             cam.main_camera.transform.position = pos;
             cam.forceZoom(size);
