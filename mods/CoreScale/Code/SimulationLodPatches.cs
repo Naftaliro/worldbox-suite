@@ -23,6 +23,7 @@ namespace CoreScale
             try { PopulationGuard.OnWorldLoaded(); } catch { }
             try { CarryingCapacity.OnWorldLoaded(); } catch { }
             try { PerformanceSafety.OnWorldLoaded(); } catch { }
+            try { PerformanceTip.OnWorldLoaded(); } catch { }
             try { PerformanceLod.OnWorldLoaded(); } catch { }
             try { FireBudget.OnWorldLoaded(); } catch { }
             try { SmoothSpeed.OnWorldLoaded(); } catch { }

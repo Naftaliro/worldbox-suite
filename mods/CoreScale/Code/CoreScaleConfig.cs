@@ -67,6 +67,8 @@ namespace CoreScale
         public bool SafetyAutoSlowdown = true; // Allow Performance Safety to lower hyper speed (it never raises it again)
         public float SafetySlowFrameMs = 250f; // A frame slower than this many milliseconds counts as struggling (range 50 to 2000)
         public float SafetySlowSeconds = 20f; // Seconds of struggling before Performance Safety steps in (range 5 to 300)
+        public bool ShowPerformanceTip = true; // Once, when a world at 40x or 60x stays slow for a minute with Turbo Mode off, say where Turbo Mode is
+        public bool TurboTipShown = false; // Set once the Turbo Mode tip has been shown, so it never shows again
 
         // Fire Budget: a ceiling on how much of the world can burn at once (burning tiles are expensive)
         public bool EnableFireBudget = true; // Past the budget, new flames sputter out more and more often and the oldest fires burn out. Fire from god powers, dragons and bombs always burns

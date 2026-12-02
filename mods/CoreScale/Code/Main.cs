@@ -217,6 +217,7 @@ namespace CoreScale
 
                 PopulationGuard.Tick(Settings);
                 PerformanceSafety.Tick(Settings);
+                if (PerformanceTip.Tick(Settings)) Settings.Save(_declare.FolderPath);
                 FireBudget.Tick(Settings);
 
                 if (Settings.EnableBattalionCompression && !Config.paused)

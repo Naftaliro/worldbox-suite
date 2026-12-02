@@ -10,6 +10,7 @@ faster 60x on slow worlds, a one-switch Performance mode, and honest benchmark n
 
 * **CoreScale: Auto Speed** (`AutoSpeed`, on). every simulation tick moves the world on by the same game time, so on a world where one tick costs far more than drawing the frame, the third tick of 60x adds only a few percent of game speed but costs a third of the frame rate. Auto Speed measures both and runs the fewest ticks per frame that keep the game speed within `AutoSpeedMaxLoss` (5%) of running them all; on a fast world it never steps in. Balance Lab at 60x: a long-played 9×9 archipelago at 12.9 fps instead of 9.2 for 5% less game speed, an 18×18 map of 14,000 units at 3.4 instead of 2.3 for 3% less. switch in the `F8` HUD, which shows what it settled on.
 * **CoreScale: Turbo Mode turns on Smooth Speed**, so the one switch is a full performance mode: the archipelago at 40x runs at 22.8 fps, more than twice vanilla's 10.3, with 8% more game time per second than vanilla.
+* **CoreScale: a one-time Turbo Mode tip.** when a world at 40x or 60x stays under 15 fps for a minute with Turbo Mode off, a message says once where Turbo Mode is (`ShowPerformanceTip`, on; it never shows again).
 * **VisualPolish:** the Always HD hooks are only installed once Always HD is used. they wrapped a check the game makes thousands of times a frame, for every player.
 
 ### WorldBox Studio (the app)

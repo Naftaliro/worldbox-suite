@@ -151,6 +151,8 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `SafetyAutoSlowdown` | on | | allow it to lower hyper speed |
 | `SafetySlowFrameMs` | 250 | 50–2,000 | a frame slower than this counts as struggling |
 | `SafetySlowSeconds` | 20 | 5–300 | seconds of struggling before it steps in |
+| `ShowPerformanceTip` | on | | once, when a world at 40x or 60x stays under 15 fps for a minute with Turbo Mode off, a tip says where Turbo Mode is |
+| `TurboTipShown` | off | | set once that tip has been shown, so it never shows again |
 | `EnableFireBudget` | on | | flames sputter past the fire budget |
 | `FireBudgetMin` | 400 | 50–100,000 | burning tiles any map may have |
 | `FireBudgetPer1000Tiles` | 3 | 0.1–100 | more for bigger maps |
@@ -167,6 +169,7 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 
 * **Auto Speed** (`AutoSpeed`, on): at 60x on a slow world, skips a simulation tick that would add almost no game speed (see above).
 * Turbo Mode now turns on Smooth Speed too.
+* a one-time tip: when a world at 40x or 60x stays under 15 fps for a minute with Turbo Mode off, CoreScale says once where Turbo Mode is (`ShowPerformanceTip`).
 
 ## new in 1.2.2
 
