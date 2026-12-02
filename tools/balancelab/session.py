@@ -89,7 +89,11 @@ def play_once(env: Env, request: dict, out: Path) -> None:
     _log(f"launching WorldBox ({len(request['runs'])} run(s), up to {budget / 60:.0f} min)")
     safety.launch_game()
     if not safety.wait_for(safety.game_running, 180):
-        raise RuntimeError("WorldBox didn't start within 3 minutes")
+        # Steam sometimes ignores a launch request for a while; ask once more before giving up
+        _log("WorldBox didn't start; asking Steam again")
+        safety.launch_game()
+        if not safety.wait_for(safety.game_running, 240):
+            raise RuntimeError("WorldBox didn't start within 7 minutes")
     started = time.monotonic()
     exited = safety.wait_for(lambda: not safety.game_running(), budget, poll=10)
     if not exited:

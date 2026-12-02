@@ -144,9 +144,19 @@ def run_windows(run: dict[str, Any]) -> dict[str, dict[str, float]]:
     marks = [a["frame"] for a in acts if a.get("call") == "lab.mark"]
     scene = min(marks) if marks else (min(a["frame"] for a in acts) if acts else len(frames))
     steady_end = min(a["frame"] for a in acts) if acts else len(frames)
-    out = {"steady": window_stats(frames[start:max(start, steady_end)]), "all": window_stats(frames[start:])}
+    gc = set(run.get("gc_frames") or [])
+
+    def win(a: int, b: int) -> dict[str, float]:
+        w = window_stats(frames[a:b])
+        if w and "gc_frames" in run:
+            # collections in the window, and how many of the >100 ms frames had one
+            w["gcs"] = sum(1 for i in gc if a <= i < b)
+            w["gc_over100"] = sum(1 for i in gc if a <= i < b and frames[i] > 100)
+        return w
+
+    out = {"steady": win(start, max(start, steady_end)), "all": win(start, len(frames))}
     if acts:
-        out["scene"] = window_stats(frames[scene:])
+        out["scene"] = win(scene, len(frames))
     return out
 
 
@@ -157,7 +167,7 @@ def _mean_sd(xs: list[float]) -> tuple[float, float]:
     return statistics.fmean(xs), (statistics.stdev(xs) if len(xs) > 1 else 0.0)
 
 
-METRICS = ("fps", "p50", "p95", "p99", "worst", "over100", "over500", "frozen_s")
+METRICS = ("fps", "p50", "p95", "p99", "worst", "over100", "over500", "frozen_s", "gcs", "gc_over100")
 
 
 def summarize(dirs: Iterable[Path]) -> list[dict[str, Any]]:
@@ -187,6 +197,8 @@ def summarize(dirs: Iterable[Path]) -> list[dict[str, Any]]:
 
 
 def _fmt(v: Any, digits: int = 1) -> str:
+    if v is None:
+        return "-"
     if isinstance(v, tuple):
         m, sd = v
         if m != m:  # nan

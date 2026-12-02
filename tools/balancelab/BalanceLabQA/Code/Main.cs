@@ -118,6 +118,8 @@ namespace BalanceLabQA
         private StreamWriter _csv;
         private readonly List<float> _frameMs = new List<float>(65536);
         private List<float> _frameLog;
+        private List<int> _gcFrames;
+        private int _gcSeen;
         private readonly List<KeyValuePair<string, object>> _restore = new List<KeyValuePair<string, object>>();
         private readonly int[] _tierFrames = new int[4];
         private readonly int[] _gcStart = new int[3];
@@ -251,6 +253,8 @@ namespace BalanceLabQA
                         _frameMs.Clear(); Array.Clear(_tierFrames, 0, 4); _skipFrame = false;
                         _perfStarted = false;
                         _frameLog = _req.frameLog ? new List<float>(32768) : null;
+                        _gcFrames = _req.frameLog ? new List<int>() : null;
+                        _gcSeen = GC.CollectionCount(0);
                         try { _run["stats_start"] = Checks.MapStatsSnapshot(); } catch (Exception e) { _run["stats_error"] = e.Message; }
                         if (Profiler.Installed) Profiler.Reset();
                         if (PathStats.Installed) PathStats.Reset();
@@ -263,6 +267,12 @@ namespace BalanceLabQA
                     if (Config.paused) Config.paused = false;
                     _worst = Mathf.Max(_worst, dt); _frameSum += dt; _frames++;
                     _frameLog?.Add((float)Math.Round(dt * 1000f * (_skipFrame ? -1f : 1f), 1));
+                    if (_gcFrames != null)
+                    {
+                        // a collection since the last frame: it ran during the frame just measured
+                        int gcNow = GC.CollectionCount(0);
+                        if (gcNow != _gcSeen) { _gcSeen = gcNow; _gcFrames.Add(_frameLog.Count - 1); }
+                    }
                     if (_timer > _req.runs[_idx].warmup)
                     {
                         if (!_perfStarted) StartPerf();
@@ -892,6 +902,7 @@ namespace BalanceLabQA
         {
             _run["perf"] = PerfSummary();
             if (_frameLog != null) _run["frames_ms"] = _frameLog;
+            if (_gcFrames != null) _run["gc_frames"] = _gcFrames;
             if (PathStats.Installed) _run["path_stats"] = PathStats.Results();
             if (DirtyStats.Installed) _run["dirty_stats"] = DirtyStats.Results();
             try { _run["stats_end"] = Checks.MapStatsSnapshot(); } catch { }
