@@ -1,7 +1,7 @@
 {
   "name": "LinkedContinents",
   "author": "naftaliro",
-  "version": "1.2.0",
+  "version": "1.2.1",
   "GUID": "dev.3hz.worldbox.linkedcontinents",
   "description": "Link separate saves across an ocean edge: soldiers and fleets that sail off the map are queued and land on the matching coast of the other world, with their names, traits, level and health. Panel: F11.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
