@@ -455,6 +455,7 @@ namespace EraChronicle
         public static Rect Window(int id, Rect rect, GUI.WindowFunction func, string text, GUIStyle style = null)
         {
             Ensure();
+            rect = RememberedPosition(id, rect);
             float sw = ScreenWidth, sh = ScreenHeight;
             var draw = new Rect(rect.x, rect.y, Mathf.Min(rect.width, sw), Mathf.Min(rect.height, sh));
             draw.x = Mathf.Clamp(draw.x, 0f, Mathf.Max(0f, sw - draw.width));
@@ -474,7 +475,41 @@ namespace EraChronicle
                 GUI.skin = prevSkin;
             }
             MarkBlocked(id, moved);
+            if (Mathf.Abs(moved.x - draw.x) > 0.01f || Mathf.Abs(moved.y - draw.y) > 0.01f) RememberPosition(id, moved);
             return new Rect(moved.x, moved.y, rect.width, rect.height);
+        }
+
+        // where the player last dragged each window (in the game's own PlayerPrefs, so every suite mod shares
+        // one place and nothing is written until a window is actually dragged)
+        private static readonly HashSet<int> _positionLoaded = new HashSet<int>();
+
+        private static string PositionKey(int id) => "wbsuite.window." + id;
+
+        private static Rect RememberedPosition(int id, Rect rect)
+        {
+            if (!_positionLoaded.Add(id)) return rect;
+            try
+            {
+                string v = PlayerPrefs.GetString(PositionKey(id), "");
+                string[] p = v.Split(',');
+                if (p.Length == 2
+                    && float.TryParse(p[0], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float x)
+                    && float.TryParse(p[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out float y))
+                {
+                    return new Rect(x, y, rect.width, rect.height);
+                }
+            }
+            catch { }
+            return rect;
+        }
+
+        private static void RememberPosition(int id, Rect r)
+        {
+            try
+            {
+                PlayerPrefs.SetString(PositionKey(id), r.x.ToString("0", System.Globalization.CultureInfo.InvariantCulture) + "," + r.y.ToString("0", System.Globalization.CultureInfo.InvariantCulture));
+            }
+            catch { }
         }
 
         private static SuiteWindowBlockers _blockers;
