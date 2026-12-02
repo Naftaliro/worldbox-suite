@@ -94,13 +94,15 @@ kept separate so melee playthroughs stay pure. turn it on in the app's mods page
 
 measured with the repo's Balance Lab (`tools/balancelab`): the same world, speed and camera with no suite mods (vanilla, just NeoModLoader) and with the full classic pack, each run in a freshly started game, on one PC (Intel Core Ultra 7 265K).
 
-* **a busy 9×9 archipelago** (a real long-played world: ~3,500 units, 53 kingdoms) at 40x: **14.4 fps with the suite vs 11.2 in vanilla (+29%)**, slowest 1% of frames 92 ms vs 116 ms, and **about a tenth of vanilla's frames over 100 ms** (5 a minute vs 54). wars, a horde dying at once, a fire storm and a meteor/atomic-bomb burst all run faster than in vanilla too, and none of them made a frame over half a second in either.
+* **a busy 9×9 archipelago** (a real long-played world: ~3,500 units, 53 kingdoms) at 40x: **14.0 fps with the suite vs 11.7 in vanilla (+20%)**, slowest 1% of frames 93 ms vs 109 ms, and **about a quarter of vanilla's frames over 100 ms** (6 a minute vs 24). wars, a fire storm and a meteor/atomic-bomb burst run faster than in vanilla too (the fire storm 14.1 fps vs 10.1, with 7 slow frames vs 258), a horde dying at once costs about the same, and none of them made a frame over half a second in either.
 * most of that comes from CoreScale's failed path memory: units that can't reach their target ask for the same path again and again, and vanilla runs the whole search every time. the suite answers a repeat from memory (checked against the game's own search over a million times, no difference).
 * want it smoother still? CoreScale's opt-in **Smooth Speed** runs one simulation tick fewer while frames are slow at 40x/60x: on the same world **~25 fps instead of ~13, for about 5% less game speed**.
-* **an 18×18 map with ~14,000 units**: 3.7 fps vs 2.9 (+28%) and 20% more game years per real minute. busy and huge is still slow, just less so.
+* **an 18×18 map with ~14,000 units**: 3.7 fps vs 2.9 and 20% more game years per real minute. busy and huge is still slow, just less so.
 * **runaway hordes** (24,700 wild ghosts, or 234,000 demons and fire elementals): vanilla crawls at 1 fps or less (one frame of the 234k world took 138 seconds), while the suite's Population Guard thins the wild monsters and the world runs at 30–50 fps after a few long frames while it does. that's the suite changing the world on purpose, not the same world running faster.
 * fresh small worlds sit at the 60 fps cap either way.
+
 every table and how it was measured: [docs/PERFORMANCE.md](docs/PERFORMANCE.md). your PC, world and speed will give different absolute numbers.
+
 ## from source
 
 the app lives in `app/` (electron + react + typescript + vite + tailwind + zustand). see [`app/README.md`](app/README.md) for the layout and security model.

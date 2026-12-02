@@ -253,13 +253,14 @@ namespace CoreScale
             ChunkScratch.Clear();
             var closed = grid.closedList;
             int count = Math.Min(closed.Count, grid.closed_list_count);
+            int size = Config.CHUNK_SIZE, last = size - 1;
             for (int i = 0; i < count; i++)
             {
                 WorldTile t = closed[i]?.tile;
                 if (t?.chunk == null) return; // something unexpected: don't remember this one
                 ChunkScratch.Add(t.chunk.id);
-                int lx = t.x & 63, ly = t.y & 63;
-                if (lx == 0 || lx == 63 || ly == 0 || ly == 63)
+                int lx = t.x % size, ly = t.y % size;
+                if (lx == 0 || lx == last || ly == 0 || ly == last)
                 {
                     var around = t.neighboursAll;
                     for (int k = 0; k < around.Length; k++)
