@@ -25,6 +25,31 @@ namespace WorldRelics
     }
 
     /// <summary>
+    /// Invisible UI panels the size of the open suite windows, so the game sees the mouse as over its UI there
+    /// (it asks Unity's UI raycaster, which can't see IMGUI windows): a click or scroll on a suite window
+    /// doesn't also use the selected god power or zoom the map underneath. A window that wasn't drawn last
+    /// frame loses its panel.
+    /// </summary>
+    public class SuiteWindowBlockers : MonoBehaviour
+    {
+        internal readonly Dictionary<int, KeyValuePair<RectTransform, int>> Panels = new Dictionary<int, KeyValuePair<RectTransform, int>>();
+        private readonly List<int> _keys = new List<int>();
+
+        private void LateUpdate()
+        {
+            int stale = Time.frameCount - 1;
+            _keys.Clear();
+            _keys.AddRange(Panels.Keys);
+            foreach (int id in _keys)
+            {
+                var kv = Panels[id];
+                if (kv.Key == null) { Panels.Remove(id); continue; }
+                if (kv.Value < stale && kv.Key.gameObject.activeSelf) kv.Key.gameObject.SetActive(false);
+            }
+        }
+    }
+
+    /// <summary>
     /// The suite's windows in the game's own look: WorldBox's stone window frames, buttons, tooltip, close
     /// icon and Roboto-Bold font, taken from the running game, at the size the game draws its own windows
     /// (it follows the game's window scale, so its UI-size setting too). If the game's art can't be found
@@ -448,7 +473,50 @@ namespace WorldRelics
                 GUI.matrix = prevMatrix;
                 GUI.skin = prevSkin;
             }
+            MarkBlocked(id, moved);
             return new Rect(moved.x, moved.y, rect.width, rect.height);
+        }
+
+        private static SuiteWindowBlockers _blockers;
+
+        private static void MarkBlocked(int id, Rect r)
+        {
+            try
+            {
+                if (_blockers == null)
+                {
+                    var go = new GameObject("SuiteWindowBlockers_" + typeof(GameUiStyle).Namespace);
+                    UnityEngine.Object.DontDestroyOnLoad(go);
+                    var canvas = go.AddComponent<Canvas>();
+                    canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                    canvas.sortingOrder = 30000;
+                    go.AddComponent<UnityEngine.UI.GraphicRaycaster>();
+                    _blockers = go.AddComponent<SuiteWindowBlockers>();
+                }
+                RectTransform rt;
+                if (!_blockers.Panels.TryGetValue(id, out var kv) || kv.Key == null)
+                {
+                    var panel = new GameObject("window_" + id, typeof(RectTransform));
+                    panel.transform.SetParent(_blockers.transform, false);
+                    var img = panel.AddComponent<UnityEngine.UI.Image>();
+                    img.color = new Color(0f, 0f, 0f, 0f);
+                    img.raycastTarget = true;
+                    rt = (RectTransform)panel.transform;
+                    rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+                }
+                else rt = kv.Key;
+                float s = Scale;
+                // the canvas has no scaler, so its units are screen pixels
+                float k = 1f / Mathf.Max(0.01f, _blockers.GetComponent<Canvas>().scaleFactor);
+                rt.anchoredPosition = new Vector2(r.x * s * k, -r.y * s * k);
+                rt.sizeDelta = new Vector2(r.width * s * k, r.height * s * k);
+                if (!rt.gameObject.activeSelf) rt.gameObject.SetActive(true);
+                _blockers.Panels[id] = new KeyValuePair<RectTransform, int>(rt, Time.frameCount);
+            }
+            catch
+            {
+                // a missing panel only means clicks reach the map again, as before 1.2.3
+            }
         }
 
         /// <summary>A plate across the top middle of the screen (for status lines), at the suite's size.</summary>

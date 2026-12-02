@@ -470,6 +470,7 @@ namespace BalanceLabQA
                     else if (a.call.StartsWith("lab.screenshot:")) res = Screenshot(a.call.Substring("lab.screenshot:".Length));
                     else if (a.call.StartsWith("lab.window:")) { ScrollWindow.showWindow(a.call.Substring("lab.window:".Length)); res = "shown"; }
                     else if (a.call.StartsWith("lab.tab:")) res = ShowTab(a.call.Substring("lab.tab:".Length));
+                    else if (a.call.StartsWith("lab.uiHit:")) { var p = a.call.Split(':'); res = UiHit(float.Parse(p[1], CultureInfo.InvariantCulture), float.Parse(p[2], CultureInfo.InvariantCulture)); }
                     else if (a.call.StartsWith("lab.sprites:")) res = DumpSprites(a.call.Substring("lab.sprites:".Length));
                     else if (a.call.StartsWith("lab.dumpUi:")) res = DumpUi(a.call.Substring("lab.dumpUi:".Length));
                     else res = Checks.Call(a);
@@ -566,6 +567,17 @@ namespace BalanceLabQA
             }
             File.WriteAllText(Path.Combine(Folder, "lab_sprites.txt"), sb.ToString());
             return $"{sprites.Count} sprites, {saved} saved";
+        }
+
+        // what the game's UI raycaster (its "is the mouse over UI" check) finds at a point given as screen fractions from the top left
+        private static string UiHit(float fx, float fy)
+        {
+            var es = UnityEngine.EventSystems.EventSystem.current;
+            if (es == null) return "no event system";
+            var data = new UnityEngine.EventSystems.PointerEventData(es) { position = new Vector2(fx * Screen.width, (1f - fy) * Screen.height) };
+            var hits = new List<UnityEngine.EventSystems.RaycastResult>();
+            es.RaycastAll(data, hits);
+            return hits.Count == 0 ? "nothing" : string.Join(",", hits.Take(5).Select(h => h.gameObject.name));
         }
 
         private static void Walk(Transform tr, string prefix, int depth, StringBuilder sb, int maxDepth = 7)
