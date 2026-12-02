@@ -72,6 +72,9 @@ namespace GrandWarfare
             if (_panelRunner != null) _panelRunner.enabled = _showWarRoom;
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showWarRoom;
+
         public bool GetState(string key)
         {
             if (Settings == null) return false;
@@ -312,7 +315,7 @@ namespace GrandWarfare
         {
             if (!_showWarRoom || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941205, _windowRect, DrawWarRoom, "GrandWarfare War Room (F10)", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941205, _windowRect, DrawWarRoom, "GrandWarfare: War Room", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949004);
         }
 

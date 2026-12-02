@@ -52,7 +52,7 @@ namespace SuiteHub
 
         public static void Draw(System.Action onClose)
         {
-            _rect = GUI.Window(941211, _rect, id => DrawContent(onClose), "Multi-Continent World Builder (F2)", GameUiStyle.WindowStyle);
+            _rect = GameUiStyle.Window(941211, _rect, id => DrawContent(onClose), "Multi-Continent World Builder", GameUiStyle.WindowStyle);
         }
 
         private static void DrawContent(System.Action onClose)

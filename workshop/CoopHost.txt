@@ -10,7 +10,7 @@ Let friends play god in your world with you. You host from WorldBox Studio, send
 [*][b]Every god power:[/b] guests get your game's own toolbar tabs with the game's icons and brush sizes: creatures, terrain, seeds, rain, buildings, disasters, bombs.
 [*][b]You're in charge:[/b] each guest can Watch, Build (everything that doesn't hurt) or do Everything (disasters, bombs, pausing). Change it any time, or remove a guest.
 [*][b]Live map:[/b] guests see your world's map, kingdom borders, units in their kingdom colors, city names, where you're looking and each other's cursors, with their own zoom and pan.
-[*][b]In your game:[/b] each guest's cursor shows in their color with their name, and Alt+C shows who's here and what they did.
+[*][b]In your game:[/b] each guest's cursor shows in their color with their name, and the CoopHost window shows who's here and what they did.
 [*][b]Chat[/b] between you and your guests.
 [*][b]Encrypted:[/b] everything between Studios is encrypted and only works with your invite code. The game itself only talks to Studio on your own PC.
 [*][b]Reaching friends:[/b] your home network, Tailscale from anywhere, or the internet with one switch (Studio asks your router to open the port while you host, and closes it when you stop).
@@ -18,7 +18,7 @@ Let friends play god in your world with you. You host from WorldBox Studio, send
 
 [h2]Controls[/h2]
 [list]
-[*][b]Alt+C[/b]: CoopHost panel: hosting status, guests, start/stop hosting, guest cursors on/off and recent activity.
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or Alt+C): hosting status, guests, start/stop hosting, guest cursors on/off and recent activity.
 [*]Hosting and joining: WorldBox Studio's Co-op page.
 [/list]
 

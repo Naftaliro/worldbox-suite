@@ -70,7 +70,7 @@ namespace GrandWarfare
             if (!Input.GetMouseButtonDown(0)) return true;
 
             // a click on the War Room itself is a button press, not a target
-            Vector2 gui = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y);
+            Vector2 gui = new Vector2(Input.mousePosition.x, Screen.height - Input.mousePosition.y) / GameUiStyle.Scale; // the War Room is drawn at the suite size
             if (_showWarRoom && _windowRect.Contains(gui)) return true;
 
             WorldTile tile = null;

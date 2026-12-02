@@ -14,7 +14,7 @@ Make separate saves act like neighbouring continents. Soldiers who sail off one 
 
 [h2]Controls[/h2]
 [list]
-[*][b]F11[/b]: Ocean Portal panel: type the exact name of the target world, pick the outbound edge (East, West, North, South), switch auto portals, send an expedition, receive waiting fleets.
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or F11): Ocean Portal: type the exact name of the target world, pick the outbound edge (East, West, North, South), switch auto portals, send an expedition, receive waiting fleets.
 [*]Settings are in linked_continents_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

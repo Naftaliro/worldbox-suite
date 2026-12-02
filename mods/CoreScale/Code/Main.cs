@@ -96,6 +96,9 @@ namespace CoreScale
             if (_panelRunner != null) _panelRunner.enabled = _showOverlay;
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showOverlay;
+
         public bool GetState(string key)
         {
             if (Settings == null) return false;
@@ -306,13 +309,17 @@ namespace CoreScale
         {
             if (!_showOverlay || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941203, _windowRect, DrawOverlayWindow, "CoreScale Perf HUD (F8)", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941203, _windowRect, DrawOverlayWindow, "CoreScale: Performance", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949002);
         }
+
+        private Vector2 _hudScroll;
 
         private void DrawOverlayWindow(int id)
         {
             GameUiStyle.DrawCloseButton(_windowRect, ToggleHud);
+            // the switches outgrow the window on smaller screens: scroll rather than cut them off
+            _hudScroll = GUILayout.BeginScrollView(_hudScroll);
             string mapDims = MapBox.width > 0 ? $"{MapBox.width}x{MapBox.height} tiles" : "No map";
 
             GameUiStyle.Label($"FPS: {_fpsSmoothed:0.0}   |   Pop: {LivePopulation:N0}", "Live Telemetry|Smoothed frame rate and total living units currently simulated in this world.", isHeader: true);
@@ -449,6 +456,7 @@ namespace CoreScale
                 BattalionCompressionSystem.CompressMegaArmies(force: true);
             }
 
+            GUILayout.EndScrollView();
             GameUiStyle.CaptureTooltip();
             GUI.DragWindow();
         }

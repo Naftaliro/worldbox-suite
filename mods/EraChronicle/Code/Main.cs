@@ -197,7 +197,16 @@ namespace EraChronicle
         public void ToggleHud()
         {
             _showHud = !_showHud;
-            if (_panelRunner != null) _panelRunner.enabled = _showHud;
+            SyncPanelRunner();
+        }
+
+        /// <summary>For SuiteHub's Suite: Windows tab (its buttons light up while a window is open).</summary>
+        public bool PanelOpen => _showHud;
+        public bool LegendsOpen => _showLegends;
+
+        private void SyncPanelRunner()
+        {
+            if (_panelRunner != null) _panelRunner.enabled = _showHud || _showLegends;
         }
 
         public bool GetState(string key)
@@ -494,6 +503,7 @@ namespace EraChronicle
         {
             _showLegends = !_showLegends;
             if (_showLegends) RefreshLegends();
+            SyncPanelRunner();
         }
 
         private void RefreshLegends()
@@ -523,7 +533,7 @@ namespace EraChronicle
 
         private void DrawLegends(int id)
         {
-            GameUiStyle.DrawCloseButton(_legendsRect, () => _showLegends = false);
+            GameUiStyle.DrawCloseButton(_legendsRect, () => { _showLegends = false; SyncPanelRunner(); });
             var list = _legends;
             int total = list?.Count ?? 0;
             GameUiStyle.Label(ChronicleStore.CurrentPath == null ? "Load a world to see its legends." : $"{total} legend{(total == 1 ? "" : "s")} in this world, newest first",
@@ -553,13 +563,13 @@ namespace EraChronicle
 
         private void DrawPanelGui()
         {
-            if (!_showHud || Settings == null) return;
+            if ((!_showHud && !_showLegends) || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941207, _windowRect, DrawHud, "EraChronicle (F7)", GameUiStyle.WindowStyle);
+            if (_showHud) _windowRect = GameUiStyle.Window(941207, _windowRect, DrawHud, "EraChronicle", GameUiStyle.WindowStyle);
             if (_showLegends)
             {
                 if (Time.unscaledTime - _legendsAskedAt > 10f) RefreshLegends();
-                _legendsRect = GUI.Window(941218, _legendsRect, DrawLegends, "Hall of Legends", GameUiStyle.WindowStyle);
+                _legendsRect = GameUiStyle.Window(941218, _legendsRect, DrawLegends, "Hall of Legends", GameUiStyle.WindowStyle);
             }
             GameUiStyle.DrawTooltip(949006);
         }

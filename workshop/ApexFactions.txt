@@ -17,7 +17,7 @@ Who gets to have a kingdom, and how they behave once they do. A new sentinel spe
 
 [h2]Controls[/h2]
 [list]
-[*][b]Alt+A[/b]: panel with Wardens & Rules, Species Manager and Living Kingdoms tabs (spawn Wardens or Wolfkin, awaken species, every per-species and per-creature switch, Bless the Dragons). The key can be changed in the settings.
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or Alt+A) with Wardens & Rules, Species Manager and Living Kingdoms tabs (spawn Wardens or Wolfkin, awaken species, every per-species and per-creature switch, Bless the Dragons). The key can be changed in the settings.
 [*]Settings are in apexfactions_config.json and apexfactions_dragons_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

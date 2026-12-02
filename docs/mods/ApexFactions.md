@@ -1,6 +1,6 @@
 # ApexFactions
 
-**core pack · works on its own · hotkey `Alt+A`**
+**core pack · works on its own · window: Suite: Windows tab or `Alt+A`**
 
 ApexFactions is about who gets to have a kingdom, and how they behave once they do. it adds the **Warden**, a sentinel species of rare, very strong peacekeepers who never start wars but come down hard on whoever attacks them. it lets **30 kinds of animals** wake up and found real kingdoms, each with its own temperament. it lets almost **every other creature** (demons, mages, cold ones, ghosts, skeletons, angels, fairies, bandits, aliens, insects and more) found one too. and it adds **dragon protectors**: a wild dragon that lives peacefully near a kingdom long enough adopts it as its own.
 
@@ -8,7 +8,7 @@ ApexFactions is about who gets to have a kingdom, and how they behave once they 
 
 ### Wardens and the Sleeping Giant doctrine
 * the **Warden** is its own species (a clone of humans with its own name, golden color, stats tuned so one Warden can hold off about 30 ordinary fighters, and its own animated sprites for citizens, warriors and leaders).
-* drop a colony of 10 Wardens with **Spawn Warden Settlers** (`Alt+A`, at the camera center) or the **Drop Sentinel Wardens** brush on SuiteHub's power bar. on unclaimed buildable land they found a Warden kingdom right away. **Anoint Existing Empire** turns the biggest non-Warden kingdom into Wardens' doctrine instead.
+* drop a colony of 10 Wardens with **Spawn Warden Settlers** (ApexFactions window, at the camera center) or the **Drop Sentinel Wardens** brush on SuiteHub's power bar. on unclaimed buildable land they found a Warden kingdom right away. **Anoint Existing Empire** turns the biggest non-Warden kingdom into Wardens' doctrine instead.
 * **Wardens never declare wars.** (rebellions, spite, Whisper of War and inspire still happen; those aren't declarations.)
 * **attack them and the Sleeping Giant wakes:** the Wardens refuse peace until the aggressor has shrunk to a share of the population it had when the war started, then call a merciful ceasefire. three strikes per aggressor: the 1st time down to `MercyThresholdPercent` (15%), the 2nd time 5%, from the 3rd time no mercy. at least `MinSurvivorsFloor` (4) people are always left.
 * **tradition lock:** wandering Wardens don't move into other species' cities or join their kingdoms, and a Warden kingdom always crowns a Warden if one is alive.
@@ -45,11 +45,11 @@ every 10 seconds, wild packs of at least `MinPackSizeForDomain` (5) within `Fera
 * other kingdoms think twice about crossing a kingdom with a dragon (+`ProtectorOpinionBonus` opinion).
 * attack a courting dragon and it holds a 10-year grudge against that kingdom.
 * when a protector falls, its kingdom mourns (a message, and a Hall of Legends line with EraChronicle).
-* **Bless the Dragons** (`Alt+A`) bonds every wild dragon with the kingdom of its nearest city right away; **Bless Dragon** on SuiteHub's power bar does it for the dragon nearest your click.
+* **Bless the Dragons** (ApexFactions window) bonds every wild dragon with the kingdom of its nearest city right away; **Bless Dragon** on SuiteHub's power bar does it for the dragon nearest your click.
 
-## hotkeys & panels
+## windows & keys
 
-`Alt+A` (`PanelKey`) opens the ApexFactions panel with three tabs:
+the **ApexFactions window** opens from **Suite: Windows → ApexFactions: Species** (with SuiteHub), or with `Alt+A` if you like keys (`PanelKey`; `None` turns it off). it has three tabs:
 * **Wardens & Rules:** Warden doctrine and anti-alien switches, the mercy slider (0–50%), Spawn Warden Settlers, Anoint Existing Empire, active retaliations with their strike number, feral domains with Go buttons, wild-realm buttons (auto-founding, snake mode, Wolfkin, awaken).
 * **Species Manager:** founding preset, cluster size (4–25), snake doctrine, the living animal kingdoms on the map, and a switch for each of the 30 species (hover for its archetype and diplomacy).
 * **Living Kingdoms:** creature kingdom count, the ascended-order cap, switches for living kingdoms, kin muster and solitary ascension, pack size (3–25), **Awaken Every Creature**, a switch per creature, and the dragon protector section.
@@ -58,7 +58,8 @@ up to 1.1 the panel was on `F12`, which is also Steam's screenshot key. since 1.
 
 ## suite bar buttons (with SuiteHub)
 
-* **Suite: Powers:** Drop Sentinel Wardens (brush), Drop Wolfkin Settlers (brush), Bless Dragon (brush), Species Kingdom Manager (opens `Alt+A`), Awaken All Wild Animals.
+* **Suite: Powers:** Drop Sentinel Wardens (brush), Drop Wolfkin Settlers (brush), Bless Dragon (brush), Awaken All Wild Animals.
+* **Suite: Windows → ApexFactions: Species** opens the window.
 * **Suite: Rules:** Auto Animal Kingdoms, Living Kingdoms.
 * SuiteHub's War & Diplomacy Monitor and War Ticker show ApexFactions' war causes (Warden retaliations, species doctrines).
 

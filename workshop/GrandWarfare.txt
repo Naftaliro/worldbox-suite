@@ -19,7 +19,7 @@ Wars with more moving parts: warships that fight and blockade, armies that wear 
 
 [h2]Controls[/h2]
 [list]
-[*][b]F10[/b]: War Room with Warfare, Intel & Spies, Geopolitics and Powers tabs: live stats, every switch, Forge Defense Pact, Instant Covert Operation, a government and specialty list you can change per kingdom, and the four war powers plus a 2-click spy (origin, then target).
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or F10): War Room with Warfare, Intel & Spies, Geopolitics and Powers tabs: live stats, every switch, Forge Defense Pact, Instant Covert Operation, a government and specialty list you can change per kingdom, and the four war powers plus a 2-click spy (origin, then target).
 [*]Settings (ranges, damage, supply distance and more) are in grandwarfare_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

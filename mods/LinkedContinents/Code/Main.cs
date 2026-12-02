@@ -63,6 +63,9 @@ namespace LinkedContinents
             if (_showHud) RefreshPendingCount();
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showHud;
+
         public bool GetState(string key)
         {
             if (Settings == null) return false;
@@ -620,7 +623,7 @@ namespace LinkedContinents
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941206, _windowRect, DrawHud, "LinkedContinents Portal (F11)", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941206, _windowRect, DrawHud, "LinkedContinents: Portal", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949005);
         }
 

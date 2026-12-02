@@ -1,6 +1,6 @@
 # GrandWarfare
 
-**core pack · works on its own · hotkey `F10`**
+**core pack · works on its own · window: Suite: Windows tab or `F10`**
 
 GrandWarfare gives wars more moving parts. warships fight each other and shell soldiers on the coast, enemy fleets can starve a port, armies that march too far from home wear down, and pacts pull allies into defensive wars. kingdoms get a government and a trade specialty that hand out small, steady bonuses and ship real resources between allies. and there's a spy game: physical agents who travel to a rival court, work their way up, and can end with a palace coup and a peaceful union of two realms, or get caught and start a war. it also provides four "divine intervention" god powers that you reach through SuiteHub's power bar.
 
@@ -62,9 +62,9 @@ four god powers, on the War Room's **Powers** tab (press one, then click the map
 ### Flamewardens (since 1.2)
 a kingdom that keeps losing people and cities to fire, fire elementals or demons (each person lost counts 1, each badly burning city 5, fading over a few decades; past `FlamewardenGriefThreshold`, 15) trains Flamewardens, announced once: every few seconds `FlamewardensPerCheck` (2) of its warriors fighting near the flames or on infernal land become fire-proof (the game's own trait). when the fire is long gone they stand down and lose it again (babies who inherited it the game's way keep it). a kingdom whose city burned also hunts fire creatures with vengeance for `VengeanceYears` (12): its people deal `VengeanceDamageBonus` (30%) extra damage to fire elementals and demons. both show up on WorldBox TV and in the Hall of Legends.
 
-## hotkeys & panels
+## windows & keys
 
-* `F10`: **War Room** with four tabs:
+* **War Room** (**Suite: Windows → GrandWarfare: War Room** with SuiteHub, or `F10`) with four tabs:
   * **Warfare:** live counts (wars, pacts, volleys, ships sunk, attrition ticks, blockades), switches for each system and Flamewardens, **Forge Next Defense Pact**.
   * **Intel & Spies:** espionage switches, **Instant Covert Operation**, active operations and the intelligence log.
   * **Geopolitics:** the trade switch, **Manual Trade Pulse**, every kingdom's government and specialty with Gov/Spec buttons, recent shipments.
@@ -104,7 +104,7 @@ in `grandwarfare_config.json` and WorldBox Studio's settings editor. every switc
 | `FlamewardensPerCheck` | 2 | warriors trained per check (1–20) |
 | `VengeanceYears` | 12 | years of vengeance after a city burned; 0 = off (0–200) |
 | `VengeanceDamageBonus` | 0.3 | extra damage against fire elementals and demons meanwhile (0–3) |
-| `WarRoomKey` | `F10` | opens the War Room |
+| `WarRoomKey` | `F10` | opens the War Room (`None`: no key) |
 
 ## what's saved where
 

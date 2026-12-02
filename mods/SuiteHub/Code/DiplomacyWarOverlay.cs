@@ -22,10 +22,10 @@ namespace SuiteHub
             if (!_rectInitialized)
             {
                 _rectInitialized = true;
-                float x = Screen.width > 470 ? Screen.width - 455f : 20f;
+                float x = GameUiStyle.ScreenWidth > 470 ? GameUiStyle.ScreenWidth - 455f : 20f;
                 _rect = new Rect(x, 76f, 440f, 480f);
             }
-            _rect = GUI.Window(941210, _rect, id => DrawContent(onClose), "War & Diplomacy Monitor (F4)", GameUiStyle.WindowStyle);
+            _rect = GameUiStyle.Window(941210, _rect, id => DrawContent(onClose), "War & Diplomacy Monitor", GameUiStyle.WindowStyle);
         }
 
         private static void DrawContent(Action onClose)

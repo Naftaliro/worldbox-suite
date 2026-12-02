@@ -1,6 +1,6 @@
 # CoreScale
 
-**core pack · works on its own · hotkey `F8`**
+**core pack · works on its own · window: Suite: Windows tab or `F8`**
 
 CoreScale is the "make big worlds survivable" mod. it adds giant map sizes to the game's own *Create New World* screen, pushes the hourglass past 40x, and then spends the rest of its effort keeping those huge, fast worlds from grinding to a halt: it trims cosmetic work when the world gets crowded, merges oversized armies, lets wild species level off on their own instead of exploding, thins runaway hordes when they happen anyway, and slows things down for you before the game freezes. kingdoms, cities, armies, leaders and favorites are never thinned.
 
@@ -14,10 +14,10 @@ CoreScale is the "make big worlds survivable" mod. it adds giant map sizes to th
 ### hyper speed
 * adds a real **60x (Hyper)** speed (vanilla's biggest step, run three times per frame; an older build ran at 180x by mistake).
 * with **Hourglass 10x–60x Cycle** on, clicking the game's own hourglass button goes 5x → 10x → 20x → 40x → 60x → 1x instead of stopping at vanilla's list.
-* the `F8` panel has one-click 1x, 5x, 10x, 20x, 40x and 60x buttons.
+* the CoreScale window has one-click 1x, 5x, 10x, 20x, 40x and 60x buttons.
 
 ### adaptive LOD (keeping crowded worlds smooth)
-CoreScale picks a detail tier from three things, and the highest wins: how many units are alive, how long your frames take (**Auto**), and **Turbo Mode**. the `F8` HUD shows the tier, why it's there, and exactly what it trims.
+CoreScale picks a detail tier from three things, and the highest wins: how many units are alive, how long your frames take (**Auto**), and **Turbo Mode**. the CoreScale window shows the tier, why it's there, and exactly what it trims.
 
 | tier | living units | what gets trimmed |
 |---|---|---|
@@ -38,9 +38,9 @@ a unit that can't reach its target doesn't give up right away: it waits a moment
 CoreScale remembers a search that found no path: its start and end tile, its settings, the route of regions it was allowed to cross, and which map chunks it looked at. the next identical search gets the same "no path" without running, as long as nothing it looked at has changed (no tile type and no region in those chunks, same route). the search reads nothing else, so the answer is exactly what it would have been; any change (a road, a field, terraforming, a new region) forgets the memory and the search runs again. everything around the search (the route through the regions, the unit's target, its waiting) still runs like vanilla. `RememberFailedPathSearches` (on). a check mode that still ran the real search behind every remembered answer compared 1.43 million of them in the Balance Lab, with no difference; on the archipelago it's worth about +20% fps at 40x and a fifth of the frames over 100 ms, +14% on an 18×18 map of 14,000 units. measurements: [PERFORMANCE.md](../PERFORMANCE.md).
 
 ### smooth speed, auto speed and smooth camera
-at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default, and always on with Turbo Mode), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the `F8` HUD has the switch and shows how many ticks it held back. with Turbo Mode the archipelago at 40x runs at 22.8 fps instead of 12.5, for 7% less game speed than the defaults (most of a frame's time there is the simulation ticks, so one fewer nearly doubles the frame rate).
+at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default, and always on with Turbo Mode), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the CoreScale window has the switch and shows how many ticks it held back. with Turbo Mode the archipelago at 40x runs at 22.8 fps instead of 12.5, for 7% less game speed than the defaults (most of a frame's time there is the simulation ticks, so one fewer nearly doubles the frame rate).
 
-**Auto Speed** (`AutoSpeed`, on) is for 60x on a slow world. every tick moves the world on by the same game time, so when one tick costs far more than drawing the frame, the third tick of 60x adds only a few percent of game speed but costs a third of the frame rate. Auto Speed measures what a tick and the rest of the frame cost and runs the fewest ticks per frame that keep the game speed within `AutoSpeedMaxLoss` (5%) of running them all. it only steps in when that trade is lopsided: on a fast world, or at 40x on the archipelago, it runs every tick. Balance Lab at 60x: the archipelago **12.9 fps instead of 9.2 for 5% less game speed**, the 18×18 map 3.4 instead of 2.3 for 3% less. the `F8` HUD has the switch and shows what it settled on.
+**Auto Speed** (`AutoSpeed`, on) is for 60x on a slow world. every tick moves the world on by the same game time, so when one tick costs far more than drawing the frame, the third tick of 60x adds only a few percent of game speed but costs a third of the frame rate. Auto Speed measures what a tick and the rest of the frame cost and runs the fewest ticks per frame that keep the game speed within `AutoSpeedMaxLoss` (5%) of running them all. it only steps in when that trade is lopsided: on a fast world, or at 40x on the archipelago, it runs every tick. Balance Lab at 60x: the archipelago **12.9 fps instead of 9.2 for 5% less game speed**, the 18×18 map 3.4 instead of 2.3 for 3% less. the CoreScale window has the switch and shows what it settled on.
 
 **Smooth Camera** (`SmoothCamera`, on) is for zooming and panning. the camera only moves once per frame, and on a huge world at high speed a frame is mostly simulation: one tick of an 18×18 map with 14,000 units takes ~120 ms, so zooming there crawled at 2–3 fps. while you zoom or pan, a frame now runs only the ticks that fit in `SmoothCameraBudgetMs` (40 ms), none if one tick alone is slower, but the world never waits longer than `SmoothCameraMaxHoldSeconds` (0.5 s) at a time. the moment the camera is still, the world runs at full speed again; following a unit doesn't count as moving. nothing about how the world plays changes (the game's delayed actions, like the stages of an earthquake, wait along with it). Balance Lab, zooming in and out continuously: the 18×18 map at 40x **32 fps instead of 3**, the archipelago at 60x **28 fps instead of 9**; game time runs at about half of normal (43–63%) while the camera moves.
 ### battalion compression
@@ -80,19 +80,19 @@ if frames stay slower than 250 ms for 20 seconds (and the population guard isn't
 * no more `InputField.GenerateCaret` error spam when a text field still has focus while the game switches its interface off (during a world load, say).
 
 ### fire budget (since 1.2)
-burning tiles are some of the most expensive things in a world. past a budget of burning tiles (`FireBudgetMin`, 400, or `FireBudgetPer1000Tiles`, 3 per 1,000 map tiles; a little lower at 20x–60x and while frames are slow) new flames sputter out more and more often, the game's own rain falls over the biggest blazes (`FireRainOverBlazes`; not while the population guard is thinning or the world is more than twice over its unit budget, where rain landing on tiles packed with fire elementals set off a chain of deaths, fire blood and new fires) and far past it the oldest fires burn out. fire from god powers, dragons, bombs and lava always burns. the `F8` HUD shows active fires against the budget. fire elementals also get their own, smaller slice of land in carrying capacity (`FireElementalLandShare`, 0.08, shared by all five kinds) instead of the generalists' 0.25.
+burning tiles are some of the most expensive things in a world. past a budget of burning tiles (`FireBudgetMin`, 400, or `FireBudgetPer1000Tiles`, 3 per 1,000 map tiles; a little lower at 20x–60x and while frames are slow) new flames sputter out more and more often, the game's own rain falls over the biggest blazes (`FireRainOverBlazes`; not while the population guard is thinning or the world is more than twice over its unit budget, where rain landing on tiles packed with fire elementals set off a chain of deaths, fire blood and new fires) and far past it the oldest fires burn out. fire from god powers, dragons, bombs and lava always burns. the CoreScale window shows active fires against the budget. fire elementals also get their own, smaller slice of land in carrying capacity (`FireElementalLandShare`, 0.08, shared by all five kinds) instead of the generalists' 0.25.
 
-## hotkeys & panels
+## windows & keys
 
-* `F8`: **CoreScale Perf HUD** with live FPS, population, map size, LOD tier, speed buttons, the on/off switches below, a count of births held back and units thinned, and **Compress Mega-Armies Now**. every switch saves on its own.
-* the key is `OverlayToggleKey` in the settings.
+* **CoreScale window** (**Suite: Windows → CoreScale: Performance** with SuiteHub, or `F8`) with live FPS, population, map size, LOD tier, speed buttons, the on/off switches below, a count of births held back and units thinned, and **Compress Mega-Armies Now**. every switch saves on its own.
+* the key is `OverlayToggleKey` in the settings (`None` turns it off).
 
 ## suite bar buttons (with SuiteHub)
 
 * **Suite: Powers → Cycle Hyper Speed (1x–60x)**: steps through 1x, 5x, 10x, 20x, 40x, 60x.
 * **Suite: Rules → CoreScale Turbo & Performance Mode**: Turbo Mode on/off.
 * **Suite: Rules → Wild Population Guard**: population guard on/off.
-* SuiteHub's `F5` hub also has a button that opens the `F8` panel.
+* **Suite: Windows → CoreScale: Performance** opens the window (so does SuiteHub's hub).
 
 ## settings
 
@@ -158,7 +158,7 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `FireBudgetPer1000Tiles` | 3 | 0.1–100 | more for bigger maps |
 | `FireRainOverBlazes` | on | | rain over the biggest blazes while over budget |
 | `ZoomOutMultiplier` | 2.4 | 0.5–20 | how far out the camera can zoom on big maps (zooming in closer is VisualPolish's `CloseZoomMin`) |
-| `OverlayToggleKey` | `F8` | | opens the panel |
+| `OverlayToggleKey` | `F8` | | opens the window (`None`: no key) |
 
 ## what's saved where
 
@@ -182,7 +182,7 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 
 ## new in 1.2
 
-* detail tiers you can read in the `F8` HUD, **Auto** with `AutoTargetFps`, Turbo = tier 3, per-tick throttles (see *adaptive LOD*).
+* detail tiers you can read in the CoreScale window, **Auto** with `AutoTargetFps`, Turbo = tier 3, per-tick throttles (see *adaptive LOD*).
 * fixed units turning immune while trimming was on, flora spreading slower than vanilla, buildings stuck half-way off their spot, hovering creatures not bobbing.
 * saves no longer fail on a broken plot; no more `InputField` error spam.
 * fire budget and `FireElementalLandShare`.

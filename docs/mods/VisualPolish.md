@@ -1,6 +1,6 @@
 # VisualPolish
 
-**core pack · works on its own · hotkeys `F9`, `F6`, `Alt+T`, `Alt+N`**
+**core pack · works on its own · window: Suite: Windows tab or `F9` · keys `F6`, `Alt+T`, `Alt+N`**
 
 VisualPolish makes the map easier and nicer to look at: buildings and units stay sharp much further out before the game flips to its pixel map, neighbouring kingdoms get colors you can tell apart, borders read clearly, and there are a few lighting moods, a vignette, a photo mode and an always-day switch. it also has **WorldBox TV**, a hands-off camera that goes looking for the most interesting thing happening and follows it, for a world left running on a second monitor.
 
@@ -19,7 +19,7 @@ VisualPolish makes the map easier and nicer to look at: buildings and units stay
 * **Dynamic Day/Night:** a cycle from golden dawn through noon and dusk to a blue night, `CycleDurationSeconds` long. picking a preset turns it off.
 * **Vignette:** soft darkened screen edges (0 = off).
 * **Always Day (visual):** hides the night, moon, ash and storm-darkness overlays and city lights on your screen. world ages and their effects keep running; only the look changes.
-* **Lock Age of Hope** moved to [LivingWorld](LivingWorld.md) in 1.2: it changes the world, not the picture. LivingWorld carries your setting over once; the F9 panel says where it went.
+* **Lock Age of Hope** moved to [LivingWorld](LivingWorld.md) in 1.2: it changes the world, not the picture. LivingWorld carries your setting over once; the VisualPolish window says where it went.
 * **closer zoom-in:** lets the camera zoom in further than vanilla (`CloseZoomMin`, 2.5; the game stops at 10). the game's limit is a constant copied into its zoom code, so up to 1.1 this setting quietly did nothing; since 1.2 VisualPolish rewrites the camera's zoom clamps (`MoveCamera.zoomToBounds`, `resetZoom`) to use it. zooming out is CoreScale's.
 
 ### photo mode
@@ -37,9 +37,9 @@ a cinematic auto-director:
 * **Hide HUD** hides the game's interface while TV runs (like `F6`), and gives it back when TV stops.
 * other mods can hand it their own events (see *pairs well with*).
 
-## hotkeys & panels
+## windows & keys
 
-* `F9`: **VisualPolish panel** with every switch above, the HD range slider (2.5x default / Always HD buttons), vignette and atmosphere sliders, and a WorldBox TV section (on/off, next shot, captions, hide HUD, shot length). changes save on their own; sliders save a moment after you let go.
+* **VisualPolish window** (**Suite: Windows → VisualPolish** with SuiteHub, or `F9`) with every switch above, the HD range slider (2.5x default / Always HD buttons), vignette and atmosphere sliders, and a WorldBox TV section (on/off, next shot, captions, hide HUD, shot length). changes save on their own; sliders save a moment after you let go.
 * `F6`: photo mode.
 * `Alt+T`: WorldBox TV on/off. `Alt+N`: next shot.
 * all four keys can be changed in the settings (`PanelToggleKey`, `PhotoModeKey`, `WorldTvKey`, `WorldTvSkipKey`; the TV keys are always pressed with `Alt`, and `None` turns one off).

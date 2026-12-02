@@ -17,7 +17,7 @@ Prosperous cities wall themselves in, capitals grow citadels, major cities are j
 
 [h2]Controls[/h2]
 [list]
-[*][b]Alt+R[/b]: WorldRelics panel with build-now buttons, every switch and a list of ruin sites with Go buttons.
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or Alt+R) with build-now buttons, every switch and a list of ruin sites with Go buttons.
 [*]Settings are in worldrelics_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

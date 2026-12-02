@@ -93,6 +93,9 @@ namespace ModernAge
             SyncRunners();
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showHud;
+
         public bool GetState(string key)
         {
             if (Settings == null) return false;
@@ -168,7 +171,7 @@ namespace ModernAge
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941215, _windowRect, DrawHud, $"ModernAge Expansion (Alt+{Settings.PanelKey})", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941219, _windowRect, DrawHud, "ModernAge", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949010);
         }
 

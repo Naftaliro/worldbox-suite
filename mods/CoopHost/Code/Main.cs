@@ -88,6 +88,9 @@ namespace CoopHost
             if (_panelRunner != null) _panelRunner.enabled = _showHud;
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showHud;
+
         public bool GetState(string key) => key == "server" && _hosting;
 
         /// <summary>SuiteHub's power-bar button: ask Studio to start or stop hosting (the invite code shows in Studio, not on screen).</summary>
@@ -314,7 +317,7 @@ namespace CoopHost
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941216, _windowRect, DrawHud, $"CoopHost: Co-op (Alt+{Settings.PanelKey})", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941216, _windowRect, DrawHud, "CoopHost: Co-op", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949009);
         }
 

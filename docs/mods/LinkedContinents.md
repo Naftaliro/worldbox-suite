@@ -1,6 +1,6 @@
 # LinkedContinents
 
-**core pack · works on its own · hotkey `F11`**
+**core pack · works on its own · window: Suite: Windows tab or `F11`**
 
 LinkedContinents lets separate WorldBox saves act like neighbouring continents. soldiers who sail off one edge of a world (or a band you send on purpose) are written into a shared queue and land on the opposite coast of another world the next time you open it. it's a way to have an "across the sea" without one enormous map: each world stays its own size, and only the travellers move between them.
 
@@ -23,14 +23,14 @@ with **Auto Ocean Portals** on *and* a target world set, every `ScanIntervalSeco
 * a queue file that can't be read is set aside as `portal_queue.corrupt-<time>.json` instead of being overwritten.
 * at most 200 fleets wait in the queue; beyond that the oldest are dropped.
 
-## hotkeys & panels
+## windows & keys
 
-`F11` (`PortalHudKey`) opens the **Ocean Portal panel**: the current world's name, fleets sent / landed / waiting, a text box for the **target world name**, the outbound edge (click to cycle East / West / North / South), Auto Ocean Portals, **Send Manual Expedition** and **Receive Waiting Fleets**.
+the **Ocean Portal window** opens from **Suite: Windows → LinkedContinents: Portal** (with SuiteHub), or with `F11` if you like keys (`PortalHudKey`; `None` turns it off): the current world's name, fleets sent / landed / waiting, a text box for the **target world name**, the outbound edge (click to cycle East / West / North / South), Auto Ocean Portals, **Send Manual Expedition** and **Receive Waiting Fleets**.
 
 ## suite bar buttons (with SuiteHub)
 
 * **Suite: Powers → Dispatch Ocean Expedition**: the same as Send Manual Expedition.
-* SuiteHub's `F5` hub has a button that opens `F11`.
+* **Suite: Windows → LinkedContinents: Portal** opens the window.
 
 ## settings
 
@@ -44,7 +44,7 @@ in `linked_continents_config.json` and WorldBox Studio's settings editor.
 | `ScanIntervalSeconds` | 4.0 | | seconds between edge checks |
 | `OutboundEdge` | East | East, West, North, South | which edge leads to the target world |
 | `LinkedTargetWorld` | (empty) | | exact name of the destination world |
-| `PortalHudKey` | `F11` | | opens the panel |
+| `PortalHudKey` | `F11` | | opens the window (`None`: no key) |
 | `ConfigVersion` | | | internal, used to migrate old config files |
 
 ## what's saved where

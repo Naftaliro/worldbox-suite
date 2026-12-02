@@ -122,6 +122,9 @@ namespace ApexFactions
             SyncRunners();
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showHud;
+
         // Public cross-mod API for SuiteHub
         public bool GetState(string key)
         {
@@ -393,7 +396,7 @@ namespace ApexFactions
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941212, _windowRect, DrawHud, $"ApexFactions ({PanelKeyLabel(Settings.PanelKey)})", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941212, _windowRect, DrawHud, "ApexFactions", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949007);
         }
 

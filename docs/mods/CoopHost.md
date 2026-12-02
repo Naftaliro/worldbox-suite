@@ -1,6 +1,6 @@
 # CoopHost
 
-**core pack · works on its own in the game, hosted from WorldBox Studio · hotkey `Alt+C`**
+**core pack · works on its own in the game, hosted from WorldBox Studio · window: Suite: Windows → CoopHost: Co-op**
 
 CoopHost lets friends play god in your world with you. you host from **WorldBox Studio**'s **Co-op** page; your friends paste your invite code into their Studio and get a live map of your world with every god power the game has (the game's own toolbar tabs, including creatures and powers other mods add). what they do happens in your game for real, as if you'd clicked it, and you decide what each guest may do. they don't need your mods or your world, only WorldBox Studio.
 
@@ -19,7 +19,7 @@ new in 1.2.3: CoopHost was rebuilt. up to 1.2.2 it ran a small web server in the
 3. **Copy** the invite code and send it to your friends. it's hidden on screen unless you press the eye (handy when streaming). **New code** makes a fresh one: the old code stops working, guests already in stay.
 4. the page shows each guest with their color; change what they may do at any time, or remove them.
 
-you can also start and stop hosting from the game: the `Alt+C` panel and SuiteHub's power-bar button ask Studio to do it (the code shows in Studio, never in the game).
+you can also start and stop hosting from the game: the CoopHost window and SuiteHub's power-bar button ask Studio to do it (the code shows in Studio, never in the game).
 
 ### what a guest may do
 
@@ -53,14 +53,14 @@ open Studio's **Co-op** page, **Join a friend**, paste the invite code, pick you
 * every connection between Studios is encrypted and authenticated (AES-256-GCM, keys derived with HKDF-SHA256 from the invite's 128-bit secret and both sides' fresh random values). someone without the code can't read, change or replay anything, and can't guess their way in: a wrong code fails the first encrypted message and the connection is dropped. there's no PIN and no lockout to trip.
 * names are cleaned, messages are size-limited, at most 8 guests at a time, and every guest action is checked on your side before the game sees it.
 
-## hotkeys & panels
+## windows & keys
 
-`Alt+C` opens the **CoopHost panel**: whether Studio is connected and hosting, the guests and their levels, **Start/Stop hosting** (through Studio), guest cursors on/off and the recent activity (powers used, chat). change the key with `PanelKey` (pressed together with Alt).
+the **CoopHost window** opens from **Suite: Windows → CoopHost: Co-op** (with SuiteHub), or with `Alt+C` if you like keys: whether Studio is connected and hosting, the guests and their levels, **Start/Stop hosting** (through Studio), guest cursors on/off and the recent activity (powers used, chat). the key is `PanelKey` (pressed together with Alt; `None` turns it off).
 
 ## suite bar buttons (with SuiteHub)
 
 * **Suite: Rules → Co-op (hosted from Studio)**: asks Studio to start or stop hosting.
-* SuiteHub's `F5` hub has a button that opens `Alt+C`.
+* **Suite: Windows → CoopHost: Co-op** opens the CoopHost window.
 
 ## settings
 
@@ -90,7 +90,7 @@ the game side works on its own (any mods' powers show up), but hosting and joini
 ## compatibility
 
 * no Harmony patches. guest powers go through the game's own power actions (what `PlayerControl.clickedFinal` calls), with the guest's brush size set for that one use and the host's brush put back right after.
-* another program on port 27777 stops the local link; the `Alt+C` panel shows the error, and you can pick another `Port`.
+* another program on port 27777 stops the local link; the CoopHost window shows the error, and you can pick another `Port`.
 
 ## for modders
 

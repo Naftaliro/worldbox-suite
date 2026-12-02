@@ -86,7 +86,7 @@ namespace SuiteHub
             WarTickerOverlay.Visible = !WarTickerOverlay.Visible;
             if (WarTickerOverlay.Visible) WarTickerOverlay.Collapsed = false;
             SyncRunners();
-            return $"Live War Ticker (F3): {(WarTickerOverlay.Visible ? "ON" : "OFF")}";
+            return $"Live War Ticker: {(WarTickerOverlay.Visible ? "ON" : "OFF")}";
         }
 
         public static void ShowToast(string message)
@@ -255,6 +255,34 @@ namespace SuiteHub
             }
         }
 
+        private static readonly Dictionary<(Type, string), PropertyInfo> CompanionPropCache = new Dictionary<(Type, string), PropertyInfo>();
+
+        /// <summary>A companion's public bool property (PanelOpen, LegendsOpen); false when the mod or the property (older versions) is missing.</summary>
+        public static bool GetCompanionFlag(string mainTypeName, string property)
+        {
+            try
+            {
+                Type t = ResolveCompanionType(mainTypeName);
+                object inst = ResolveCompanionInstance(t);
+                if (t == null || inst == null) return false;
+                var key = (t, property);
+                if (!CompanionPropCache.TryGetValue(key, out PropertyInfo prop))
+                {
+                    prop = t.GetProperty(property, BindingFlags.Public | BindingFlags.Instance);
+                    CompanionPropCache[key] = prop;
+                }
+                return prop != null && prop.GetValue(inst) is bool b && b;
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        public bool HubOpen => _showHub;
+        public bool WarMonitorOpen => _showWarMatrix;
+        public bool WorldBuilderOpen => _showWorldBuilder;
+
         public static bool GetAnyCompanionState(string mainTypeName, params string[] keys)
         {
             if (keys == null || keys.Length == 0) return false;
@@ -320,6 +348,7 @@ namespace SuiteHub
                 }
 
                 MultiContinentGenerator.Tick();
+                BottomBarIntegration.TickWindowButtons();
 
                 _pruneTimer += Time.unscaledDeltaTime;
                 if (_pruneTimer >= 1.0f)
@@ -365,7 +394,7 @@ namespace SuiteHub
 
             if (_showHub)
             {
-                _hubRect = GUI.Window(941209, _hubRect, DrawHubWindow, $"WorldBox Suite Hub ({KeyName(Settings?.HubKey ?? KeyCode.F5)})", GameUiStyle.WindowStyle);
+                _hubRect = GameUiStyle.Window(941209, _hubRect, DrawHubWindow, "WorldBox Suite Hub", GameUiStyle.WindowStyle);
             }
             if (_showWarMatrix)
             {
@@ -402,26 +431,26 @@ namespace SuiteHub
         {
             GameUiStyle.DrawCloseButton(_hubRect, ToggleHub);
 
-            GameUiStyle.Label("Suite Controls & Tools", "Master Controls|All actions and toggles are also available directly on the Suite: Powers and Suite: Rules bottom tabs.", isHeader: true);
-            GameUiStyle.Subtle("Optional quick-access panel. Close for 0ms IMGUI overhead.");
+            GameUiStyle.Label("Suite Controls & Tools", "Master Controls|Every window is also a button on the Suite: Windows tab, and the actions and switches are on the Suite: Powers and Suite: Rules tabs.", isHeader: true);
+            GameUiStyle.Subtle("Every suite window is also a button on the Suite: Windows tab.");
             GUILayout.Space(6);
 
             if (GameUiStyle.ToggleButton(
-                $"War & Diplomacy Monitor ({KeyName(Settings.WarMonitorKey)}): {(_showWarMatrix ? "OPEN" : "CLOSED")}",
+                $"War & Diplomacy Monitor: {(_showWarMatrix ? "OPEN" : "CLOSED")}",
                 _showWarMatrix,
-                "War & Diplomacy Monitor|View all active wars, war reasons, opinion drivers, casualties, and kingdom relations with Jump and Force Peace controls.|Hotkey: F4"))
+                "War & Diplomacy Monitor|View all active wars, war reasons, opinion drivers, casualties, and kingdom relations with Jump and Force Peace controls."))
                 ToggleWarMatrix();
 
             if (GameUiStyle.ToggleButton(
-                $"Live War Ticker ({KeyName(Settings.WarTickerKey)}): {(WarTickerOverlay.Visible ? "ON" : "OFF")}",
+                $"Live War Ticker: {(WarTickerOverlay.Visible ? "ON" : "OFF")}",
                 WarTickerOverlay.Visible,
-                "Live War Ticker|Compact collapsible top-right feed showing active wars, causes, casualties, and instant Go jump buttons. Zero overhead when at peace or hidden.|Hotkey: F3"))
+                "Live War Ticker|Compact collapsible top-right feed showing active wars, causes, casualties, and instant Go jump buttons. Zero overhead when at peace or hidden."))
                 ShowToast(ToggleWarTicker());
 
             if (GameUiStyle.ToggleButton(
-                $"Multi-Continent World Builder ({KeyName(Settings.WorldBuilderKey)}): {(_showWorldBuilder ? "OPEN" : "CLOSED")}",
+                $"Multi-Continent World Builder: {(_showWorldBuilder ? "OPEN" : "CLOSED")}",
                 _showWorldBuilder,
-                "Multi-Continent World Builder|Sculpt a brand-new multi-continent world right in-game with custom sizes, biomes, and ocean divides.|Hotkey: F2"))
+                "Multi-Continent World Builder|Sculpt a brand-new multi-continent world right in-game with custom sizes, biomes, and ocean divides."))
                 ToggleWorldBuilder();
 
             GUILayout.Space(6);
@@ -430,18 +459,18 @@ namespace SuiteHub
             GUILayout.Space(8);
             GameUiStyle.Label("Detailed Module Panels:", "Optional Detail Panels|Open a mod's full settings panel if you want fine-grained sliders or live logs.", isHeader: true);
 
-            ModuleButton("CoreScale.Main", "CoreScale Perf & Battalions (F8)", "CoreScale Details|Open FPS telemetry and LOD status.|Hotkey: F8");
-            ModuleButton("VisualPolish.Main", "VisualPolish Lighting & Camera (F9)", "VisualPolish Details|Open Always Day, lighting presets, vignette, HD zoom and WorldBox TV controls.|Hotkey: F9");
-            ModuleButton("GrandWarfare.Main", "GrandWarfare War Room (F10)", "GrandWarfare Details|Naval combat, supply, pacts, spies, governments, and its divine interventions.|Hotkey: F10");
-            ModuleButton("LinkedContinents.Main", "LinkedContinents Portal (F11)", "LinkedContinents Details|Set target continent name and outbound edge.|Hotkey: F11");
-            ModuleButton("EraChronicle.Main", "EraChronicle History (F7)", "EraChronicle Details|Inspect recent era milestones.|Hotkey: F7");
-            ModuleButton("ApexFactions.Main", "ApexFactions Species & Wardens (Alt+A)", "ApexFactions Details|Open the Species Kingdom Manager, Sentinel Wardens, and Snake Mode controls.|Hotkey: Alt+A");
-            ModuleButton("WorldRelics.Main", "WorldRelics Walls, Bridges & Ruins (Alt+R)", "WorldRelics Details|Browse fallen city ruin sites with Go buttons.|Hotkey: Alt+R");
-            ModuleButton("LivingWorld.Main", "LivingWorld Climate, Tectonics & Rules (Alt+L)", "LivingWorld Details|Climate eras, reclamation, artificial islands, tectonics (Pangaea Drift, rifts) and Lock Age of Hope.|Hotkey: Alt+L");
-            ModuleButton("CoopHost.Main", "CoopHost Co-op (Alt+C)", "CoopHost Details|Who is in your world, hosting on/off (through WorldBox Studio) and recent co-op activity.|Hotkey: Alt+C");
+            ModuleButton("CoreScale.Main", "CoreScale Perf & Battalions", "CoreScale Details|Open FPS telemetry and LOD status.");
+            ModuleButton("VisualPolish.Main", "VisualPolish Lighting & Camera", "VisualPolish Details|Open Always Day, lighting presets, vignette, HD zoom and WorldBox TV controls.");
+            ModuleButton("GrandWarfare.Main", "GrandWarfare War Room", "GrandWarfare Details|Naval combat, supply, pacts, spies, governments, and its divine interventions.");
+            ModuleButton("LinkedContinents.Main", "LinkedContinents Portal", "LinkedContinents Details|Set target continent name and outbound edge.");
+            ModuleButton("EraChronicle.Main", "EraChronicle History", "EraChronicle Details|Inspect recent era milestones.");
+            ModuleButton("ApexFactions.Main", "ApexFactions Species & Wardens", "ApexFactions Details|Open the Species Kingdom Manager, Sentinel Wardens, and Snake Mode controls.");
+            ModuleButton("WorldRelics.Main", "WorldRelics Walls, Bridges & Ruins", "WorldRelics Details|Browse fallen city ruin sites with Go buttons.");
+            ModuleButton("LivingWorld.Main", "LivingWorld Climate, Tectonics & Rules", "LivingWorld Details|Climate eras, reclamation, artificial islands, tectonics (Pangaea Drift, rifts) and Lock Age of Hope.");
+            ModuleButton("CoopHost.Main", "CoopHost Co-op", "CoopHost Details|Who is in your world, hosting on/off (through WorldBox Studio) and recent co-op activity.");
             if (IsCompanionLoaded("ModernAge.Main"))
             {
-                if (GameUiStyle.Button("ModernAge Expansion (Alt+M)", "ModernAge Details|Inspect governments, trade specialties, and counter stats.|Hotkey: Alt+M")) ToggleCompanionHud("ModernAge.Main");
+                if (GameUiStyle.Button("ModernAge Expansion", "ModernAge Details|Inspect governments, trade specialties, and counter stats.")) ToggleCompanionHud("ModernAge.Main");
             }
 
             GameUiStyle.CaptureTooltip();

@@ -1,6 +1,6 @@
 # ModernAge
 
-**optional expansion · works on its own · hotkey `Alt+M`**
+**optional expansion · works on its own · window: Suite: Windows tab or `Alt+M`**
 
 ModernAge is the opt-in firearms expansion, kept out of the core pack so medieval worlds stay medieval. kingdoms climb three tech tiers as they grow, from blackpowder muskets to tanks and propeller fighters to main battle tanks, jets and radar-guided air defense. every tier has a counter: plate and wards against bullets, anti-tank weapons against armor, flak and SAMs against aircraft. it comes with custom 32x32 vehicle sprites, inter-city highways, and governments, trade and lend-lease between allies.
 
@@ -35,16 +35,16 @@ from tier 2, a kingdom paves a straight road between its first and last city (wh
 * between **allies**: an Armory State at tier 1+ sends tier gear to allies at war (lend-lease); a Research Hub lifts allies up to its own tech tier.
 * without GrandWarfare: Collectivists heal some citizens, and a Breadbasket heals the kings of kingdoms it isn't at war with.
 
-## hotkeys & panels
+## windows & keys
 
-`Alt+M` opens the **ModernAge panel**: vehicles deployed, SAM shots, highway tiles, counter-play stats (bullets deflected, armor countered, aircraft hit), switches for automatic tech and the radar rings, sandbox buttons (**Advance #1 Kingdom +1 Tech Tier**, **Deploy Armored Column** of 2 MBTs and 2 light tanks, **Scramble Air Wing** of 2 jets and 2 attack helicopters, all for the biggest kingdom at its capital), and the first 8 kingdoms with their tier, government and specialty. change the key with `PanelKey` (pressed together with Alt).
+the **ModernAge window** opens from **Suite: Windows → ModernAge** (with SuiteHub), or with `Alt+M` if you like keys: vehicles deployed, SAM shots, highway tiles, counter-play stats (bullets deflected, armor countered, aircraft hit), switches for automatic tech and the radar rings, sandbox buttons (**Advance #1 Kingdom +1 Tech Tier**, **Deploy Armored Column** of 2 MBTs and 2 light tanks, **Scramble Air Wing** of 2 jets and 2 attack helicopters, all for the biggest kingdom at its capital), and the first 8 kingdoms with their tier, government and specialty. the key is `PanelKey` (pressed together with Alt; `None` turns it off).
 
 ## suite bar buttons (with SuiteHub)
 
 SuiteHub shows a ModernAge group only when ModernAge is installed:
 * **Suite: Powers:** Advance #1 Kingdom +1 Tech Tier; **Drop Armored Column** (brush: 2 main battle tanks and 2 light tanks) and **Scramble Air Wing** (brush: 2 jets and 2 attack helicopters), the same column the panel's buttons deploy. a drop goes to the kingdom that owns the land you click (else the kingdom with the nearest city, else the biggest) and stops at that kingdom's vehicle limit (4, a Military Junta 6), like automatic deployment.
 * **Suite: Rules:** ModernAge Auto Tech.
-* SuiteHub's `F5` hub shows a button that opens `Alt+M`.
+* **Suite: Windows → ModernAge** opens the window.
 
 ## settings
 

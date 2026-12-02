@@ -68,6 +68,9 @@ namespace WorldRelics
             if (_panelRunner != null) _panelRunner.enabled = _showHud;
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showHud;
+
         public bool GetState(string key)
         {
             if (Settings == null) return false;
@@ -257,7 +260,7 @@ namespace WorldRelics
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941214, _windowRect, DrawHud, $"WorldRelics: Walls & Ruins (Alt+{Settings.PanelKey})", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941214, _windowRect, DrawHud, "WorldRelics: Walls & Ruins", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949008);
         }
 
@@ -361,10 +364,10 @@ namespace WorldRelics
             bool livingWorld = TectonicsMoved.LivingWorldLoaded;
             GameUiStyle.Subtle(
                 livingWorld
-                    ? "Tectonics (Pangaea Drift, rifts) are in LivingWorld now (Alt+L)."
+                    ? "Tectonics (Pangaea Drift, rifts) are in LivingWorld now."
                     : "Tectonics (Pangaea Drift, rifts) moved to LivingWorld in 1.2 (not installed).",
                 "Continental Tectonics|Pangaea Drift, the empire-safe Tectonic Rift and rare natural rifts moved to LivingWorld in 1.2, next to its climate eras. Your settings for them were carried over.");
-            if (livingWorld && GameUiStyle.Button("Open LivingWorld Tectonics (Alt+L)", "LivingWorld|Open LivingWorld's panel, where tectonics live now."))
+            if (livingWorld && GameUiStyle.Button("Open LivingWorld Tectonics", "LivingWorld|Open LivingWorld's panel, where tectonics live now."))
             {
                 TectonicsMoved.ToggleLivingWorldPanel();
             }

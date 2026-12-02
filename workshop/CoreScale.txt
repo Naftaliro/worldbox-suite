@@ -8,7 +8,7 @@ Giant map sizes, hyper speed up to 60x, and everything that keeps huge, fast, cr
 [list]
 [*][b]Giant maps:[/b] Colossal (12x12), Continental (16x16), Planetary (20x20) and Leviathan (24x24) chunks, right in the game's own Create New World screen. The camera zooms out further on big maps.
 [*][b]Hyper speed:[/b] a real 60x speed, and the game's hourglass button cycles 5x, 10x, 20x, 40x, 60x.
-[*][b]Detail tiers:[/b] at 3k, 8k and 15k living units, or when Auto sees your frames get slower than its target (30 fps by default), it trims cosmetic work (shadows, wobble, sparkles, flashes, walk animations), then staggers enemy search and AI decisions per simulation tick. The F8 HUD says which tier, why, and what it trims. Turbo Mode always runs the most-trimmed tier and turns on Smooth Speed: more than twice vanilla's frame rate on a busy 3,500-unit world at 40x.
+[*][b]Detail tiers:[/b] at 3k, 8k and 15k living units, or when Auto sees your frames get slower than its target (30 fps by default), it trims cosmetic work (shadows, wobble, sparkles, flashes, walk animations), then staggers enemy search and AI decisions per simulation tick. The CoreScale window says which tier, why, and what it trims. Turbo Mode always runs the most-trimmed tier and turns on Smooth Speed: more than twice vanilla's frame rate on a busy 3,500-unit world at 40x.
 [*][b]Battalion compression:[/b] in mega-wars (12k+ kingdom population) big armies fold a few soldiers into a stronger veteran captain, so unit counts drop without weakening the army.
 [*][b]Carrying capacity:[/b] wild species slow their births as they fill their home biomes and stop when full, so long worlds level off by themselves. Kingdoms and god-power spawns are never limited.
 [*][b]Population Guard:[/b] the emergency backstop. When a world is over its unit budget or one wild species runs away (demons, fire elementals...), the excess is removed a few hundred per frame, newest first, with no big hitch. A save that loads already overrun (hundreds of thousands of demons) is thinned while it loads, in a second or so, instead of freezing the game.
@@ -23,7 +23,7 @@ Giant map sizes, hyper speed up to 60x, and everything that keeps huge, fast, cr
 
 [h2]Controls[/h2]
 [list]
-[*][b]F8[/b]: Perf HUD with live FPS, population, LOD tier, speed buttons and every switch.
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or F8): performance window with live FPS, population, LOD tier, speed buttons and every switch.
 [*]All settings (unit budgets, capacities, LOD thresholds and more) are in corescale_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

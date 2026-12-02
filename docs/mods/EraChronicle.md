@@ -1,6 +1,6 @@
 # EraChronicle
 
-**core pack · works on its own · hotkey `F7`**
+**core pack · works on its own · windows: Suite: Windows tab or `F7`**
 
 EraChronicle keeps a world's history. kingdoms climb through five eras as they grow, with a small reward each time, and every few years the mod writes down who ruled what, how big everyone was and which wars were raging. on top of that it keeps a **Hall of Legends**: heroes who rose and fell, kingdoms founded and fallen, and great wars once they end. each world gets its own chronicle file. the in-game panel shows the latest era milestones; the full history, charts and legends are read by WorldBox Studio (History and Chronicle pages), so on its own the chronicle is a set of JSON files.
 
@@ -40,15 +40,15 @@ every `SnapshotIntervalYears` (5) in-game years the mod records: the year, world
 * a world first seen without an id adopts the old name-based chronicle (from older versions of the mod) up to the world's current year; the old file is left as it was.
 * files are written by a background worker and swapped in whole, never half-written.
 
-## hotkeys & panels
+## windows & keys
 
-* `F7`: **EraChronicle panel** with the year, tracked kingdoms, last snapshot year, which chronicle file is in use, switches for era progression, auto snapshots and the Hall of Legends, **Record Chronicle Snapshot Now**, **Open the Hall of Legends** and the four most recent era milestones. the key is `ChronicleHudKey`.
-* **Hall of Legends window** (from the `F7` panel): this world's legends, newest first, with filters for heroes, kingdoms, great wars and other mods' moments. it reads the world's chronicle in the background and refreshes every 10 seconds while open.
+* **EraChronicle window** (**Suite: Windows → EraChronicle** with SuiteHub, or `F7`) with the year, tracked kingdoms, last snapshot year, which chronicle file is in use, switches for era progression, auto snapshots and the Hall of Legends, **Record Chronicle Snapshot Now**, **Open the Hall of Legends** and the four most recent era milestones. the key is `ChronicleHudKey` (`None` turns it off).
+* **Hall of Legends window** (**Suite: Windows → Hall of Legends**, or the button in the EraChronicle window): this world's legends, newest first, with filters for heroes, kingdoms, great wars and other mods' moments. it reads the world's chronicle in the background and refreshes every 10 seconds while open.
 
 ## suite bar buttons (with SuiteHub)
 
 * **Suite: Powers → Record Chronicle Snapshot**.
-* SuiteHub's `F5` hub has a button that opens `F7`.
+* **Suite: Windows → EraChronicle** and **Suite: Windows → Hall of Legends** open the two windows.
 
 ## settings
 
@@ -64,7 +64,7 @@ in `erachronicle_config.json` and WorldBox Studio's settings editor. values outs
 | `LegendHeroRenown` | 100 | 10–5,000 | or this much renown |
 | `LegendGreatWarDeaths` | 100 | 10–100,000 | dead for a war to count as great |
 | `MaxLegends` | 500 | 50–5,000 | legends kept per world |
-| `ChronicleHudKey` | `F7` | | opens the panel |
+| `ChronicleHudKey` | `F7` | | opens the window (`None`: no key) |
 
 ## what's saved where
 
@@ -80,7 +80,7 @@ in `erachronicle_config.json` and WorldBox Studio's settings editor. values outs
 
 ## works alone? / pairs well with
 
-works completely on its own. to *read* the history comfortably you want **WorldBox Studio**: its History page replays borders and charts population from these files, and Chronicle / Hall of Legends shows the legends (fallen heroes marked †). in the game, the `F7` panel's Hall of Legends window lists the legends too.
+works completely on its own. to *read* the history comfortably you want **WorldBox Studio**: its History page replays borders and charts population from these files, and Chronicle / Hall of Legends shows the legends (fallen heroes marked †). in the game, the Hall of Legends window lists the legends too.
 
 other suite mods write into the Hall of Legends when EraChronicle is installed (by reflection, so they don't need it):
 * **ApexFactions:** a dragon bonding with a kingdom (`dragon_bond`), a protector dragon falling (`dragon_fell`) and a Legendary Ascension (`legendary_ascension`).

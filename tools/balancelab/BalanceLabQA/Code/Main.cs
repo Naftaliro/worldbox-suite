@@ -466,12 +466,123 @@ namespace BalanceLabQA
                     else if (a.call.StartsWith("lab.remove:")) res = Checks.KillAll(a.call.Split(':')[1], true);
                     else if (a.call.StartsWith("lab.power:")) { var p = a.call.Split(':'); res = Checks.UsePower(p[1], p.Length > 2 ? int.Parse(p[2]) : 1); }
                     else if (a.call.StartsWith("lab.ignite:")) { int before = Ignited; Ignite(int.Parse(a.call.Split(':')[1])); res = "ignited=" + (Ignited - before); }
+                    // ui checks: lab.screenshot:<name> (lab_shot_<name>.png next to the results), lab.window:<game window id>, lab.tab:<power tab id>
+                    else if (a.call.StartsWith("lab.screenshot:")) res = Screenshot(a.call.Substring("lab.screenshot:".Length));
+                    else if (a.call.StartsWith("lab.window:")) { ScrollWindow.showWindow(a.call.Substring("lab.window:".Length)); res = "shown"; }
+                    else if (a.call.StartsWith("lab.tab:")) res = ShowTab(a.call.Substring("lab.tab:".Length));
+                    else if (a.call.StartsWith("lab.sprites:")) res = DumpSprites(a.call.Substring("lab.sprites:".Length));
+                    else if (a.call.StartsWith("lab.dumpUi:")) res = DumpUi(a.call.Substring("lab.dumpUi:".Length));
                     else res = Checks.Call(a);
                 }
                 catch (Exception e) { res = "error: " + (e.InnerException ?? e).Message; }
                 if (log == null) { log = new List<Dictionary<string, object>>(); _run["actions"] = log; }
                 log.Add(new Dictionary<string, object> { { "at", Math.Round(_timer, 1) }, { "frame", _frameLog?.Count ?? -1 }, { "call", a.call }, { "arg", a.arg }, { "result", res } });
             }
+        }
+
+        private string Screenshot(string name)
+        {
+            string safe = new string(name.Select(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_').ToArray());
+            string path = Path.Combine(Folder, $"lab_shot_{safe}.png");
+            ScreenCapture.CaptureScreenshot(path);
+            return path;
+        }
+
+        private static string ShowTab(string id)
+        {
+            var buttons = Resources.FindObjectsOfTypeAll<UnityEngine.UI.Button>().Where(b => b != null && b.gameObject.scene.IsValid()).ToList();
+            var hit = buttons.FirstOrDefault(b => b.name == id)
+                ?? buttons.FirstOrDefault(b => b.name.IndexOf(id, StringComparison.OrdinalIgnoreCase) >= 0 && b.GetComponentInParent<PowersTab>() == null);
+            if (hit != null)
+            {
+                PowersTab.showTabFromButton(hit, true);
+                return "shown " + hit.name;
+            }
+            var named = buttons.Where(b => b.name.IndexOf("suite", StringComparison.OrdinalIgnoreCase) >= 0 || b.name.IndexOf("tab", StringComparison.OrdinalIgnoreCase) >= 0)
+                .Select(b => b.name + "<" + (b.transform.parent != null ? b.transform.parent.name : "")).Take(40);
+            return "no tab button " + id + "; buttons: " + string.Join(",", named);
+        }
+
+        // what the game's own windows are made of (sprites, slicing, fonts, canvas scale), for matching their look
+        private string DumpUi(string name)
+        {
+            var sb = new StringBuilder();
+            foreach (var c in Resources.FindObjectsOfTypeAll<Canvas>().Where(c => c != null && c.isRootCanvas && c.gameObject.scene.IsValid() && c.gameObject.activeInHierarchy))
+            {
+                var cs = c.GetComponent<UnityEngine.UI.CanvasScaler>();
+                sb.AppendLine($"CANVAS {c.name} scale={c.scaleFactor:0.###} mode={c.renderMode} scaler={(cs == null ? "-" : $"{cs.uiScaleMode} ref={cs.referenceResolution} match={cs.matchWidthOrHeight} spu={cs.scaleFactor}")} screen={Screen.width}x{Screen.height}");
+            }
+            var win = ScrollWindow.getCurrentWindow();
+            sb.AppendLine("WINDOW " + (win == null ? "none" : win.name));
+            if (win != null) Walk(win.transform, "", 0, sb);
+            foreach (var t in Resources.FindObjectsOfTypeAll<PowersTab>().Where(t => t != null && t.gameObject.scene.IsValid() && t.gameObject.activeInHierarchy).Take(1))
+            {
+                sb.AppendLine("TAB " + t.name);
+                Walk(t.transform, "", 0, sb, 4);
+            }
+            string path = Path.Combine(Folder, $"lab_ui_{name}.txt");
+            File.WriteAllText(path, sb.ToString());
+            return path;
+        }
+
+        // the game's UI sprites whose name matches, listed with their slicing and saved as PNGs (lab_sprite_<name>.png)
+        private string DumpSprites(string pattern)
+        {
+            var rx = new System.Text.RegularExpressions.Regex(pattern, System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var sprites = Resources.FindObjectsOfTypeAll<Sprite>()
+                .Where(s => s != null && s.texture != null && rx.IsMatch(s.name))
+                .GroupBy(s => s.name).Select(g => g.First()).OrderBy(s => s.name).Take(200).ToList();
+            var sb = new StringBuilder();
+            var byTex = new Dictionary<Texture2D, RenderTexture>();
+            var prev = RenderTexture.active;
+            int saved = 0;
+            try
+            {
+                foreach (var s in sprites)
+                {
+                    sb.AppendLine($"{s.name} tex={s.texture.name} rect={s.rect} texRect={s.textureRect} border={s.border} packed={s.packed} rot={s.packingRotation}");
+                    if (!byTex.TryGetValue(s.texture, out var rt))
+                    {
+                        rt = RenderTexture.GetTemporary(s.texture.width, s.texture.height, 0, RenderTextureFormat.ARGB32);
+                        Graphics.Blit(s.texture, rt);
+                        byTex[s.texture] = rt;
+                    }
+                    var r = s.textureRect;
+                    if (r.width < 1 || r.height < 1 || r.width > 1024 || r.height > 1024) continue;
+                    RenderTexture.active = rt;
+                    var t = new Texture2D((int)r.width, (int)r.height, TextureFormat.RGBA32, false);
+                    t.ReadPixels(new Rect(r.x, r.y, r.width, r.height), 0, 0);
+                    t.Apply();
+                    string safe = new string(s.name.Select(c => char.IsLetterOrDigit(c) || c == '-' || c == '_' ? c : '_').ToArray());
+                    File.WriteAllBytes(Path.Combine(Folder, $"lab_sprite_{safe}.png"), t.EncodeToPNG());
+                    UnityEngine.Object.Destroy(t);
+                    saved++;
+                }
+            }
+            finally
+            {
+                RenderTexture.active = prev;
+                foreach (var rt in byTex.Values) RenderTexture.ReleaseTemporary(rt);
+            }
+            File.WriteAllText(Path.Combine(Folder, "lab_sprites.txt"), sb.ToString());
+            return $"{sprites.Count} sprites, {saved} saved";
+        }
+
+        private static void Walk(Transform tr, string prefix, int depth, StringBuilder sb, int maxDepth = 7)
+        {
+            if (tr == null || depth > maxDepth || !tr.gameObject.activeInHierarchy) return;
+            string p = prefix + "/" + tr.name;
+            var rt = tr as RectTransform;
+            string size = rt != null ? $"{rt.rect.width:0}x{rt.rect.height:0}" : "";
+            foreach (var img in tr.GetComponents<UnityEngine.UI.Image>())
+            {
+                var s = img.sprite;
+                sb.AppendLine($"IMG {p} {size} sprite={(s == null ? "-" : s.name)} tex={(s?.texture == null ? "-" : s.texture.name + " " + s.texture.width + "x" + s.texture.height)} rect={(s == null ? "" : s.rect.ToString())} border={(s == null ? "" : s.border.ToString())} ppu={(s == null ? 0 : s.pixelsPerUnit)} type={img.type} color={img.color} mul={img.pixelsPerUnitMultiplier}");
+            }
+            foreach (var tx in tr.GetComponents<UnityEngine.UI.Text>())
+                sb.AppendLine($"TXT {p} {size} font={(tx.font == null ? "-" : tx.font.name)} size={tx.fontSize} style={tx.fontStyle} color={tx.color} best={tx.resizeTextForBestFit}({tx.resizeTextMinSize}-{tx.resizeTextMaxSize}) shadow={tr.GetComponent<UnityEngine.UI.Shadow>() != null} text=\"{(tx.text ?? "").Replace("\n", " ").Substring(0, Math.Min(40, (tx.text ?? "").Length))}\"");
+            if (tr.GetComponent<UnityEngine.UI.Button>() != null) sb.AppendLine($"BTN {p} {size}");
+            for (int i = 0; i < tr.childCount; i++) Walk(tr.GetChild(i), p, depth + 1, sb, maxDepth);
         }
 
         private Dictionary<string, object> ReadChecks(LabRun run)

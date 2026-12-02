@@ -14,7 +14,7 @@ Kingdoms climb through five eras as they grow, and every world keeps its own chr
 
 [h2]Controls[/h2]
 [list]
-[*][b]F7[/b]: EraChronicle panel with the latest era milestones, switches and Record Snapshot Now.
+[*][b]Windows[/b] (buttons on SuiteHub's Suite: Windows tab, or F7): the EraChronicle window with the latest era milestones, switches and Record Snapshot Now, and the Hall of Legends with every legend of the world, newest first, filtered by heroes, kingdoms or great wars.
 [*]Settings (interval, legend thresholds, limits) are in erachronicle_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

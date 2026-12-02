@@ -20,7 +20,7 @@ A world that changes over the centuries. Ice ages, droughts, volcanic eras and v
 
 [h2]Controls[/h2]
 [list]
-[*][b]Alt+L[/b]: LivingWorld panel with the current era, projects and islands, every switch, a climate intensity slider, Advance the Climate, Run a Reclamation Year, and World Rules (Lock Age of Hope, tectonics with speed, width and stop).
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or Alt+L) with the current era, projects and islands, every switch, a climate intensity slider, Advance the Climate, Run a Reclamation Year, and World Rules (Lock Age of Hope, tectonics with speed, width and stop).
 [*]About 60 settings (era lengths and weights, costs, caps, tectonics) are in livingworld_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

@@ -1,6 +1,6 @@
 # the mods, one by one
 
-every mod in worldbox-suite is a separate NeoModLoader mod. each one works on its own; when other suite mods are installed too, a few extras light up (they find each other by name at runtime, so none of them is a hard requirement of another). each page below lists what the mod does in play, its hotkeys and panels, every setting with its default, what it saves and where, which extras appear next to which other mods, and the game methods it patches.
+every mod in worldbox-suite is a separate NeoModLoader mod. each one works on its own; when other suite mods are installed too, a few extras light up (they find each other by name at runtime, so none of them is a hard requirement of another). each page below lists what the mod does in play, its windows (and their keys), every setting with its default, what it saves and where, which extras appear next to which other mods, and the game methods it patches.
 
 | mod | in one line | pack | works alone |
 |---|---|---|---|
@@ -13,14 +13,16 @@ every mod in worldbox-suite is a separate NeoModLoader mod. each one works on it
 | [ApexFactions](ApexFactions.md) | the Warden sentinel species, animal and creature kingdoms, dragons that adopt a kingdom, and the Order of White Mages | core | yes |
 | [WorldRelics](WorldRelics.md) | city walls, citadels, highways, sea bridges, ruins that weather for centuries, and dense cities | core | yes |
 | [LivingWorld](LivingWorld.md) | climate eras that move biomes and fade, kingdoms that reclaim ruined land and build into the sea, tectonic rifts and Pangaea Drift, and Lock Age of Hope | core | yes |
-| [CoopHost](CoopHost.md) | host a browser co-op god console for a friend, with a join PIN | core | yes |
+| [CoopHost](CoopHost.md) | friends join your world from their WorldBox Studio with every god power, as far as you allow them | core | yes |
 | [ModernAge](ModernAge.md) | opt-in firearms expansion: 3 tech tiers from muskets to jets, with counters for each | optional expansion | yes |
 
 **core** mods are the classic medieval pack (no firearms). **ModernAge** lives in `expansions/` and is off unless you turn it on.
 
 all of them need [NeoModLoader](https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469). to see every extra, install the whole pack; [WorldBox Studio](../../README.md) does that in one click.
 
-## hotkeys at a glance
+## windows at a glance
+
+with SuiteHub, every window is a button on the **Suite: Windows** tab of the power bar, so you never need a key. the keys are there for people who like them (each is a setting; `None` turns it off), and without SuiteHub they're how you open a mod's window.
 
 | key | opens | mod |
 |---|---|---|
@@ -41,7 +43,7 @@ all of them need [NeoModLoader](https://steamcommunity.com/sharedfiles/filedetai
 | `Alt+C` | CoopHost | CoopHost |
 | `Alt+M` | ModernAge | ModernAge |
 
-no two suite mods share a key. ApexFactions moved off `F12` (Steam's default screenshot key) to `Alt+A` in 1.2. SuiteHub's `F2`–`F5` became settings in 1.2; WorldRelics (`Alt+R`), CoopHost (`Alt+C`) and ModernAge (`Alt+M`) are still fixed.
+no two suite mods share a key. ApexFactions moved off `F12` (Steam's default screenshot key) to `Alt+A` in 1.2. every key is a setting since 1.2.3 (WorldRelics, CoopHost and ModernAge were fixed before). `F6` (photo mode) and WorldBox TV's `Alt+T` / `Alt+N` are actions, not windows, so they stay keys.
 
 since 1.2 every mod keeps your settings (and EraChronicle its chronicles, LinkedContinents its portal queue) in WorldBox's data folder, `mods_config/<mod id>/` next to your saves, not in the mod folder, so Workshop updates and reinstalls never touch them. each page's *what's saved where* has the details.
 

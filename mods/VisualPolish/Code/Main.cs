@@ -131,6 +131,9 @@ namespace VisualPolish
             SyncRunners();
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showPanel;
+
         public bool GetState(string key)
         {
             if (Settings == null) return false;
@@ -376,7 +379,7 @@ namespace VisualPolish
         {
             if (!_showPanel || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941204, _windowRect, DrawWindow, "VisualPolish (F9)", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941204, _windowRect, DrawWindow, "VisualPolish", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949003);
         }
 
@@ -409,7 +412,7 @@ namespace VisualPolish
             }
 
             GameUiStyle.Subtle(
-                "Lock Age of Hope moved to LivingWorld (Alt+L).",
+                "Lock Age of Hope moved to LivingWorld.",
                 "Lock Age of Hope|It changes the world (its age and the age clock), not just how it looks, so since 1.2 it's a LivingWorld world rule. Your setting was carried over.");
 
             if (GameUiStyle.ToggleButton(

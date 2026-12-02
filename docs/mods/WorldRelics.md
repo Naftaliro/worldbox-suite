@@ -1,6 +1,6 @@
 # WorldRelics
 
-**core pack · works on its own · hotkey `Alt+R`**
+**core pack · works on its own · window: Suite: Windows tab or `Alt+R`**
 
 WorldRelics leaves marks on the land. prosperous cities wall themselves in, capitals grow fortified citadels, major cities are joined by wide paved highways, friendly coasts get stone bridges across narrow straits, and when a fortified city falls, its walls slowly crack, grow moss and go wild over the centuries. it also has an optional **Dense Cities** mode. (its tectonic events moved to LivingWorld in 1.2.)
 
@@ -30,9 +30,9 @@ tightens building footprints, gives homes and halls more room (up to 2.5x on man
 ### tectonics moved to LivingWorld
 Pangaea Drift, the Empire-Safe Tectonic Rift and rare natural rifts moved to [LivingWorld](LivingWorld.md) in 1.2 (terrain that changes over time is its job). LivingWorld carries your three tectonic settings over once. WorldRelics' panel says where they went (with a button that opens LivingWorld's panel), and its old `TriggerPangaeaDrift` / `TriggerTectonicRift` / `ToggleTectonicSpeed` / `ToggleNaturalTectonics` methods hand the call to LivingWorld, or answer that it needs LivingWorld when it isn't installed.
 
-## hotkeys & panels
+## windows & keys
 
-`Alt+R` opens the **WorldRelics panel**: built counts (wall tiles, bridges, highways, citadels, ruin sites), switches for dense cities, highways, citadels, walls, bridges and ruin decay, buttons to build highways & citadels, walls and bridges right now, **Age Ruins +60 Years**, a note pointing to LivingWorld's tectonics, and the ruin list. change the key with `PanelKey` (pressed together with Alt).
+the **WorldRelics window** opens from **Suite: Windows → WorldRelics: Walls & Ruins** (with SuiteHub), or with `Alt+R` if you like keys: built counts (wall tiles, bridges, highways, citadels, ruin sites), switches for dense cities, highways, citadels, walls, bridges and ruin decay, buttons to build highways & citadels, walls and bridges right now, **Age Ruins +60 Years**, a note pointing to LivingWorld's tectonics, and the ruin list. the key is `PanelKey` (pressed together with Alt; `None` turns it off).
 
 ## suite bar buttons (with SuiteHub)
 

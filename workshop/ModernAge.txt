@@ -16,7 +16,7 @@ The optional firearms expansion for worldbox-suite. Kingdoms climb three tech ti
 
 [h2]Controls[/h2]
 [list]
-[*][b]Alt+M[/b]: ModernAge panel with stats, Auto Tech and radar ring switches, sandbox buttons (advance the biggest kingdom a tier, deploy an armored column, scramble an air wing) and each kingdom's tier and government.
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or Alt+M) with stats, Auto Tech and radar ring switches, sandbox buttons (advance the biggest kingdom a tier, deploy an armored column, scramble an air wing) and each kingdom's tier and government.
 [*]Settings (tier thresholds, counter multipliers, radar range) are in modernage_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 

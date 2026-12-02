@@ -143,7 +143,7 @@ right place, kept separate for good reason.
 no two suite mods share a key. `F2`–`F12`, `Alt+T/N/R/L/C/M` are each used once.
 
 * `F12` (ApexFactions) is Steam's default screenshot key, so opening the panel also takes a screenshot. moving it to `Alt+A` would match the other Alt keys. cost: one default. **before publication** (changing a default later doesn't reach existing configs).
-* four mods hard-code their keys: SuiteHub (`F2`–`F5`), WorldRelics (`Alt+R`), CoopHost (`Alt+C`), ModernAge (`Alt+M`). the rest read a `KeyCode` from their config. making these four configurable is a few lines each and helps anyone running other Workshop mods that grab F-keys. **before publication if cheap, otherwise soon after.**
+* every key is a setting since 1.2.3 (SuiteHub's since 1.2), and with SuiteHub every window is a button on the **Suite: Windows** tab, so keys are optional. **done.**
 * WorldBox TV ignores `Alt` combinations when deciding whether you touched the controls, so opening any suite `Alt` panel doesn't pause it. intended.
 
 ## Harmony patches on the same game methods

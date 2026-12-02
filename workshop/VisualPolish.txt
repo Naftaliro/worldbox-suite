@@ -18,7 +18,7 @@ Buildings and units stay sharp further out, you can zoom in closer, neighbouring
 
 [h2]Controls[/h2]
 [list]
-[*][b]F9[/b]: VisualPolish panel (all switches, sliders and TV options). Changes save automatically.
+[*][b]Window[/b] (button on SuiteHub's Suite: Windows tab, or F9) (all switches, sliders and TV options). Changes save automatically.
 [*][b]F6[/b]: photo mode.
 [*][b]Alt+T[/b]: WorldBox TV on/off. [b]Alt+N[/b]: next shot.
 [*]All keys can be changed in visualpolish_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.

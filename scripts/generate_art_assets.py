@@ -4742,6 +4742,87 @@ def render_contact_sheet(
     out_path.write_bytes(sheet.to_png_bytes())
 
 
+
+def make_btn_windows() -> Canvas:
+    """Suite: Windows tab: two framed wooden game windows, the front one with a gold title bar and a grid of buttons."""
+    c = Canvas(32, 32)
+
+    # Back window (offset up-right), parchment body with a dimmer bar
+    c.fill_rect(10, 3, 29, 20, BRN_1)
+    c.fill_rect(11, 4, 28, 19, BRN_2)
+    c.fill_rect(11, 4, 28, 7, GOLD_1)
+    c.hline(11, 28, 4, GOLD_2)
+    c.fill_rect(12, 9, 27, 18, PAR_1)
+    c.hline(14, 25, 11, PAR_0)
+    c.hline(14, 22, 14, PAR_0)
+    c.px(27, 5, RED_2)
+    c.add_outline(OUTLINE_WARM)
+
+    front = Canvas(32, 32)
+    # Front window: wood frame, gold title bar with red close dot, dark inner panel
+    front.fill_rect(2, 10, 22, 29, BRN_1)
+    front.fill_rect(3, 11, 21, 28, BRN_2)
+    front.fill_rect(3, 11, 21, 14, GOLD_2)
+    front.hline(3, 21, 11, GOLD_4)
+    front.hline(3, 21, 12, GOLD_3)
+    front.hline(3, 21, 14, GOLD_1)
+    front.fill_rect(19, 12, 20, 13, RED_2)
+    front.px(19, 12, RED_3)
+    front.fill_rect(4, 15, 20, 27, OBS_1)
+    # 2x2 grid of little buttons (green, blue, violet, red), each with a highlight
+    for (x0, y0, base, hi) in ((5, 16, GRN_2, GRN_4), (13, 16, BLU_2, BLU_4), (5, 22, VIO_2, VIO_4), (13, 22, RED_2, RED_4)):
+        front.fill_rect(x0, y0, x0 + 6, y0 + 4, base)
+        front.hline(x0, x0 + 6, y0, hi)
+        front.hline(x0, x0 + 6, y0 + 4, OBS_0)
+    front.add_outline(OUTLINE_WARM)
+    c.blit(front)
+    return c
+
+
+def make_btn_legends() -> Canvas:
+    """Hall of Legends: golden laurel wreath around a starred medal on a crimson ribbon."""
+    c = Canvas(32, 32)
+
+    # Crimson ribbon tails hanging below
+    c.poly([(11, 21), (15, 21), (13, 30), (11, 28), (9, 30)], RED_1)
+    c.poly([(17, 21), (21, 21), (23, 30), (21, 28), (19, 30)], RED_1)
+    c.line(12, 22, 11, 27, RED_2)
+    c.line(20, 22, 21, 27, RED_2)
+
+    # Laurel wreath: green leaves up both sides, open at the top, alternating outer and inner
+    cx, cy, r = 16.0, 15.5, 11.0
+    for start, end in ((112, 262), (-82, 68)):
+        for ang in range(start, end + 1, 4):
+            a = math.radians(ang)
+            c.px(int(round(cx + (r - 1.0) * math.cos(a))), int(round(cy - (r - 1.0) * math.sin(a))), GRN_0)
+        for i, ang in enumerate(range(start + 6, end, 18)):
+            a = math.radians(ang)
+            off = 1.2 if i % 2 == 0 else -1.2
+            x = cx + (r + off) * math.cos(a)
+            y = cy - (r + off) * math.sin(a)
+            c.ellipse(x, y, 1.9, 1.9, GRN_2 if i % 2 == 0 else GRN_1)
+            c.px(int(round(x - 0.6)), int(round(y - 0.6)), GRN_4 if i % 2 == 0 else GRN_3)
+    c.add_outline(OUTLINE_WARM)
+
+    medal = Canvas(32, 32)
+    medal.circle(16, 15, 6.5, GOLD_1)
+    medal.circle(16, 15, 5.5, GOLD_2)
+    medal.circle(15.5, 14.5, 4.2, GOLD_3)
+    # five-point star
+    pts = []
+    for k in range(10):
+        rad = 4.2 if k % 2 == 0 else 1.8
+        a = math.radians(-90 + k * 36)
+        pts.append((16 + rad * math.cos(a), 15.2 + rad * math.sin(a)))
+    medal.poly(pts, RED_2)
+    medal.px(16, 13, RED_3)
+    medal.px(15, 14, RED_3)
+    medal.px(13, 12, GOLD_4)
+    medal.add_outline(OUTLINE_WARM)
+    c.blit(medal)
+    return c
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Generate WorldBox Suite pixel-art sprites and icons.")
     parser.add_argument("--sheet", type=Path, default=DEFAULT_SHEET_PATH, help="Output path for icon contact sheet.")
@@ -4804,6 +4885,8 @@ def main() -> None:
         ("btn_living_world", make_btn_living_world()),
         ("btn_world_tv", make_btn_world_tv()),
         ("btn_bless_dragon", make_btn_bless_dragon()),
+        ("btn_windows", make_btn_windows()),
+        ("btn_legends", make_btn_legends()),
     ]
 
     for name, img in wardens + warden_anims:

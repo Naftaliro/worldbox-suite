@@ -14,7 +14,7 @@ namespace WorldRelics
     internal static class TectonicsMoved
     {
         internal const string NeedsLivingWorld =
-            "Tectonics (Pangaea Drift, Tectonic Rift) moved to LivingWorld in 1.2. Install or turn on LivingWorld to use them (Alt+L).";
+            "Tectonics (Pangaea Drift, Tectonic Rift) moved to LivingWorld in 1.2. Install or turn on LivingWorld to use them.";
 
         private static Type _type;
         private static float _retryAt = -1f;

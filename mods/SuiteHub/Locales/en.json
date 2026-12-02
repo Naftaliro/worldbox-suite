@@ -3,6 +3,68 @@
   "tab_suite_powers_desc": "Drop brushes and 1-click god actions from the suite mods you have installed: Wardens, Wolfkin, dragons, war heroes, mercenaries, spies, highways, citadels, tectonics and multi-continent worlds.",
   "tab_suite_rules": "Suite: Rules",
   "tab_suite_rules_desc": "{count} master switches, one for each big system of the suite mods you have installed (performance, visuals, the war ticker, warfare, creature kingdoms, cities, the living world and co-op).",
+  "tab_suite_windows": "Suite: Windows",
+  "tab_suite_windows_desc": "Every suite mod's window, one button each. Click to open, click again (or the window's X) to close; a lit button means its window is open.",
+
+  "suite_win_hub": "Suite Hub",
+  "suite_win_hub_description": "The suite's quick panel: update status, the war tools and a list of every mod's window.",
+  "suite_win_hub_tip": "Opens a window",
+
+  "suite_win_war_monitor": "War & Diplomacy Monitor",
+  "suite_win_war_monitor_description": "Every active war with its reasons, casualties, opinion drivers and kingdom relations, with Jump and Force Peace.",
+  "suite_win_war_monitor_tip": "Opens a window",
+
+  "suite_win_war_ticker": "Live War Ticker",
+  "suite_win_war_ticker_description": "A small feed in the top-right corner with the wars going on right now and a Go button for each. Shows only while there are wars.",
+  "suite_win_war_ticker_tip": "Shows or hides the feed",
+
+  "suite_win_world_builder": "Multi-Continent World Builder",
+  "suite_win_world_builder_description": "Make a new world of several continents with the size, biomes and oceans you pick.",
+  "suite_win_world_builder_tip": "Opens a window",
+
+  "suite_win_corescale": "CoreScale: Performance",
+  "suite_win_corescale_description": "Frame rate, Turbo Mode, Auto Speed, the population guard and every performance setting.",
+  "suite_win_corescale_tip": "Opens a window",
+
+  "suite_win_visualpolish": "VisualPolish",
+  "suite_win_visualpolish_description": "Lighting, Always Day, kingdom colors and borders, HD zoom, photo mode and WorldBox TV.",
+  "suite_win_visualpolish_tip": "Opens a window",
+
+  "suite_win_apex": "ApexFactions: Species",
+  "suite_win_apex_description": "The Species Kingdom Manager: which of the 30 animal species found kingdoms, Sentinel Wardens and Snake Mode.",
+  "suite_win_apex_tip": "Opens a window",
+
+  "suite_win_warfare": "GrandWarfare: War Room",
+  "suite_win_warfare_description": "Naval combat, supply, defense pacts, spies, governments and divine interventions.",
+  "suite_win_warfare_tip": "Opens a window",
+
+  "suite_win_relics": "WorldRelics: Walls & Ruins",
+  "suite_win_relics_description": "City walls, sea bridges, highways, citadels, denser cities and the ruins of fallen cities with Go buttons.",
+  "suite_win_relics_tip": "Opens a window",
+
+  "suite_win_living": "LivingWorld: Climate",
+  "suite_win_living_description": "Climate eras, nature taking land back, artificial islands, tectonics and Lock Age of Hope.",
+  "suite_win_living_tip": "Opens a window",
+
+  "suite_win_linked": "LinkedContinents: Portal",
+  "suite_win_linked_description": "Send expeditions to your other worlds and see who's waiting to arrive.",
+  "suite_win_linked_tip": "Opens a window",
+
+  "suite_win_coop": "CoopHost: Co-op",
+  "suite_win_coop_description": "Who's in your world, hosting on or off (through WorldBox Studio) and what your guests did lately.",
+  "suite_win_coop_tip": "Opens a window",
+
+  "suite_win_modern": "ModernAge",
+  "suite_win_modern_description": "Kingdoms' ages from medieval to modern, governments, trade and their vehicles.",
+  "suite_win_modern_tip": "Opens a window",
+
+  "suite_win_chronicle": "EraChronicle",
+  "suite_win_chronicle_description": "The world's eras and its recent history, snapshots and the chronicle settings.",
+  "suite_win_chronicle_tip": "Opens a window",
+
+  "suite_win_legends": "Hall of Legends",
+  "suite_win_legends_description": "Every legend of this world, newest first: heroes, kingdoms, great wars and the rest.",
+  "suite_win_legends_tip": "Opens a window",
 
   "suite_drop_wardens": "Drop Sentinel Wardens",
   "suite_drop_wardens_description": "Click anywhere on land to drop Sentinel Warden settlers who follow the peaceful Sleeping Giant doctrine (never start wars, 3-strikes grudge retaliation).",
@@ -16,17 +78,11 @@
   "suite_bless_dragon_description": "Click near a wild dragon to bond it with the nearest kingdom as its protector. It defends that kingdom, never burns it, and the kingdom mourns when it falls.",
   "suite_bless_dragon_tip": "Click near a dragon",
 
-  "suite_open_species": "Species Kingdom Manager",
-  "suite_open_species_description": "Open the ApexFactions panel to configure all 30 animal species, Sentinel Wardens, and Snake Mode.",
-  "suite_open_species_tip": "Hotkey: Alt+A",
 
   "suite_awaken_animals": "Awaken All Wild Animals",
   "suite_awaken_animals_description": "Instantly grant sapience to all eligible wild animal subspecies across the entire map.",
   "suite_awaken_animals_tip": "Instant action",
 
-  "suite_open_war_monitor": "War & Diplomacy Monitor",
-  "suite_open_war_monitor_description": "Inspect active wars, war causes, top diplomatic opinion drivers, relations matrix, and Force Peace controls.",
-  "suite_open_war_monitor_tip": "Hotkey: F4",
 
   "suite_armory_blessing": "Armory Blessing",
   "suite_armory_blessing_description": "Click on a city or army to outfit nearby soldiers with high-tier forged weapons and armor.",
@@ -134,7 +190,7 @@
 
   "suite_tog_war_ticker": "Live War Ticker",
   "suite_tog_war_ticker_description": "Show a compact, collapsible top-right war feed with causes, casualties, and 1-click Go jump buttons whenever wars are active.",
-  "suite_tog_war_ticker_tip": "Click to toggle · Hotkey: F3",
+  "suite_tog_war_ticker_tip": "Click to toggle",
 
   "suite_tog_warfare_suite": "Warfare, Espionage & Alliance Trade",
   "suite_tog_warfare_suite_description": "Master toggle for naval broadsides, coastal bombardment, blockades, supply lines, defense pacts, espionage, and alliance trade. Fine controls in F10.",

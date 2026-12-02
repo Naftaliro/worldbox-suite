@@ -1,12 +1,12 @@
 # SuiteHub
 
-**core pack · works on its own (but is most useful with the others) · hotkeys `F2`–`F5`**
+**core pack · works on its own (but is most useful with the others) · its windows are on the Suite: Windows tab (or `F2`–`F5`)**
 
-SuiteHub is the front door for the whole pack. it adds two tabs to WorldBox's own bottom power bar, **Suite: Powers** and **Suite: Rules**, with 32x32 pixel-art icons and the game's own tooltips, so you can drop Wardens, bless a dragon, send a spy or start an ice age without opening a single panel. it also has a few things of its own: a **Live War Ticker**, a **War & Diplomacy Monitor** with war causes and casualties, **Jump to Active Battle**, and the in-game **Multi-Continent World Builder**.
+SuiteHub is the front door for the whole pack. it adds three tabs to WorldBox's own bottom power bar, **Suite: Powers**, **Suite: Rules** and **Suite: Windows**, with 32x32 pixel-art icons and the game's own tooltips, so you can drop Wardens, bless a dragon, send a spy or start an ice age without opening a single panel. it also has a few things of its own: a **Live War Ticker**, a **War & Diplomacy Monitor** with war causes and casualties, **Jump to Active Battle**, and the in-game **Multi-Continent World Builder**.
 
 ## what it does
 
-### the two power-bar tabs
+### the power-bar tabs
 the tabs appear about a second and a half after a world first opens. every button calls into the mod that owns the feature, and since 1.2 **a mod's buttons and switches only appear when that mod is loaded**: with SuiteHub alone you get its own tools (War Monitor, Jump to Battle, the world builder, the war ticker) instead of a bar of dead buttons. a button that's somehow clicked without its mod says which mod it needs. the tectonic buttons are the one exception: they show with LivingWorld (their owner since 1.2) or with WorldRelics (their old owner), and without LivingWorld they say that tectonics moved there.
 
 **Suite: Powers** (click on the map, or one-click actions):
@@ -16,10 +16,8 @@ the tabs appear about a second and a half after a world first opens. every butto
 | factions | Drop Sentinel Wardens (brush) | ApexFactions |
 | | Drop Wolfkin Settlers (brush) | ApexFactions |
 | | Bless Dragon (brush) | ApexFactions |
-| | Species Kingdom Manager (opens `Alt+A`) | ApexFactions |
 | | Awaken All Wild Animals | ApexFactions |
-| war | War & Diplomacy Monitor (opens `F4`) | SuiteHub |
-| | Armory Blessing (brush) | GrandWarfare |
+| war | Armory Blessing (brush) | GrandWarfare |
 | | Anoint War Hero (brush) | GrandWarfare |
 | | Royal Dynasty Blessing (brush) | GrandWarfare |
 | | Deploy Mercenary Company (brush) | GrandWarfare |
@@ -54,15 +52,33 @@ the tabs appear about a second and a half after a world first opens. every butto
 | Living Kingdoms | creature kingdoms | ApexFactions |
 | Dense Cities & Imperial Infrastructure | dense cities, walls, bridges, highways, citadels | WorldRelics |
 | Living World (Climate & Reclamation) | climate, land and sea reclamation, islands | LivingWorld |
-| Co-Op God Console Host | the co-op server | CoopHost |
+| Co-op (hosted from Studio) | asks WorldBox Studio to start or stop hosting | CoopHost |
 | ModernAge Auto Tech | automatic tech tiers | ModernAge |
+
+**Suite: Windows** (every suite window, one button each; click again or use the window's X to close; an open window's button wears the game's yellow selected frame):
+
+| group | button | needs |
+|---|---|---|
+| suite | Suite Hub, War & Diplomacy Monitor, Live War Ticker, Multi-Continent World Builder | SuiteHub |
+| mods | CoreScale: Performance | CoreScale |
+| | VisualPolish | VisualPolish |
+| | ApexFactions: Species | ApexFactions |
+| | GrandWarfare: War Room | GrandWarfare |
+| | WorldRelics: Walls & Ruins | WorldRelics |
+| | LivingWorld: Climate | LivingWorld |
+| | LinkedContinents: Portal | LinkedContinents |
+| | CoopHost: Co-op | CoopHost |
+| | ModernAge | ModernAge |
+| history | EraChronicle, Hall of Legends | EraChronicle |
+
+new in 1.2.3: every suite mod's windows are drawn in the game's own look (its stone window frame, buttons, tooltip and font, read from the running game) at the game's window size. before it, the windows opened with keys (`F2`–`F11`, `Alt+` letters). the keys still work, but you don't need them, and window titles no longer name them. the Species Kingdom Manager and War & Diplomacy Monitor buttons moved from Suite: Powers to this tab.
 
 each feature's details are in that mod's own page.
 
-### live war ticker (`F3`)
-a compact feed in the top-right corner, shown whenever wars are going on: each war's sides, its cause and its dead, with a **Go** button that jumps the camera to the fighting. it collapses to a small "Wars: N" box, lists a handful of wars and points to `F4` for the rest, and hides with the game's interface (`F6` photo mode).
+### live war ticker
+a compact feed in the top-right corner, shown whenever wars are going on: each war's sides, its cause and its dead, with a **Go** button that jumps the camera to the fighting. it collapses to a small "Wars: N" box, lists a handful of wars and points to the War & Diplomacy Monitor for the rest, and hides with the game's interface (`F6` photo mode).
 
-### war & diplomacy monitor (`F4`)
+### war & diplomacy monitor
 * **Wars & Battles:** every active war with its length, dead, cause, who started it, each side's population, warriors and dead, the top opinion drivers between them, **Jump** and **Force Peace** (a white peace). below that, live battle hotspots with **Go** buttons.
 * **Relations Matrix:** the biggest kingdoms with **Find** buttons and how each one stands with the others (opinion score, war status, the biggest reasons), on hover.
 * war causes come from the game, plus ApexFactions (Warden retaliations, species doctrines) and GrandWarfare (caught spies) when installed. a war where a GrandWarfare defense pact pulled allies in is marked.
@@ -70,7 +86,7 @@ a compact feed in the top-right corner, shown whenever wars are going on: each w
 ### jump to active battle
 SuiteHub quietly notes where kingdoms are hitting each other (clusters within 18 tiles, forgotten after 16 seconds). **Jump to Active Battle** goes to the most recent clash, or to an active war if there's none.
 
-### multi-continent world builder (`F2`)
+### multi-continent world builder
 builds a new world right in the game:
 * **size:** Twin Standard (8x4 chunks), Twin Wide (10x4), Continental Wide (12x6), Colossal Square (12x12), Mega Twin (16x8), Continental Square (16x16), Ultra Twin (20x10).
 * **layout:** twin continents east/west, four quadrants, north/south divide, or super archipelago.
@@ -78,16 +94,12 @@ builds a new world right in the game:
 * **ocean divide width** (6%–30%), **stepping-stone islands** in the divide, and **seed starting settlers** (12 humans on each continent).
 * generating **replaces the current world**, so it asks for a second click within 5 seconds (from the panel and from the power-bar button). it runs through the game's own new-map steps, with SuiteHub painting the continents.
 
-### the hub (`F5`)
+### the hub
 an optional panel with switches for the monitor, ticker and builder, and one button per suite mod that opens its own panel. it also notes that updates are handled by WorldBox Studio.
 
-## hotkeys & panels
+## windows & keys
 
-* `F2`: Multi-Continent World Builder
-* `F3`: Live War Ticker on/off
-* `F4`: War & Diplomacy Monitor
-* `F5`: the hub
-* all four are settings since 1.2 (`HubKey`, `WarMonitorKey`, `WarTickerKey`, `WorldBuilderKey`; `None` turns one off).
+all four are on the **Suite: Windows** tab. if you like keys: `F2` world builder, `F3` war ticker on/off, `F4` War & Diplomacy Monitor, `F5` the hub. each is a setting (`HubKey`, `WarMonitorKey`, `WarTickerKey`, `WorldBuilderKey`; `None` turns one off).
 
 ## settings
 

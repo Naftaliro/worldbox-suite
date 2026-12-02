@@ -48,7 +48,6 @@ namespace SuiteHub
                 Sprite iconWarTicker      = LoadButtonSprite(Path.Combine(resDir, "btn_war_ticker.png")) ?? iconWar;
                 Sprite iconWorldTv        = LoadButtonSprite(Path.Combine(resDir, "btn_world_tv.png")) ?? iconHdZoom;
                 Sprite iconDispatchSpy    = LoadButtonSprite(Path.Combine(resDir, "btn_dispatch_spy.png")) ?? iconWar;
-                Sprite iconSpeciesPanel   = LoadButtonSprite(Path.Combine(resDir, "btn_species_panel.png")) ?? iconApex;
                 Sprite iconChron          = LoadButtonSprite(Path.Combine(resDir, "btn_chronicle.png")) ?? tabIcon;
                 Sprite iconRelics         = LoadButtonSprite(Path.Combine(resDir, "btn_relics.png")) ?? tabIcon;
                 Sprite iconHighways       = LoadButtonSprite(Path.Combine(resDir, "btn_highways_citadels.png")) ?? iconRelics;
@@ -133,17 +132,11 @@ namespace SuiteHub
                             return true;
                         });
 
-                        AddAction(powersTab, "p_factions", "suite_open_species", iconSpeciesPanel,
-                            () => Main.Instance?.ToggleCompanionHud("ApexFactions.Main"));
-
                         AddAction(powersTab, "p_factions", "suite_awaken_animals", iconAnimalKingdoms,
                             () => Main.ShowToast(Main.InvokeCompanionAction("ApexFactions.Main", "AwakenAllAnimals")));
                     }
 
                     // Group 2: Warfare, Heroes & Mercenaries
-                    AddAction(powersTab, "p_war", "suite_open_war_monitor", iconWar,
-                        () => Main.Instance?.ToggleWarMatrix());
-
                     if (hasWarfare)
                     {
                         AddDropPower(powersTab, "p_war", "suite_armory_blessing", iconArmoryBlessing, (tile, _) =>
@@ -386,12 +379,159 @@ namespace SuiteHub
                     ApplyRulesDescription(_toggleCount);
                 }
 
+                RegisterWindowsTab(resDir, tabIcon);
+
                 _initialized = true;
-                Debug.Log("[SuiteHub] Registered native WorldBox Suite: Powers and Suite: Rules bottom tabs.");
+                Debug.Log($"[SuiteHub] Registered native Suite: Powers, Suite: Rules and Suite: Windows ({WindowButtons.Count} windows) bottom tabs.");
             }
             catch (Exception e)
             {
                 Debug.LogWarning($"[SuiteHub] Bottom-bar registration deferred or skipped: {e.Message}");
+            }
+        }
+
+        // =========================================================================
+        // TAB 3: SUITE WINDOWS (every suite window as a button, instead of a hotkey)
+        // =========================================================================
+        private sealed class WindowButton
+        {
+            public PowerButton Button;
+            public Func<bool> IsOpen;
+            public Image Background;
+            public Sprite Normal;
+        }
+
+        private struct WindowDef
+        {
+            public string Type; // the mod's main type, null for SuiteHub's own windows
+            public string Id;
+            public Sprite Icon;
+            public Action Toggle;
+            public Func<bool> IsOpen;
+        }
+
+        private static readonly List<WindowButton> WindowButtons = new List<WindowButton>();
+        private static float _windowTintTimer;
+        private static readonly Color OpenTint = new Color(0.62f, 1.00f, 0.66f, 1.00f);
+        private static Sprite _selectedFrame;
+
+        private static void RegisterWindowsTab(string resDir, Sprite fallback)
+        {
+            Sprite Icon(string name) => LoadButtonSprite(Path.Combine(resDir, name + ".png")) ?? fallback;
+
+            PowersTab tab = TabManager.CreateTab("worldbox_suite_windows", "tab_suite_windows", "tab_suite_windows_desc", Icon("btn_windows"));
+            if (tab == null) return;
+
+            // an open window's button gets the game's own selected-power frame (yellow)
+            _selectedFrame = null;
+            foreach (Sprite sp in Resources.FindObjectsOfTypeAll<Sprite>())
+            {
+                if (sp != null && sp.name == "buttonSelected") { _selectedFrame = sp; break; }
+            }
+
+            var suite = new List<WindowDef>
+            {
+                Own("suite_win_hub", Icon("btn_hub"), () => Main.Instance?.ToggleHub(), () => Main.Instance != null && Main.Instance.HubOpen),
+                Own("suite_win_war_monitor", Icon("btn_war_matrix"), () => Main.Instance?.ToggleWarMatrix(), () => Main.Instance != null && Main.Instance.WarMonitorOpen),
+                Own("suite_win_war_ticker", Icon("btn_war_ticker"), () => Main.ShowToast(Main.Instance?.ToggleWarTicker()), () => WarTickerOverlay.Visible),
+                Own("suite_win_world_builder", Icon("btn_world_builder"), () => Main.Instance?.ToggleWorldBuilder(), () => Main.Instance != null && Main.Instance.WorldBuilderOpen),
+            };
+            var mods = new List<WindowDef>
+            {
+                Companion("CoreScale.Main", "suite_win_corescale", Icon("btn_scale")),
+                Companion("VisualPolish.Main", "suite_win_visualpolish", Icon("btn_visual")),
+                Companion("ApexFactions.Main", "suite_win_apex", Icon("btn_species_panel")),
+                Companion("GrandWarfare.Main", "suite_win_warfare", Icon("btn_warfare_suite")),
+                Companion("WorldRelics.Main", "suite_win_relics", Icon("btn_relics")),
+                Companion("LivingWorld.Main", "suite_win_living", Icon("btn_living_world")),
+                Companion("LinkedContinents.Main", "suite_win_linked", Icon("btn_portal")),
+                Companion("CoopHost.Main", "suite_win_coop", Icon("btn_coop")),
+                Companion("ModernAge.Main", "suite_win_modern", Icon("btn_modern")),
+            };
+            var history = new List<WindowDef>
+            {
+                Companion("EraChronicle.Main", "suite_win_chronicle", Icon("btn_chronicle")),
+                new WindowDef
+                {
+                    Type = "EraChronicle.Main", Id = "suite_win_legends", Icon = Icon("btn_legends"),
+                    Toggle = () => Main.InvokeCompanionAction("EraChronicle.Main", "ToggleLegends"),
+                    IsOpen = () => Main.GetCompanionFlag("EraChronicle.Main", "LegendsOpen"),
+                },
+            };
+
+            // a mod's buttons only appear when it's loaded
+            mods = mods.FindAll(w => Main.IsCompanionLoaded(w.Type));
+            history = history.FindAll(w => Main.IsCompanionLoaded(w.Type));
+
+            var groups = new List<string> { "w_suite" };
+            if (mods.Count > 0) groups.Add("w_mods");
+            if (history.Count > 0) groups.Add("w_history");
+            tab.SetLayout(groups);
+
+            WindowButtons.Clear();
+            foreach (var w in suite) AddWindowButton(tab, "w_suite", w);
+            foreach (var w in mods) AddWindowButton(tab, "w_mods", w);
+            foreach (var w in history) AddWindowButton(tab, "w_history", w);
+            tab.UpdateLayout();
+        }
+
+        private static WindowDef Own(string id, Sprite icon, Action toggle, Func<bool> isOpen) =>
+            new WindowDef { Type = null, Id = id, Icon = icon, Toggle = toggle, IsOpen = isOpen };
+
+        private static WindowDef Companion(string type, string id, Sprite icon) =>
+            new WindowDef
+            {
+                Type = type, Id = id, Icon = icon,
+                Toggle = () => Main.Instance?.ToggleCompanionHud(type),
+                IsOpen = () => Main.GetCompanionFlag(type, "PanelOpen"),
+            };
+
+        private static void AddWindowButton(PowersTab tab, string group, WindowDef def)
+        {
+            var entry = new WindowButton { IsOpen = def.IsOpen };
+            PowerButton btn = PowerButtonCreator.CreateSimpleButton(def.Id, () =>
+            {
+                def.Toggle?.Invoke();
+                TintWindowButton(entry);
+            }, def.Icon);
+            if (btn == null) return;
+            WireNativeTooltip(btn, def.Id);
+            tab.AddPowerButton(group, btn);
+            entry.Button = btn;
+            entry.Background = btn.GetComponent<Image>();
+            entry.Normal = entry.Background != null ? entry.Background.sprite : null;
+            WindowButtons.Add(entry);
+            TintWindowButton(entry);
+        }
+
+        /// <summary>Buttons light up while their window is open (a window can also close from its own X).</summary>
+        public static void TickWindowButtons()
+        {
+            if (WindowButtons.Count == 0) return;
+            _windowTintTimer += Time.unscaledDeltaTime;
+            if (_windowTintTimer < 0.4f) return;
+            _windowTintTimer = 0f;
+            foreach (var w in WindowButtons)
+            {
+                if (w.Button == null || !w.Button.gameObject.activeInHierarchy) continue;
+                TintWindowButton(w);
+            }
+        }
+
+        private static void TintWindowButton(WindowButton w)
+        {
+            if (w?.Button == null || w.Button.icon == null) return;
+            bool open;
+            try { open = w.IsOpen != null && w.IsOpen(); } catch { open = false; }
+            if (_selectedFrame != null && w.Background != null && w.Normal != null)
+            {
+                Sprite want = open ? _selectedFrame : w.Normal;
+                if (w.Background.sprite != want) w.Background.sprite = want;
+                w.Button.icon.color = Color.white;
+            }
+            else
+            {
+                w.Button.icon.color = open ? OpenTint : Color.white;
             }
         }
 

@@ -16,7 +16,7 @@ The front door for the whole pack: two tabs on WorldBox's own bottom power bar, 
 
 [h2]Controls[/h2]
 [list]
-[*][b]F2[/b]: World Builder. [b]F3[/b]: War Ticker on/off. [b]F4[/b]: War & Diplomacy Monitor. [b]F5[/b]: Suite hub with a button for every installed suite mod's panel. All four keys can be changed in suitehub_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
+[*][b]Suite: Windows tab[/b]: every suite window as a button on the power bar (the World Builder, War Ticker, War & Diplomacy Monitor, the hub and each installed suite mod's window, plus the Hall of Legends), lit while it's open, so you never need a key. Keys still work if you like them (F2 to F5 for SuiteHub's own, changeable in suitehub_config.json). Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
 [/list]
 
 [h2]Good to know[/h2]

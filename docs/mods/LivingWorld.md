@@ -1,6 +1,6 @@
 # LivingWorld
 
-**core pack · works on its own · hotkey `Alt+L`**
+**core pack · works on its own · window: Suite: Windows tab or `Alt+L`**
 
 LivingWorld makes the land itself change over the centuries. every century or two a **climate era** rolls across the world (an ice age creeping down from the poles, a great drought spreading out of the deserts, a volcanic era, or a verdant age that heals the land), holds for a while, then fades and gives the land back. meanwhile kingdoms do their own slow terraforming: cities with spare gold **reclaim ruined land**, crowded coastal cities **build out into the shallows**, and crowded maritime kingdoms **raise small islands**. it's all slow and capped, a few tiles a year, so it's something you notice over decades rather than a repaint.
 
@@ -51,15 +51,15 @@ since 1.2 LivingWorld is also where the world's big terrain events and rules liv
 ### performance
 LivingWorld spends at most `FrameBudgetMs` (1.5 ms) and `MaxTileChangesPerFrame` (40) tile changes per frame, spread out as world time passes.
 
-## hotkeys & panels
+## windows & keys
 
-`Alt+L` opens the **LivingWorld panel**: the current era and its phase (spreading, at its height, fading) or when the next one is due, how many tiles the era changed, reclamation totals, running projects, switches for climate cycles, land reclamation, sea reclamation, islands and the era label, the climate intensity slider (0.25x–3x), **Advance the Climate** (during an era: start its fading; otherwise begin the next era now), **Run a Reclamation Year**, the fire & ice switch, the island list, and a **World Rules** section: **Lock Age of Hope**, and tectonics (status, Pangaea Drift with its confirmation and Cancel, Empire-Safe Rift, Stop, drift speed, max drift steps, rare natural rifts). the letter is `OverlayToggleKey`, always pressed with `Alt`.
+the **LivingWorld window** opens from **Suite: Windows → LivingWorld: Climate** (with SuiteHub), or with `Alt+L` if you like keys: the current era and its phase (spreading, at its height, fading) or when the next one is due, how many tiles the era changed, reclamation totals, running projects, switches for climate cycles, land reclamation, sea reclamation, islands and the era label, the climate intensity slider (0.25x–3x), **Advance the Climate** (during an era: start its fading; otherwise begin the next era now), **Run a Reclamation Year**, the fire & ice switch, the island list, and a **World Rules** section: **Lock Age of Hope**, and tectonics (status, Pangaea Drift with its confirmation and Cancel, Empire-Safe Rift, Stop, drift speed, max drift steps, rare natural rifts). the letter is `OverlayToggleKey`, always pressed with `Alt`.
 
 ## suite bar buttons (with SuiteHub)
 
 * **Suite: Powers → Advance the Climate**, **Pangaea Plate Drift** (asks for a second click) and **Empire-Safe Tectonic Rift**.
 * **Suite: Rules → Living World (Climate & Reclamation)**: one switch for climate, land reclamation, sea reclamation and islands. turning it off stops all four; the world keeps what changed so far.
-* SuiteHub's `F5` hub has a button that opens `Alt+L`.
+* **Suite: Windows → LivingWorld: Climate** opens the window.
 
 ## settings
 

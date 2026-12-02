@@ -83,6 +83,9 @@ namespace LivingWorld
             if (_panelRunner != null) _panelRunner.enabled = _showHud;
         }
 
+        /// <summary>For SuiteHub's Suite: Windows tab (its button lights up while the window is open).</summary>
+        public bool PanelOpen => _showHud;
+
         private void SaveSettings()
         {
             Settings.Save(_declare.FolderPath);
@@ -123,7 +126,7 @@ namespace LivingWorld
         public string AdvanceClimateEra()
         {
             if (Settings == null) return "";
-            if (!Settings.EnableClimateCycles) return Loc.T("lw_climate_off", "Climate cycles are off (Alt+L).");
+            if (!Settings.EnableClimateCycles) return Loc.T("lw_climate_off", "Climate cycles are off (LivingWorld's window).");
             _status = Engine.ForceNextEra();
             return _status;
         }
@@ -179,19 +182,14 @@ namespace LivingWorld
         {
             WorldState s = WorldStore.Current;
             if (s == null || s.Phase == ClimatePhase.Calm) return;
-            GameUiStyle.Ensure();
-            string text = ClimateSystem.StatusLabel(s, Engine.YearNow);
-            float w = 300f;
-            var rect = new Rect((Screen.width - w) * 0.5f, 4f, w, 22f);
-            GUI.Box(rect, GUIContent.none, GameUiStyle.WindowStyle);
-            GUI.Label(new Rect(rect.x + 8, rect.y + 2, rect.width - 16, rect.height - 4), text, GameUiStyle.SubtleStyle);
+            GameUiStyle.TopBanner(ClimateSystem.StatusLabel(s, Engine.YearNow), 300f);
         }
 
         private void DrawPanelGui()
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941431, _windowRect, DrawHud, "LivingWorld: Climate & Reclamation (Alt+L)", GameUiStyle.WindowStyle);
+            _windowRect = GameUiStyle.Window(941431, _windowRect, DrawHud, "LivingWorld: Climate", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949431);
         }
 
