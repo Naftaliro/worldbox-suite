@@ -42,9 +42,20 @@ no frame in any archipelago scene took half a second, in any configuration.
 | | vanilla | 1.2.1 |
 |---|---|---|
 | 24,700 wild ghosts: fps | 1.1 (every frame over half a second) | **30** (after thinning to ~2,000 units; 4 frames over 1 s while it thins) |
-| 234,000 demons and fire elementals: fps | 0.3, one frame of 138 s, 20 frames in 3 minutes | **52** (after three 10–15 s frames while it thins, in the first half minute) |
+| 234,000 demons and fire elementals: fps | 0.3, one frame of 138 s, 20 frames in 3 minutes | **52** (1.2.2 thins it while the world loads: 0.5 s of extra loading, then no frame over 0.7 s; 1.2.1 had three 10–15 s frames while it thinned in the first half minute) |
 
 **fresh 4×4 worlds:** 60 fps (the frame cap) in every configuration.
+
+**zooming in and out** (1.2.2): the camera's target zoom swings smoothly between close in on the biggest city and the whole map, 10 s per in-and-out, for a minute, after 30 s of steady play zoomed out. vanilla's frames cost the same at every zoom level (it's the simulation), so on a big world zooming moves at a few frames a second. with the suite's Smooth Camera (on by default) a frame only runs the simulation ticks that fit in 40 ms while the camera moves:
+
+| fps while zooming | vanilla | 1.2.2, Smooth Camera off | 1.2.2, Smooth Camera on | game time while zooming |
+|---|---|---|---|---|
+| 18×18 map, ~14,000 units, 40x | 2.8 | 3.3 | **32.5** | - |
+| 18×18 map, 60x | (no 60x) | 2.4 | **32.2** | 29% |
+| archipelago, 40x | 9.8 | 11.4 | **22.6** | 69% |
+| archipelago, 60x | (no 60x) | 7.9 | **33.1** | 36% |
+
+game time is back to full speed the moment the camera is still. one run each; Smooth Camera off and on in one session (the first run of that session has no game-time samples). vanilla from an earlier session.
 
 ## where the difference comes from
 

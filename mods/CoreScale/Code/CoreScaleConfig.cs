@@ -22,6 +22,9 @@ namespace CoreScale
         public bool RememberFailedPathSearches = true; // Units that can't reach their target ask for the same path again and again; a search that found no path is remembered and answered the same way until something it looked at changes (same answers as the game's own search, much less work on busy worlds)
         public bool SmoothSpeed = false; // At 40x and 60x: when a frame would run over the budget below, run one simulation tick fewer in it, so the picture stays smooth and game time dips for a moment instead (the F8 HUD shows how much)
         public float SmoothSpeedBudgetMs = 50f; // Frame time Smooth Speed tries to stay under, in milliseconds (range 20 to 500)
+        public bool SmoothCamera = true; // While you zoom or pan, a frame runs only the simulation ticks that fit in the budget below, so the camera stays smooth on huge worlds at high speed; full speed again the moment the camera is still. The world plays exactly the same
+        public float SmoothCameraBudgetMs = 40f; // Simulation time per frame while the camera moves, in milliseconds (range 10 to 200)
+        public float SmoothCameraMaxHoldSeconds = 0.5f; // Longest the world waits while you keep moving the camera before it runs a tick anyway (range 0.1 to 5)
         public bool EnableBattalionCompression = true;
         public int BattalionPopThreshold = 12000;
         public int MinArmySizeForCompression = 30;

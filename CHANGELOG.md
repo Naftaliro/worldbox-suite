@@ -2,6 +2,20 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## 1.2.2
+
+smooth zooming on huge worlds, and no more freeze when a save loads overrun by a horde.
+
+### mods
+
+* **CoreScale: Smooth Camera** (`SmoothCamera`, on). the camera only moves once per frame, and on a huge world at high speed a frame is mostly simulation (one tick of an 18×18 map with 14,000 units takes ~120 ms), so zooming and panning crawled at 2–3 fps. while you zoom or pan, a frame now runs only the simulation ticks that fit in `SmoothCameraBudgetMs` (40 ms), never holding the world for more than `SmoothCameraMaxHoldSeconds` (0.5 s); the moment the camera is still the world runs at full speed again, and following a unit doesn't count. the world plays exactly the same (the game's delayed actions wait along with it). Balance Lab, zooming in and out continuously: 32 fps instead of 3 on the 18×18 map at 40x, 33 instead of 8 on a 9×9 archipelago at 60x; game time runs at 30–70% of normal while the camera moves. switch in the `F8` HUD.
+* **CoreScale: a save that loads overrun is thinned while it loads.** a world more than 1.5x over its unit budget (made without the Population Guard, then overrun by a horde) has its excess wild units removed right after loading, before the first tick: 233,000 demons and fire elementals in half a second of extra loading. before, the horde fought on for ~45 s of 10–16 s frames (its own fire attacks landing on tiles holding hundreds of units) until the per-frame thinning was through.
+* **CoreScale: no fire-budget rain over a packed horde.** rain hits every unit on the tiles it lands on; on a world packed with fire elementals each drop killed dozens, their fire blood started new fires and those called more rain. the fire budget no longer calls rain while the Population Guard is thinning or the world is more than twice over its unit budget (sputtering and burning out the oldest fires still work).
+
+### for the repo
+
+* **Balance Lab:** `lab.zoomSweep:<seconds>:<count>` swings the camera between close in and the whole map like a mouse wheel and logs every frame's zoom (`zoom_frames`); `lab.zoomFar` / `lab.zoomNear`; samples carry the world's game time.
+
 ## 1.2.1
 
 faster than vanilla on busy worlds, measured. a new Balance Lab benchmark runs the same worlds with no suite mods and with the full suite, and CoreScale now skips the game's most wasted work: on a long-played 9×9 archipelago at 40x the suite runs at 14.0 fps vs vanilla's 11.7 (+20%) with a quarter of vanilla's frames over 100 ms, and an 18×18 map of 14,000 units at 3.7 vs 2.9 fps. every table in [docs/PERFORMANCE.md](docs/PERFORMANCE.md).

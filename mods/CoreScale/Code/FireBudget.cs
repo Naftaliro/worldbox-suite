@@ -172,12 +172,23 @@ namespace CoreScale
 
             if (n > budget * 3) DouseOldest(world, Math.Min(n - budget * 3, 400));
 
-            if (s.FireRainOverBlazes && n > budget && _rainTimer >= 3f)
+            // no rain while a horde is being thinned or the world is far over its unit budget: rain hits
+            // every unit on the tiles it lands on, and on a world packed with fire elementals (hundreds
+            // per tile) each drop kills dozens, their fire blood spills new fires and those call more
+            // rain, which cost up to 11 s a frame on a 234k-unit world. Sputtering and dousing still work.
+            if (s.FireRainOverBlazes && n > budget && _rainTimer >= 3f && !Overcrowded(world, s))
             {
                 _rainTimer = 0f;
                 int blazes = n > budget * 2 ? 3 : (n > budget * 1.5f ? 2 : 1);
                 try { CallRain(world, blazes); } catch { }
             }
+        }
+
+        private static bool Overcrowded(MapBox world, CoreScaleConfig s)
+        {
+            if (PopulationGuard.IsThinning) return true;
+            var alive = world.units?.units_only_alive;
+            return alive != null && alive.Count > 2L * PopulationGuard.BudgetFor(s);
         }
 
         // The set enumerates roughly in the order fires were added, so the first ones are the oldest

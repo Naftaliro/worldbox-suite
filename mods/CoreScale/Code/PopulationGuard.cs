@@ -62,6 +62,44 @@ namespace CoreScale
             LastRunEndedAt = -999f;
         }
 
+        /// <summary>Right after a world loads, before its first simulation tick: a world far over its
+        /// budget (a save made without the guard, overrun by a horde) is thinned at once, while the
+        /// loading screen is still up. Left to the running game, a 234k-unit horde fought on for ~45 s
+        /// of 10-16 s frames before the per-frame thinning was through (most of it the horde's own
+        /// fire attacks landing on tiles with hundreds of units); this way it's a few seconds more
+        /// loading. Same rules as the running guard: only wild units, oldest of each species kept.</summary>
+        public static void ThinOnLoad(CoreScaleConfig settings)
+        {
+            if (settings == null || !settings.EnablePopulationGuard) return;
+            var world = MapBox.instance;
+            var alive = world?.units?.units_only_alive;
+            if (alive == null) return;
+            int budget = BudgetFor(settings);
+            if (CountAlive(alive) <= budget + budget / 2) return; // a little over: the running guard handles it smoothly
+            var clock = System.Diagnostics.Stopwatch.StartNew();
+            RecordTime(world);
+            Scan(world, settings, Mathf.Max(0.5f, settings.PopulationGuardIntervalSeconds));
+            int done = 0;
+            while (_removalQueue.Count > 0)
+            {
+                Actor a = _removalQueue.Dequeue();
+                if (!IsWild(a)) continue;
+                try
+                {
+                    a.cancelAllBeh();
+                    a.dieAndDestroy(AttackType.None);
+                    done++;
+                }
+                catch { }
+            }
+            _removedThisRun = 0;
+            _running = false;
+            _scanTimer = 0f;
+            TotalRemoved += done;
+            LastRunEndedAt = Time.unscaledTime;
+            if (done > 0) Debug.Log($"[CoreScale] Population Guard: removed {done:N0} wild units while the world loaded ({_runSummary}) in {clock.Elapsed.TotalSeconds:0.0} s.");
+        }
+
         /// <summary>Per-frame tick from Main.Update.</summary>
         public static void Tick(CoreScaleConfig settings)
         {

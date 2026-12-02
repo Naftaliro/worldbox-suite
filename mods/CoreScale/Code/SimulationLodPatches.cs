@@ -27,6 +27,8 @@ namespace CoreScale
             try { FireBudget.OnWorldLoaded(); } catch { }
             try { SmoothSpeed.OnWorldLoaded(); } catch { }
             try { PathfindingShortcuts.OnWorldLoaded(); } catch { }
+            // after every system has reset for the new world
+            try { PopulationGuard.ThinOnLoad(Main.Settings); } catch { }
         }
 
         // One call per simulation tick (hyper speed runs two or three ticks per frame)

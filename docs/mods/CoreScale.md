@@ -39,6 +39,8 @@ CoreScale remembers a search that found no path: its start and end tile, its set
 
 ### smooth speed (opt-in, since 1.2.1)
 at 40x and 60x the game runs two or three simulation ticks every frame. with **Smooth Speed** on (`SmoothSpeed`, off by default), a frame that would take longer than `SmoothSpeedBudgetMs` (50 ms) runs one tick fewer, so the picture keeps moving and game time slows down for a moment instead. the world plays exactly the same, just a little slower while it's busy. the `F8` HUD has the switch and shows how many ticks it held back. on the archipelago at 40x it gives ~25 fps instead of ~13 for about 5% less game speed (most of a frame's time there is the simulation ticks, so one fewer nearly doubles the frame rate).
+
+**Smooth Camera** (`SmoothCamera`, on) is for zooming and panning. the camera only moves once per frame, and on a huge world at high speed a frame is mostly simulation: one tick of an 18×18 map with 14,000 units takes ~120 ms, so zooming there crawled at 2–3 fps. while you zoom or pan, a frame now runs only the ticks that fit in `SmoothCameraBudgetMs` (40 ms), none if one tick alone is slower, but the world never waits longer than `SmoothCameraMaxHoldSeconds` (0.5 s) at a time. the moment the camera is still, the world runs at full speed again; following a unit doesn't count as moving. nothing about how the world plays changes (the game's delayed actions, like the stages of an earthquake, wait along with it). Balance Lab, zooming in and out continuously: the 18×18 map at 40x **32 fps instead of 3**, the archipelago at 60x **33 fps instead of 8**; game time runs at 30–70% of normal while the camera moves.
 ### battalion compression
 when the world's kingdoms together have 12,000+ people (wild monsters don't count), every 25 seconds each army of 30+ soldiers folds up to 5 of its soldiers into its captain. the captain gets their pooled health, renown and the *veteran*, *strong* and *tough* traits (and *giant* after absorbing 5). kings, city leaders, favorites, units in a plot, units in boats, boats, Wardens, aliens/UFOs and spies are never merged. **Compress Mega-Armies Now** runs a pass right away, whatever the population.
 
@@ -58,7 +60,8 @@ for when a horde happens anyway (a save that already has 200k demons, births tha
 * the world gets a **unit budget**: at least 15,000, or 40 units per 1,000 tiles on big maps.
 * no wild species may have more than 2,000 units (`WildSpeciesHardCap`), and with carrying capacity on, a wild species more than 2x its limit is brought back to 2x.
 * if the whole world is over budget, the rest is taken from the most crowded wild species, never below 100 of a kind.
-* removal happens a few hundred units per frame inside a small time budget, so there's no big hitch. the newest of a species go first; the old ones the world grew up with stay.
+* a world that loads far over its budget (more than 1.5x: a save made without the guard, overrun by a horde) is thinned right away, while the loading screen is still up, before the first tick: 233,000 wild units in half a second of extra loading. left to the running game, a 234k horde used to fight on for ~45 s of 10–16 s frames before the thinning was through.
+* otherwise removal happens a few hundred units per frame inside a small time budget, so there's no big hitch. the newest of a species go first; the old ones the world grew up with stay.
 * never touched: anything in a kingdom, city members, armies, kings, leaders, favorites, boats, units in boats or buildings, sapient species, and anything created in the last 2 real minutes (so what you just spawned is safe).
 * with carrying capacity **off**, a wild subspecies past 1,000 units also gets the game's own *Large Population* trait (`CapRunawayWildSpecies`), which stops its births at 1,000. this trait stays in the save.
 
@@ -75,7 +78,7 @@ if frames stay slower than 250 ms for 20 seconds (and the population guard isn't
 * no more `InputField.GenerateCaret` error spam when a text field still has focus while the game switches its interface off (during a world load, say).
 
 ### fire budget (since 1.2)
-burning tiles are some of the most expensive things in a world. past a budget of burning tiles (`FireBudgetMin`, 400, or `FireBudgetPer1000Tiles`, 3 per 1,000 map tiles; a little lower at 20x–60x and while frames are slow) new flames sputter out more and more often, the game's own rain falls over the biggest blazes (`FireRainOverBlazes`) and far past it the oldest fires burn out. fire from god powers, dragons, bombs and lava always burns. the `F8` HUD shows active fires against the budget. fire elementals also get their own, smaller slice of land in carrying capacity (`FireElementalLandShare`, 0.08, shared by all five kinds) instead of the generalists' 0.25.
+burning tiles are some of the most expensive things in a world. past a budget of burning tiles (`FireBudgetMin`, 400, or `FireBudgetPer1000Tiles`, 3 per 1,000 map tiles; a little lower at 20x–60x and while frames are slow) new flames sputter out more and more often, the game's own rain falls over the biggest blazes (`FireRainOverBlazes`; not while the population guard is thinning or the world is more than twice over its unit budget, where rain landing on tiles packed with fire elementals set off a chain of deaths, fire blood and new fires) and far past it the oldest fires burn out. fire from god powers, dragons, bombs and lava always burns. the `F8` HUD shows active fires against the budget. fire elementals also get their own, smaller slice of land in carrying capacity (`FireElementalLandShare`, 0.08, shared by all five kinds) instead of the generalists' 0.25.
 
 ## hotkeys & panels
 
@@ -109,6 +112,9 @@ all of these are in `corescale_config.json` and in WorldBox Studio's settings ed
 | `RememberFailedPathSearches` | on | | answer a repeated path search that already found no path, until something it looked at changes |
 | `SmoothSpeed` | off | | at 40x/60x, run one tick fewer in a frame that would be too slow |
 | `SmoothSpeedBudgetMs` | 50 | 20–500 | frame time Smooth Speed tries to stay under |
+| `SmoothCamera` | on | | while you zoom or pan, run only the simulation ticks that fit in the budget below |
+| `SmoothCameraBudgetMs` | 40 | 10–200 | simulation time per frame while the camera moves |
+| `SmoothCameraMaxHoldSeconds` | 0.5 | 0.1–5 | longest the world waits while the camera keeps moving |
 | `EnableBattalionCompression` | on | | merge oversized armies |
 | `BattalionPopThreshold` | 12000 | | kingdom population before automatic merging starts |
 | `MinArmySizeForCompression` | 30 | 12 or more | smallest army that gets merged |
@@ -201,7 +207,8 @@ Harmony patches (all prefixes only skip work or return early; postfixes only tig
 * `EnemyFinderContainer.getData` (prefix)
 * `Subspecies.hasReachedPopulationLimit` (postfix, only turns false into true)
 * `AStarFinder.FindPath` (prefix and postfix: failed path memory; the prefix only skips a search whose answer is already known), `ActorMove.lockRegionsForAStarSearch`, `ActorMove.cleanRegionSearch`, `MapChunk.calculateRegions` (postfix), `WorldTile.updateStats` (prefix and postfix; they only count changes)
-* `MapBox.checkMainSimulationUpdate` (prefix: Smooth Speed runs one tick fewer when it's on; `ForceParallelJobsOff`)
+* `MapBox.checkMainSimulationUpdate` (prefix: Smooth Speed and Smooth Camera decide how many ticks a frame runs, with the game's own loop; `ForceParallelJobsOff`)
+* `DelayedActionsManager.update` (prefix: in a frame that ran no tick, game-time delayed actions wait too)
 
 public methods other mods call by reflection on `CoreScale.Main.Instance`: `GetState(key)` (`lod`, `turbo`, `anim_cull`, `no_shadows`, `battalions`, `hyper_speed`, `pop_guard`), `ToggleTurboMode`, `TogglePopulationGuard`, `ToggleAdaptiveLod`, `ToggleAnimCull`, `ToggleShadows`, `ToggleAutoBattalions`, `ToggleHyperSpeed`, `CycleHyperSpeed`, `CompressArmiesNow`, `ToggleHud`.
 

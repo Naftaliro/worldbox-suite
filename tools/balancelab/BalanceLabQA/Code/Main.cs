@@ -125,6 +125,12 @@ namespace BalanceLabQA
         private readonly int[] _gcStart = new int[3];
         private long _memStart;
         private bool _skipFrame;
+
+        // zoom sweep: the camera's target zoom swings smoothly between close in and the whole map, like a
+        // player rolling the mouse wheel; the zoom of every frame meanwhile goes into zoom_frames
+        private float _sweepPeriod, _sweepLeft, _sweepT;
+        private int _sweepStartFrame = -1;
+        private List<float> _zoomLog;
         private PropertyInfo _tierProp;
         private readonly Dictionary<string, object> _result = new Dictionary<string, object>();
         private readonly List<string> _errors = new List<string>();
@@ -252,6 +258,7 @@ namespace BalanceLabQA
                         _state = 3; _timer = 0f; _sampleTimer = 0f; _igniteTimer = 0f; _worst = 0f; _frameSum = 0f; _frames = 0;
                         _frameMs.Clear(); Array.Clear(_tierFrames, 0, 4); _skipFrame = false;
                         _perfStarted = false;
+                        _sweepLeft = 0f; _sweepStartFrame = -1; _zoomLog = null;
                         _frameLog = _req.frameLog ? new List<float>(32768) : null;
                         _gcFrames = _req.frameLog ? new List<int>() : null;
                         _gcSeen = GC.CollectionCount(0);
@@ -292,6 +299,7 @@ namespace BalanceLabQA
                     if (_sampleTimer >= _req.sampleSeconds) { _sampleTimer = 0f; Sample(); Flush(); _skipFrame = true; }
                     if (_req.probePanels) ProbePanels();
                     RunActions(cur);
+                    StepZoomSweep(dt);
                     int yearsPassed = MapBox.instance.map_stats.history_current_year - _startYear;
                     if (_timer > cur.seconds || (cur.years > 0 && yearsPassed >= cur.years))
                     {
@@ -445,6 +453,9 @@ namespace BalanceLabQA
                 {
                     if (a.call == "lab.addRuinSite") res = Checks.AddRuinSite();
                     else if (a.call == "lab.zoomIn") res = Checks.ZoomIn();
+                    // lab.zoomSweep:<seconds per in-and-out>:<how many>
+                    else if (a.call.StartsWith("lab.zoomSweep:")) res = StartZoomSweep(a.call.Split(':'));
+                    else if (a.call == "lab.zoomFar" || a.call == "lab.zoomNear") { ApplyZoom(a.call == "lab.zoomFar" ? "far" : "near"); res = "zoom " + _run["zoom"]; }
                     else if (a.call.StartsWith("lab.worldBuilder:")) res = Checks.WorldBuilder(int.Parse(a.call.Split(':')[1]));
                     else if (a.call.StartsWith("lab.giveTrait:")) { var p = a.call.Split(':'); res = "given=" + Checks.GiveTrait(p[1], p.Length > 2 ? int.Parse(p[2]) : 3); }
                     // intensity scenes: lab.war:<n>, lab.spawn:<asset>:<n>, lab.kill:<asset>, lab.remove:<asset>, lab.power:<id>:<n>, lab.ignite:<n>
@@ -736,7 +747,7 @@ namespace BalanceLabQA
             _csv?.Flush();
             _samples.Add(new Dictionary<string, object>
             {
-                { "t", Math.Round(_timer) }, { "year", year },
+                { "t", Math.Round(_timer, 1) }, { "year", year }, { "world_time", Math.Round(world.getCurWorldTime(), 2) },
                 { "species_kingdoms", new Dictionary<string, int>(speciesKingdoms) },
                 { "species_population", new Dictionary<string, int>(speciesPop) },
             });
@@ -872,6 +883,39 @@ namespace BalanceLabQA
             _restore.Clear();
         }
 
+        private string StartZoomSweep(string[] p)
+        {
+            var cam = MoveCamera.instance;
+            if (cam == null) return "no camera";
+            _sweepPeriod = Mathf.Max(2f, p.Length > 1 ? float.Parse(p[1], System.Globalization.CultureInfo.InvariantCulture) : 10f);
+            int cycles = Math.Max(1, p.Length > 2 ? int.Parse(p[2]) : 3);
+            _sweepLeft = _sweepPeriod * cycles;
+            _sweepT = 0f;
+            ApplyZoom("near"); // start close on the biggest city
+            if (_zoomLog == null) { _zoomLog = new List<float>(8192); _sweepStartFrame = _frameLog?.Count ?? 0; }
+            return $"sweeping {cycles} x {_sweepPeriod:0.#} s between {MoveCamera.ORTHOGRAPHIC_SIZE_MIN:0.#} and {cam.orthographic_size_max:0}";
+        }
+
+        private void StepZoomSweep(float dt)
+        {
+            if (_zoomLog == null) return;
+            var cam = MoveCamera.instance;
+            if (cam == null) return;
+            if (_sweepLeft > 0f)
+            {
+                _sweepLeft -= dt;
+                _sweepT += dt;
+                // geometric (like the wheel): out for half the period, back in for the other half
+                float phase = (_sweepT % _sweepPeriod) / _sweepPeriod;
+                float u = phase < 0.5f ? phase * 2f : 2f - phase * 2f;
+                float lo = Mathf.Max(MoveCamera.ORTHOGRAPHIC_SIZE_MIN, 5f), hi = Mathf.Max(lo + 1f, cam.orthographic_size_max);
+                cam.setTargetZoom(lo * Mathf.Pow(hi / lo, u));
+            }
+            // the zoom this frame was drawn at, for every frame from the first sweep on
+            if (_frameLog != null)
+                while (_zoomLog.Count < _frameLog.Count - _sweepStartFrame) _zoomLog.Add((float)Math.Round(Camera.main != null ? Camera.main.orthographicSize : -1f, 1));
+        }
+
         private void ApplyZoom(string zoom)
         {
             var cam = MoveCamera.instance;
@@ -903,6 +947,7 @@ namespace BalanceLabQA
             _run["perf"] = PerfSummary();
             if (_frameLog != null) _run["frames_ms"] = _frameLog;
             if (_gcFrames != null) _run["gc_frames"] = _gcFrames;
+            if (_zoomLog != null) { _run["zoom_frames"] = _zoomLog; _run["zoom_first_frame"] = _sweepStartFrame; }
             if (PathStats.Installed) _run["path_stats"] = PathStats.Results();
             if (DirtyStats.Installed) _run["dirty_stats"] = DirtyStats.Results();
             try { _run["stats_end"] = Checks.MapStatsSnapshot(); } catch { }

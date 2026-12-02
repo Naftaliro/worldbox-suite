@@ -356,6 +356,17 @@ namespace CoreScale
                 Settings.Save(_declare.FolderPath);
             }
 
+            if (GameUiStyle.ToggleButton(
+                Settings.SmoothCamera
+                    ? (SmoothSpeed.CameraMoving && SmoothSpeed.TickMs > Settings.SmoothCameraBudgetMs ? "Smooth Camera: ON (holding ticks)" : "Smooth Camera: ON")
+                    : "Smooth Camera: OFF",
+                Settings.SmoothCamera,
+                $"Smooth Camera|While you zoom or pan, a frame only runs the simulation ticks that fit in {Settings.SmoothCameraBudgetMs:0} ms, so the camera stays smooth even when one tick of a huge world takes longer than that. The world waits at most {Settings.SmoothCameraMaxHoldSeconds:0.#} s at a time and runs at full speed again the moment the camera is still. Following a unit doesn't count. One tick here takes {SmoothSpeed.TickMs:0} ms.|Saved automatically"))
+            {
+                Settings.SmoothCamera = !Settings.SmoothCamera;
+                Settings.Save(_declare.FolderPath);
+            }
+
             GUILayout.Space(4);
 
             if (GameUiStyle.ToggleButton(
