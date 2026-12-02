@@ -1,7 +1,7 @@
 {
   "name": "LivingWorld",
   "author": "naftaliro",
-  "version": "1.2.2",
+  "version": "1.2.3",
   "GUID": "dev.3hz.worldbox.livingworld",
   "description": "A world that changes over the centuries: climate eras shift biomes and then recover, kingdoms reclaim ruined land and build into the sea, continents split in tectonic rifts or Pangaea Drift, and the world can be locked in the Age of Hope. Panel: Alt+L.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
