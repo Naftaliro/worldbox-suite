@@ -1,6 +1,6 @@
 {
   "name": "worldbox-studio",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "private": true,
   "description": "WorldBox Studio: mod manager, map editor and save-slot editor for WorldBox",
   "main": "dist-electron/main.js",

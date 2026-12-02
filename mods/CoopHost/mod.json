@@ -1,7 +1,7 @@
 {
   "name": "CoopHost",
   "author": "naftaliro",
-  "version": "1.2.1",
+  "version": "1.2.2",
   "GUID": "dev.3hz.worldbox.coophost",
   "description": "Share one world with a friend: hosts a browser god console on your network, with a join PIN, so a second player can follow the map and use god powers alongside you. Panel: Alt+C.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
