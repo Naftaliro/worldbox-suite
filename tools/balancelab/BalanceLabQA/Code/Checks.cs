@@ -219,6 +219,142 @@ namespace BalanceLabQA
             return sum;
         }
 
+        // ---------- intensity scenes (vanilla game calls only, so they run the same with and without the suite) ----------
+
+        private static readonly System.Random SceneRng = new System.Random(4242);
+
+        private static List<Kingdom> CivKingdomsBySize()
+        {
+            return MapBox.instance.kingdoms.ToList()
+                .Where(k => k != null && k.isAlive() && k.isCiv())
+                .OrderByDescending(k => k.getPopulationPeople()).ThenBy(k => k.id).ToList();
+        }
+
+        /// <summary>Starts up to n wars between the biggest kingdoms that aren't fighting each other yet (biggest first).</summary>
+        public static string StartWars(int n)
+        {
+            var world = MapBox.instance;
+            var ks = CivKingdomsBySize();
+            var started = new List<string>();
+            // first pass: neighbours whose capitals stand on the same island (they can actually march);
+            // second pass: anyone, biggest first
+            for (int pass = 0; pass < 2 && started.Count < n; pass++)
+                for (int i = 0; i < ks.Count && started.Count < n; i++)
+                    for (int j = i + 1; j < ks.Count && started.Count < n; j++)
+                    {
+                        if (world.wars.isInWarWith(ks[i], ks[j])) continue;
+                        if (pass == 0)
+                        {
+                            WorldTile a = ks[i].capital?.getTile(), b = ks[j].capital?.getTile();
+                            if (a == null || b == null || !a.isSameIsland(b)) continue;
+                        }
+                        War w = world.diplomacy.startWar(ks[i], ks[j], WarTypeLibrary.normal, true);
+                        if (w != null) started.Add($"{ks[i].name}({ks[i].getPopulationPeople()}) vs {ks[j].name}({ks[j].getPopulationPeople()}){(pass == 0 ? " same island" : "")}");
+                    }
+            return "wars=" + started.Count + ": " + string.Join("; ", started);
+        }
+
+        private static WorldTile RandomLand(int tries = 200)
+        {
+            var world = MapBox.instance;
+            for (int i = 0; i < tries; i++)
+            {
+                WorldTile t = world.GetTile(SceneRng.Next(MapBox.width), SceneRng.Next(MapBox.height));
+                if (t?.Type != null && t.Type.ground && !t.Type.liquid && !t.Type.block) return t;
+            }
+            return null;
+        }
+
+        /// <summary>Spawns n wild units of an asset in packs of 50 on random land, like a horde breaking out.</summary>
+        public static string SpawnHorde(string asset, int n)
+        {
+            var world = MapBox.instance;
+            if (AssetManager.actor_library == null || !AssetManager.actor_library.has(asset)) return "no asset " + asset;
+            int made = 0;
+            WorldTile centre = null;
+            for (int i = 0; i < n; i++)
+            {
+                if (i % 50 == 0) centre = RandomLand();
+                if (centre == null) continue;
+                WorldTile t = world.GetTile(centre.x + SceneRng.Next(-4, 5), centre.y + SceneRng.Next(-4, 5));
+                if (t?.Type == null || t.Type.liquid || !t.Type.ground) t = centre;
+                if (world.units.spawnNewUnit(asset, t, false, false, 0f, null, false, true) != null) made++;
+            }
+            return "spawned=" + made;
+        }
+
+        /// <summary>Every living unit of an asset dies at once: "kill" through the game's own damage path
+        /// (full-health hit, divine), "remove" straight away (dieAndDestroy, what a population cap does).</summary>
+        public static string KillAll(string asset, bool remove)
+        {
+            int n = 0;
+            foreach (Actor a in MapBox.instance.units.units_only_alive.ToList())
+            {
+                if (a == null || !a.isAlive() || a.asset == null || a.asset.id != asset) continue;
+                try
+                {
+                    if (remove) a.dieAndDestroy(AttackType.None);
+                    else a.getHitFullHealth(AttackType.Divine);
+                    n++;
+                }
+                catch { }
+            }
+            return (remove ? "removed=" : "killed=") + n;
+        }
+
+        /// <summary>Uses a god power (its click action) n times: on random tiles of the biggest cities when
+        /// there are any, else on random land.</summary>
+        public static string UsePower(string powerId, int n)
+        {
+            GodPower p = AssetManager.powers?.get(powerId);
+            if (p == null) return "no power " + powerId;
+            var action = p.click_action ?? p.click_special_action;
+            // bombs and other drops have no click action: the power drops its drop_id where it's used
+            if (action == null && !string.IsNullOrEmpty(p.drop_id)) action = (tile, id) => AssetManager.powers.spawnDrops(tile, p);
+            if (action == null) return "power has no click action";
+            var cities = MapBox.instance.cities.ToList().Where(c => c != null && c.isAlive()).OrderByDescending(c => c.getPopulationPeople()).ThenBy(c => c.id).Take(8).ToList();
+            int ok = 0;
+            for (int i = 0; i < n; i++)
+            {
+                WorldTile t = null;
+                if (cities.Count > 0)
+                {
+                    WorldTile c = cities[i % cities.Count].getTile();
+                    if (c != null) t = MapBox.instance.GetTile(c.x + SceneRng.Next(-12, 13), c.y + SceneRng.Next(-12, 13));
+                }
+                t = t ?? RandomLand();
+                if (t == null) continue;
+                try { if (action(t, powerId)) ok++; } catch { }
+            }
+            return powerId + " used=" + ok + "/" + n;
+        }
+
+        /// <summary>Every numeric field of the world's statistics (births, deaths by cause, wars, kingdoms...).</summary>
+        public static Dictionary<string, double> MapStatsSnapshot()
+        {
+            var d = new Dictionary<string, double>();
+            var s = MapBox.instance?.map_stats;
+            if (s == null) return d;
+            void Put(string name, object v)
+            {
+                if (name.StartsWith("id_") || d.ContainsKey(name)) return;
+                if (v is int i) d[name] = i;
+                else if (v is long l) d[name] = l;
+                else if (v is double db) d[name] = Math.Round(db, 3);
+                else if (v is float fl) d[name] = Math.Round(fl, 3);
+            }
+            foreach (var f in s.GetType().GetFields(BindingFlags.Public | BindingFlags.Instance))
+            {
+                try { Put(f.Name, f.GetValue(s)); } catch { }
+            }
+            foreach (var p in s.GetType().GetProperties(BindingFlags.Public | BindingFlags.Instance))
+            {
+                if (!p.CanRead || p.GetIndexParameters().Length > 0) continue;
+                try { Put(p.Name, p.GetValue(s)); } catch { }
+            }
+            return d;
+        }
+
         // ---------- saving the lab's own world copy ----------
 
         private static readonly MethodInfo SaveToCurrentPath = AccessTools.Method(typeof(SaveManager), "saveToCurrentPath");

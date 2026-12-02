@@ -1,4 +1,4 @@
-"""python -m tools.balancelab run|report|presets|verify|restore ..."""
+"""python -m tools.balancelab run|report|presets|verify|restore|vanilla-copy|bench|equiv ..."""
 
 from __future__ import annotations
 
@@ -34,6 +34,15 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("presets", help="list the presets the lab and the app share")
 
+    vc = sub.add_parser("vanilla-copy", help="copy a world so the game loads it without the suite (Wardens -> humans, suite traits dropped)")
+    vc.add_argument("src", type=Path)
+    vc.add_argument("dst", type=Path)
+    b = sub.add_parser("bench", help="steady vs scene frame times per world, scene and launch (sessions run with frame_log)")
+    b.add_argument("dirs", type=Path, nargs="+")
+    b.add_argument("--json", type=Path)
+    eq = sub.add_parser("equiv", help="what happened in the worlds, per variant, with the run-to-run spread")
+    eq.add_argument("dirs", type=Path, nargs="+")
+
     v = sub.add_parser("verify", help="compare the live game files with a backup folder")
     v.add_argument("backup", type=Path)
     rs = sub.add_parser("restore", help="emergency: put the game files back from a backup folder")
@@ -63,6 +72,24 @@ def main(argv: list[str] | None = None) -> int:
     if a.cmd == "presets":
         for pid, p in deploy.load_presets().items():
             print(f"{pid:18} {p['name']}: {p['tagline']}")
+        return 0
+    if a.cmd == "vanilla-copy":
+        from .bench import vanilla_copy
+
+        print(json.dumps(vanilla_copy(a.src, a.dst)))
+        return 0
+    if a.cmd == "bench":
+        from .bench import summarize, summary_markdown
+
+        rows = summarize(a.dirs)
+        if a.json:
+            a.json.write_text(json.dumps(rows, indent=1), encoding="utf-8")
+        sys.stdout.write(summary_markdown(rows))
+        return 0
+    if a.cmd == "equiv":
+        from .bench import equivalence, equivalence_markdown
+
+        sys.stdout.write(equivalence_markdown(equivalence(a.dirs)))
         return 0
     if a.cmd in ("verify", "restore"):
         b = safety.Backup.load(a.backup)

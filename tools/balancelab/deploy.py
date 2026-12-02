@@ -41,11 +41,14 @@ def set_records(env: Env, disabled: dict[str, bool], recompile: list[str]) -> No
 # ---------- mods ----------
 
 
-def deploy_suite(env: Env, folders: list[str]) -> list[str]:
-    """Copy the repo's code for these suite mods over the installed ones (player configs stay)."""
+def deploy_suite(env: Env, folders: list[str], root: Path | None = None) -> list[str]:
+    """Copy the repo's code for these suite mods over the installed ones (player configs stay).
+    `root`: another checkout (its mods/ and expansions/) to take them from instead."""
     done = []
     for folder in folders:
         src = SUITE_FOLDERS.get(folder)
+        if root is not None:
+            src = next((p for p in (root / "mods" / folder, root / "expansions" / folder) if (p / "mod.json").is_file()), None)
         if src is None:
             raise ValueError(f"not a suite mod: {folder}")
         dst = env.mods_dir / folder
@@ -194,4 +197,6 @@ def build_request(session: dict, staged: list[tuple[dict, Path]]) -> dict:
             "saveReload": bool(spec.get("saveReload", False)),
         })
     return {"label": session["label"], "sampleSeconds": float(session.get("sampleSeconds", 20)), "quitWhenDone": True,
-            "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])), "runs": runs}
+            "profile": bool(session.get("profile_timing", False)), "profileMethods": list(session.get("profile_methods", [])),
+            "frameLog": bool(session.get("frame_log", False)), "pathStats": bool(session.get("path_stats", False)),
+            "dirtyStats": bool(session.get("dirty_stats", False)), "runs": runs}

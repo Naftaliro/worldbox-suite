@@ -52,6 +52,9 @@ namespace BalanceLabQA
         public bool quitWhenDone = true;
         public bool profile = false;   // time the game's sections, batch jobs and suite patches (costs a little fps)
         public List<string> profileMethods = new List<string>(); // extra game methods to time, "Type.method"
+        public bool pathStats = false; // break pathfinding down by unit kind, island and outcome (PathStats.cs)
+        public bool dirtyStats = false; // who marks unit stats dirty, and recalcs per tick (DirtyStats.cs; slow)
+        public bool frameLog = false;  // every frame's time (ms) per run, for scene windows; the frame after a sample is negative (harness cost)
         public List<LabRun> runs = new List<LabRun>();
         public bool probePanels = false;            // open each suite mod's panel for a few seconds per run
         public List<string> suiteMods = new List<string>();   // every suite folder (= namespace)
@@ -114,6 +117,9 @@ namespace BalanceLabQA
         private bool _loaded;
         private StreamWriter _csv;
         private readonly List<float> _frameMs = new List<float>(65536);
+        private List<float> _frameLog;
+        private List<int> _gcFrames;
+        private int _gcSeen;
         private readonly List<KeyValuePair<string, object>> _restore = new List<KeyValuePair<string, object>>();
         private readonly int[] _tierFrames = new int[4];
         private readonly int[] _gcStart = new int[3];
@@ -149,6 +155,14 @@ namespace BalanceLabQA
             if (_req.profile)
             {
                 try { Profiler.Install(_req.profileMethods); } catch (Exception e) { _result["profiler_error"] = e.ToString(); }
+            }
+            if (_req.pathStats)
+            {
+                try { PathStats.Install(); } catch (Exception e) { _result["pathstats_error"] = e.ToString(); }
+            }
+            if (_req.dirtyStats)
+            {
+                try { DirtyStats.Install(); } catch (Exception e) { _result["dirtystats_error"] = e.ToString(); }
             }
             Flush();
         }
@@ -231,13 +245,20 @@ namespace BalanceLabQA
                         _run["speed"] = speed;
                         _startYear = MapBox.instance.map_stats.history_current_year;
                         _run["start_year"] = _startYear;
+                        _run["warmup"] = run.warmup;
                         ApplySettings(run);
                         try { ApplyZoom(run.zoom); } catch (Exception e) { _run["zoom_error"] = e.Message; }
                         OpenCsv(run.name);
                         _state = 3; _timer = 0f; _sampleTimer = 0f; _igniteTimer = 0f; _worst = 0f; _frameSum = 0f; _frames = 0;
                         _frameMs.Clear(); Array.Clear(_tierFrames, 0, 4); _skipFrame = false;
                         _perfStarted = false;
+                        _frameLog = _req.frameLog ? new List<float>(32768) : null;
+                        _gcFrames = _req.frameLog ? new List<int>() : null;
+                        _gcSeen = GC.CollectionCount(0);
+                        try { _run["stats_start"] = Checks.MapStatsSnapshot(); } catch (Exception e) { _run["stats_error"] = e.Message; }
                         if (Profiler.Installed) Profiler.Reset();
+                        if (PathStats.Installed) PathStats.Reset();
+                        if (DirtyStats.Installed) DirtyStats.Reset();
                         Sample();
                     }
                     else if (_timer > 600f) { _run["error"] = "load timeout"; _state = 1; }
@@ -245,6 +266,13 @@ namespace BalanceLabQA
                 case 3: // run and sample
                     if (Config.paused) Config.paused = false;
                     _worst = Mathf.Max(_worst, dt); _frameSum += dt; _frames++;
+                    _frameLog?.Add((float)Math.Round(dt * 1000f * (_skipFrame ? -1f : 1f), 1));
+                    if (_gcFrames != null)
+                    {
+                        // a collection since the last frame: it ran during the frame just measured
+                        int gcNow = GC.CollectionCount(0);
+                        if (gcNow != _gcSeen) { _gcSeen = gcNow; _gcFrames.Add(_frameLog.Count - 1); }
+                    }
                     if (_timer > _req.runs[_idx].warmup)
                     {
                         if (!_perfStarted) StartPerf();
@@ -419,11 +447,19 @@ namespace BalanceLabQA
                     else if (a.call == "lab.zoomIn") res = Checks.ZoomIn();
                     else if (a.call.StartsWith("lab.worldBuilder:")) res = Checks.WorldBuilder(int.Parse(a.call.Split(':')[1]));
                     else if (a.call.StartsWith("lab.giveTrait:")) { var p = a.call.Split(':'); res = "given=" + Checks.GiveTrait(p[1], p.Length > 2 ? int.Parse(p[2]) : 3); }
+                    // intensity scenes: lab.war:<n>, lab.spawn:<asset>:<n>, lab.kill:<asset>, lab.remove:<asset>, lab.power:<id>:<n>, lab.ignite:<n>
+                    else if (a.call == "lab.mark") res = "scene starts";
+                    else if (a.call.StartsWith("lab.war:")) res = Checks.StartWars(int.Parse(a.call.Split(':')[1]));
+                    else if (a.call.StartsWith("lab.spawn:")) { var p = a.call.Split(':'); res = Checks.SpawnHorde(p[1], int.Parse(p[2])); }
+                    else if (a.call.StartsWith("lab.kill:")) res = Checks.KillAll(a.call.Split(':')[1], false);
+                    else if (a.call.StartsWith("lab.remove:")) res = Checks.KillAll(a.call.Split(':')[1], true);
+                    else if (a.call.StartsWith("lab.power:")) { var p = a.call.Split(':'); res = Checks.UsePower(p[1], p.Length > 2 ? int.Parse(p[2]) : 1); }
+                    else if (a.call.StartsWith("lab.ignite:")) { int before = Ignited; Ignite(int.Parse(a.call.Split(':')[1])); res = "ignited=" + (Ignited - before); }
                     else res = Checks.Call(a);
                 }
                 catch (Exception e) { res = "error: " + (e.InnerException ?? e).Message; }
                 if (log == null) { log = new List<Dictionary<string, object>>(); _run["actions"] = log; }
-                log.Add(new Dictionary<string, object> { { "at", Math.Round(_timer, 1) }, { "call", a.call }, { "arg", a.arg }, { "result", res } });
+                log.Add(new Dictionary<string, object> { { "at", Math.Round(_timer, 1) }, { "frame", _frameLog?.Count ?? -1 }, { "call", a.call }, { "arg", a.arg }, { "result", res } });
             }
         }
 
@@ -743,6 +779,8 @@ namespace BalanceLabQA
             d["frame_ms_worst"] = Math.Round(sorted[sorted.Count - 1], 1);
             d["frames_over_100ms"] = _frameMs.Count(f => f > 100f);
             d["frames_over_250ms"] = _frameMs.Count(f => f > 250f);
+            d["frames_over_500ms"] = _frameMs.Count(f => f > 500f);
+            d["frames_over_1000ms"] = _frameMs.Count(f => f > 1000f);
             d["years"] = years;
             d["years_per_minute"] = Math.Round(years * 60.0 / secs, 2);
             d["units_start"] = _perfUnits;
@@ -863,6 +901,11 @@ namespace BalanceLabQA
         private void CloseRun()
         {
             _run["perf"] = PerfSummary();
+            if (_frameLog != null) _run["frames_ms"] = _frameLog;
+            if (_gcFrames != null) _run["gc_frames"] = _gcFrames;
+            if (PathStats.Installed) _run["path_stats"] = PathStats.Results();
+            if (DirtyStats.Installed) _run["dirty_stats"] = DirtyStats.Results();
+            try { _run["stats_end"] = Checks.MapStatsSnapshot(); } catch { }
             if (Profiler.Installed)
             {
                 _run["profile"] = Profiler.Results();

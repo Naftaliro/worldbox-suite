@@ -345,6 +345,17 @@ namespace CoreScale
                 ToggleHyperSpeed();
             }
 
+            if (GameUiStyle.ToggleButton(
+                Settings.SmoothSpeed
+                    ? $"Smooth Speed: ON ({SmoothSpeed.RecentHeldShare:P0} of ticks held)"
+                    : "Smooth Speed: OFF",
+                Settings.SmoothSpeed,
+                $"Smooth Speed|At 40x and 60x the game runs two or three simulation ticks every frame. With Smooth Speed on, a frame that would take longer than {Settings.SmoothSpeedBudgetMs:0} ms runs one tick fewer, so the picture stays smooth and game time slows down for a moment instead. The world plays exactly the same, just a little slower while it's busy.|Saved automatically"))
+            {
+                Settings.SmoothSpeed = !Settings.SmoothSpeed;
+                Settings.Save(_declare.FolderPath);
+            }
+
             GUILayout.Space(4);
 
             if (GameUiStyle.ToggleButton(

@@ -16,8 +16,12 @@ namespace CoreScale
         public float AutoTargetFps = 30f; // Frame rate Auto tries to hold before trimming more (range 15 to 60)
         public bool SkipAnimationsInStrategicZoom = true; // No walk animations, building wobble, sparkles or tile flashes while zoomed far out, where they're too small to see
         public bool ThrottleParticlesAndFlashes = true; // Lets the tiers cap particles, slash effects and tile flashes
-        public bool KeepParallelJobsOff = true; // Stability: keeps the game's multi-threaded job and chunk updates off (they crash big worlds on many-core CPUs; costs about 2 to 3 ms a frame) and gives the garbage collector short slices instead of long pauses. Off leaves the game's own choice alone
+        public bool ShortGcSlices = true; // Gives the garbage collector short 2 ms slices instead of the game's 3 ms, so its work is spread thinner across frames. Was called KeepParallelJobsOff (up to 1.2.0) and UnlockParallelism (up to 1.1)
+        public bool ForceParallelJobsOff = false; // Troubleshooting only: runs the game's unit and building updates on one thread (the game itself spreads them over all cores, like vanilla). Turn on only if a crash log points at parallel jobs; costs a few ms a frame
         public bool ForceDisableShadows = false; // Unit and building shadows always off
+        public bool RememberFailedPathSearches = true; // Units that can't reach their target ask for the same path again and again; a search that found no path is remembered and answered the same way until something it looked at changes (same answers as the game's own search, much less work on busy worlds)
+        public bool SmoothSpeed = false; // At 40x and 60x: when a frame would run over the budget below, run one simulation tick fewer in it, so the picture stays smooth and game time dips for a moment instead (the F8 HUD shows how much)
+        public float SmoothSpeedBudgetMs = 50f; // Frame time Smooth Speed tries to stay under, in milliseconds (range 20 to 500)
         public bool EnableBattalionCompression = true;
         public int BattalionPopThreshold = 12000;
         public int MinArmySizeForCompression = 30;
@@ -70,11 +74,16 @@ namespace CoreScale
 
         public KeyCode OverlayToggleKey = KeyCode.F8;
 
-        // Until 1.2 KeepParallelJobsOff was called UnlockParallelism (the opposite of what it did);
-        // an older file's value is read into the new name, same meaning. ZoomInMin was never used
-        // and is dropped (an old file's key is simply ignored).
+        // Up to 1.2.0 ShortGcSlices was called KeepParallelJobsOff, and up to 1.1 UnlockParallelism.
+        // Both said they kept the game's parallel updates off, but the game sets that flag again
+        // from its own debug option every frame, so they never did: their one lasting effect was the
+        // garbage collector's slice. An older file's value is read into the new name. ZoomInMin was
+        // never used and is dropped (an old file's key is simply ignored).
+        [JsonProperty("KeepParallelJobsOff")]
+        private bool LegacyKeepParallelJobsOff { set => ShortGcSlices = value; }
+
         [JsonProperty("UnlockParallelism")]
-        private bool LegacyUnlockParallelism { set => KeepParallelJobsOff = value; }
+        private bool LegacyUnlockParallelism { set => ShortGcSlices = value; }
 
         public static CoreScaleConfig LoadOrCreate(string modFolder)
         {
