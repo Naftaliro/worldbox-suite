@@ -3,7 +3,7 @@ import type { AppSettings } from '../../electron/ipc/appSettings'
 import type { UpdaterState } from '../../electron/ipc/updateCore'
 import type { GameStatus } from '../../electron/ipc/game'
 
-export type View = 'home' | 'mods' | 'map' | 'slots' | 'diagnostics' | 'settings'
+export type View = 'home' | 'mods' | 'map' | 'slots' | 'coop' | 'diagnostics' | 'settings'
 
 // A page with unsaved changes gets asked before the app moves away from it. It calls
 // proceed() if the user says leave (see lib/leaveGuard.ts)

@@ -14,6 +14,7 @@ import { lockDownSession } from './ipc/session'
 import { setupMapEditorHandlers } from './ipc/mapEditor'
 import { setupSlotsHandlers } from './ipc/slots'
 import { setupShareHandlers } from './ipc/share'
+import { setupCoopHandlers, shutdownCoop } from './ipc/coop'
 
 // vite-plugin-electron passes the dev server address when running `npm run dev`
 const devServerUrl = process.env.VITE_DEV_SERVER_URL
@@ -127,6 +128,7 @@ app.whenReady().then(() => {
   setupSlotsHandlers(() => mainWindow)
   setupShareHandlers(() => mainWindow)
   setupModsHandlers(() => mainWindow)
+  setupCoopHandlers(() => mainWindow)
 
   ipcMain.on('window:minimize', () => mainWindow?.minimize())
   ipcMain.on('window:maximize', () => {
@@ -189,4 +191,13 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit()
+})
+
+// hosting co-op: tell guests, and close the router port, before quitting
+let coopClosed = false
+app.on('before-quit', e => {
+  if (coopClosed) return
+  e.preventDefault()
+  coopClosed = true
+  void Promise.race([shutdownCoop(), new Promise(r => setTimeout(r, 2500))]).finally(() => app.quit())
 })

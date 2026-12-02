@@ -136,7 +136,7 @@ namespace ModernAge
         {
             if (Settings == null) return;
 
-            if ((Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) && Input.GetKeyDown(KeyCode.M))
+            if ((Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) && Settings.PanelKey != KeyCode.None && Input.GetKeyDown(Settings.PanelKey))
             {
                 ToggleHud();
             }
@@ -168,7 +168,7 @@ namespace ModernAge
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941215, _windowRect, DrawHud, "ModernAge Expansion (Alt+M)", GameUiStyle.WindowStyle);
+            _windowRect = GUI.Window(941215, _windowRect, DrawHud, $"ModernAge Expansion (Alt+{Settings.PanelKey})", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949010);
         }
 

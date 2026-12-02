@@ -10,6 +10,7 @@ import Home from './pages/Home'
 import Mods from './pages/Mods'
 import MapEditor from './pages/MapEditor'
 import SaveSlots from './pages/SaveSlots'
+import Coop from './pages/Coop'
 import Diagnostics from './pages/Diagnostics'
 import Settings from './pages/Settings'
 
@@ -84,6 +85,7 @@ export default function App() {
       case 'mods': return <Mods />
       case 'map': return <MapEditor />
       case 'slots': return <SaveSlots />
+      case 'coop': return <Coop />
       case 'diagnostics': return <Diagnostics />
       case 'settings': return <Settings />
       default: return <Home />

@@ -42,7 +42,8 @@ every `SnapshotIntervalYears` (5) in-game years the mod records: the year, world
 
 ## hotkeys & panels
 
-* `F7`: **EraChronicle panel** with the year, tracked kingdoms, last snapshot year, which chronicle file is in use, switches for era progression, auto snapshots and the Hall of Legends, **Record Chronicle Snapshot Now**, and the four most recent era milestones. the key is `ChronicleHudKey`.
+* `F7`: **EraChronicle panel** with the year, tracked kingdoms, last snapshot year, which chronicle file is in use, switches for era progression, auto snapshots and the Hall of Legends, **Record Chronicle Snapshot Now**, **Open the Hall of Legends** and the four most recent era milestones. the key is `ChronicleHudKey`.
+* **Hall of Legends window** (from the `F7` panel): this world's legends, newest first, with filters for heroes, kingdoms, great wars and other mods' moments. it reads the world's chronicle in the background and refreshes every 10 seconds while open.
 
 ## suite bar buttons (with SuiteHub)
 
@@ -79,7 +80,7 @@ in `erachronicle_config.json` and WorldBox Studio's settings editor. values outs
 
 ## works alone? / pairs well with
 
-works completely on its own. to *read* the history comfortably you want **WorldBox Studio**: its History page replays borders and charts population from these files, and Chronicle / Hall of Legends shows the legends (fallen heroes marked †). the in-game panel only shows the latest era milestones.
+works completely on its own. to *read* the history comfortably you want **WorldBox Studio**: its History page replays borders and charts population from these files, and Chronicle / Hall of Legends shows the legends (fallen heroes marked †). in the game, the `F7` panel's Hall of Legends window lists the legends too.
 
 other suite mods write into the Hall of Legends when EraChronicle is installed (by reflection, so they don't need it):
 * **ApexFactions:** a dragon bonding with a kingdom (`dragon_bond`), a protector dragon falling (`dragon_fell`) and a Legendary Ascension (`legendary_ascension`).

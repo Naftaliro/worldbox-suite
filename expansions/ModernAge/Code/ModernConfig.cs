@@ -44,6 +44,7 @@ namespace ModernAge
         public float AntiTankBonus = 1.65f;
         public float AntiAirBonus = 1.85f;
         public float RadarRangeTiles = 44f;
+        public KeyCode PanelKey = KeyCode.M; // Opens the panel together with Alt
 
         public static ModernAgeConfig LoadOrCreate(string modFolder)
         {

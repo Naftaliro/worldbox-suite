@@ -37,7 +37,7 @@ from tier 2, a kingdom paves a straight road between its first and last city (wh
 
 ## hotkeys & panels
 
-`Alt+M` opens the **ModernAge panel**: vehicles deployed, SAM shots, highway tiles, counter-play stats (bullets deflected, armor countered, aircraft hit), switches for automatic tech and the radar rings, sandbox buttons (**Advance #1 Kingdom +1 Tech Tier**, **Deploy Armored Column** of 2 MBTs and 2 light tanks, **Scramble Air Wing** of 2 jets and 2 attack helicopters, all for the biggest kingdom at its capital), and the first 8 kingdoms with their tier, government and specialty. the key isn't configurable.
+`Alt+M` opens the **ModernAge panel**: vehicles deployed, SAM shots, highway tiles, counter-play stats (bullets deflected, armor countered, aircraft hit), switches for automatic tech and the radar rings, sandbox buttons (**Advance #1 Kingdom +1 Tech Tier**, **Deploy Armored Column** of 2 MBTs and 2 light tanks, **Scramble Air Wing** of 2 jets and 2 attack helicopters, all for the biggest kingdom at its capital), and the first 8 kingdoms with their tier, government and specialty. change the key with `PanelKey` (pressed together with Alt).
 
 ## suite bar buttons (with SuiteHub)
 
@@ -53,6 +53,7 @@ in `modernage_config.json` and WorldBox Studio's settings editor.
 | setting | default | what it does |
 |---|---|---|
 | `EnableAutoProgression` | on | kingdoms climb tech tiers on their own |
+| `PanelKey` | M | opens the panel together with Alt |
 | `EnableHighways` | on | tier 2+ kingdoms pave highways |
 | `EnableRadarUmbrella` | on | tier 3 capitals shoot down enemy aircraft |
 | `ShowRadarRings` | on | draw the radar domes |

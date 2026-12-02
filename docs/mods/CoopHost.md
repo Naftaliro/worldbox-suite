@@ -1,37 +1,65 @@
 # CoopHost
 
-**core pack · works on its own · hotkey `Alt+C`**
+**core pack · works on its own in the game, hosted from WorldBox Studio · hotkey `Alt+C`**
 
-CoopHost turns your game into a small co-op server. a friend opens a web page from your computer in any browser and gets the **Co-Op God Console**: a live map of your world with their own camera, plus brushes to spawn creatures, paint terrain and call down disasters, all happening in your game for real. your game stays in charge (the friend's actions are queued and carried out by your WorldBox), and a join PIN keeps strangers out. it works over your home network, Tailscale or a playit.gg tunnel; nobody else needs WorldBox or the mod.
+CoopHost lets friends play god in your world with you. you host from **WorldBox Studio**'s **Co-op** page; your friends paste your invite code into their Studio and get a live map of your world with every god power the game has (the game's own toolbar tabs, including creatures and powers other mods add). what they do happens in your game for real, as if you'd clicked it, and you decide what each guest may do. they don't need your mods or your world, only WorldBox Studio.
 
-## what it does
+new in 1.2.3: CoopHost was rebuilt. up to 1.2.2 it ran a small web server in the game with a join PIN and a browser page with a dozen hand-picked powers; now the game only talks to Studio on your own PC, and Studio does the hosting, with an encrypted connection.
 
-### the server
-* a small built-in web server on port `Port` (27777) that needs no admin rights. start and stop it from the `Alt+C` panel, from SuiteHub's power bar, or have it start with the game (`AutoStartServer`).
-* the panel shows your **LAN URL** (`http://<your-ip>:27777`) and the **join PIN**. for a friend outside your network, share the port with Tailscale or playit.gg.
-* the guest's browser polls a snapshot of the world about 3 times a second: world name, year, paused state, kingdoms, cities, wars, and up to `MaxStreamedUnits` (1,200) sampled units, plus a terrain picture that's resent when the map changes or you paint on it. nothing is prepared while no browser is connected.
+## how it fits together
 
-### what the guest can do
-* **spawn:** humans, elves, orcs, dwarves, wolves, Wolfkin, bears, dragons (up to 12 at a time, by brush size). with ModernAge installed, also light tanks, main tanks, attack helicopters and jets. boats can't be spawned.
-* **paint terrain:** grassland, sand, deep ocean, mountains, jungle, permafrost, road / bridge, stone wall (brush radius 1–14).
-* **powers:** bless & heal, lightning, meteor, fire, rain.
-* **global:** pause / resume the world, world peace (ends all wars), start a war between the two biggest kingdoms (through the game's normal war start, so other mods' war rules apply: ApexFactions can refuse it, GrandWarfare's pacts pull allies in).
-* their own camera (pan and zoom in the browser), independent of yours.
-* their cursor shows up in your game as a golden crosshair with their name (`ShowGuestCursorInGame`), and the panel keeps a feed of their last 10 actions.
+* **your game (CoopHost):** opens a link for Studio on `127.0.0.1` only (port `Port`, 27777), so nothing outside your PC can reach the game. Studio proves it's yours with a fresh random token the game writes to `coop_bridge.json` in its data folder every start. while you host, the game sends Studio its map picture (the same pixels it draws zoomed out), kingdom borders, the year, kingdoms, cities, wars, a sample of up to `MaxStreamedUnits` units and where your camera is; and carries out your guests' powers, at most 32 a frame.
+* **your Studio (hosting):** listens for guests on its own port (27780 by default), makes the invite code, checks every guest action against what you allowed, sends each guest the world, and keeps a chat and activity feed.
+* **your friend's Studio (joining):** connects with the invite code, draws your world and sends their powers, cursor and chat.
 
-### security
-* every request needs the join PIN. a new install gets a random 6-digit PIN; a blank, too-short or non-numeric PIN in the settings file is replaced with a fresh one. **Rotate Join PIN** makes a new one and older sessions have to enter it again.
-* after 10 wrong PINs within 5 minutes, joining is refused for everyone for 5 minutes, and the panel says so.
-* the PIN is kept out of `Player.log` (people paste that into bug reports).
-* the API sends no cross-site headers, so other websites you have open can't use it; names are escaped; at most 16 requests are handled at once; slow or oversized requests are dropped. guest actions are queued and run at most 24 per frame.
+## hosting
+
+1. start WorldBox with CoopHost on, then open Studio's **Co-op** page (**Host my world**).
+2. pick your name, what new guests may do, and whether friends outside your home network may join (below), then **Start hosting**. Windows may ask to let WorldBox Studio through the firewall: allow it on private networks.
+3. **Copy** the invite code and send it to your friends. it's hidden on screen unless you press the eye (handy when streaming). **New code** makes a fresh one: the old code stops working, guests already in stay.
+4. the page shows each guest with their color; change what they may do at any time, or remove them.
+
+you can also start and stop hosting from the game: the `Alt+C` panel and SuiteHub's power-bar button ask Studio to do it (the code shows in Studio, never in the game).
+
+### what a guest may do
+
+| level | what it allows |
+|---|---|
+| **Watch** | sees the world, changes nothing |
+| **Build** (default) | every power that doesn't hurt: creatures, terrain, blessings, rain, seeds, buildings... |
+| **Everything** | every power, disasters and bombs too, and pausing the world |
+
+a power counts as harmful when its id names a disaster, bomb, curse, plague, fire, acid, lava, a demon, dragon, alien, zombie, eraser and so on (the guest's palette marks them with a red dot). powers that open windows, toggle world laws or select units aren't offered at all: everything a guest can use acts on a tile, like a click of your mouse. each guest may use at most 30 powers a second.
+
+### reaching your friends
+
+the invite code lists every address your friends might reach you on, and their Studio tries them all at once:
+
+* **your home network:** friends on the same Wi-Fi or LAN.
+* **Tailscale:** if you and your friends use [Tailscale](https://tailscale.com), it works from anywhere with nothing to set up. the most reliable way over the internet.
+* **the internet (opt-in):** **Let friends join over the internet** asks your router to forward the port (UPnP) while you host, and removes the forward when you stop (or after 4 hours, if Studio closes without cleaning up). this needs UPnP on in your router, and doesn't work when your internet provider shares one address between many homes (carrier NAT); Studio says so when that's the case. you can also forward the port (TCP 27780) by hand.
+
+## joining
+
+open Studio's **Co-op** page, **Join a friend**, paste the invite code, pick your name and **Join**.
+
+* **the map:** scroll to zoom, drag with the right mouse button to move. units show in their kingdom's color (wild creatures grey, kings bigger), city names appear as you zoom in, the dashed box is what the host is looking at (**Go to the host's view** jumps there), and other guests' cursors show with their names.
+* **powers:** the host's toolbar tabs with the game's own icons. pick one and click (or drag, for powers you can hold) on the map; brush sizes work like in the game. powers you aren't allowed are greyed out.
+* **chat** goes to the host and every guest; the host's game shows it in its activity feed too.
+
+## security
+
+* the game's link only listens on `127.0.0.1` and needs the token from your data folder.
+* every connection between Studios is encrypted and authenticated (AES-256-GCM, keys derived with HKDF-SHA256 from the invite's 128-bit secret and both sides' fresh random values). someone without the code can't read, change or replay anything, and can't guess their way in: a wrong code fails the first encrypted message and the connection is dropped. there's no PIN and no lockout to trip.
+* names are cleaned, messages are size-limited, at most 8 guests at a time, and every guest action is checked on your side before the game sees it.
 
 ## hotkeys & panels
 
-`Alt+C` opens the **CoopHost panel**: status, LAN URL, join PIN, server on/off, **Rotate Join PIN**, guest cursor on/off, **Resend Full Terrain Map** (after big terrain changes) and the recent co-op activity feed. the key isn't configurable.
+`Alt+C` opens the **CoopHost panel**: whether Studio is connected and hosting, the guests and their levels, **Start/Stop hosting** (through Studio), guest cursors on/off and the recent activity (powers used, chat). change the key with `PanelKey` (pressed together with Alt).
 
 ## suite bar buttons (with SuiteHub)
 
-* **Suite: Rules → Co-Op God Console Host**: starts or stops the server and shows the URL and PIN in a message.
+* **Suite: Rules → Co-op (hosted from Studio)**: asks Studio to start or stop hosting.
 * SuiteHub's `F5` hub has a button that opens `Alt+C`.
 
 ## settings
@@ -40,48 +68,40 @@ in `coophost_config.json` and WorldBox Studio's settings editor.
 
 | setting | default | range | what it does |
 |---|---|---|---|
-| `Port` | 27777 | 1024–65535 | port the server listens on |
-| `JoinPin` | random 6 digits | 4–12 digits | the PIN guests must enter |
-| `AutoStartServer` | off | | start the server when the game starts |
-| `ShowGuestCursorInGame` | on | | show the guest's crosshair in your game |
-| `MaxStreamedUnits` | 1200 | 200 or more | units sent to the browser per snapshot |
+| `Port` | 27777 | 1024–65535 | local port Studio talks to the game on (only this PC can reach it) |
+| `ShowGuestCursorInGame` | on | | show each guest's cursor and name in your game |
+| `PanelKey` | C | | opens the panel together with Alt |
+| `MaxStreamedUnits` | 3000 | 200–20000 | units sent to guests a few times a second |
+
+Studio keeps the hosting choices (your name, port, internet, new guests' level) in its own settings.
 
 ## what's saved where
 
-* **settings:** `coophost_config.json` in `mods_config/DEV_3HZ_WORLDBOX_COOPHOST/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_COOPHOST\`), including the join PIN. a Workshop update or reinstall never touches it. up to 1.1 it lived in the mod folder; the first 1.2 start copies it over (checked byte for byte) and keeps the original in the mod folder's `.pre-1.2` folder.
-* **the console page:** `WebClient/index.html` in the CoopHost mod folder; the server serves it from there.
-* **in your world save:** nothing of its own; whatever the guest did is ordinary world changes.
-
-## new in 1.2
-
-* the guest's "start a war" goes through the game's own `DiplomacyManager.startWar`, so ApexFactions' doctrines and truces and GrandWarfare's defense pacts see it (it used to call `WarManager.newWar` directly).
-* settings moved out of the mod folder into `mods_config/DEV_3HZ_WORLDBOX_COOPHOST/` (see above).
-* on the Steam Workshop it's its own item; it needs only NeoModLoader.
+* **settings:** `coophost_config.json` in `mods_config/DEV_3HZ_WORLDBOX_COOPHOST/`, in WorldBox's data folder next to your saves (on Windows `%USERPROFILE%\AppData\LocalLow\mkarpenko\WorldBox\mods_config\DEV_3HZ_WORLDBOX_COOPHOST\`). 1.2.2's `JoinPin` and `AutoStartServer` are dropped the first time 1.2.3 starts.
+* **`coop_bridge.json`** in the same folder: the local port and this session's token, rewritten every start.
+* **in your world save:** nothing of its own; whatever guests did is ordinary world changes.
 
 ## works alone? / pairs well with
 
-works completely on its own.
+the game side works on its own (any mods' powers show up), but hosting and joining need WorldBox Studio.
 
-* **ModernAge:** the console shows a ModernAge section (tanks, helicopters, jets) when ModernAge is loaded.
-* **SuiteHub:** the server switch on the power bar.
+* **SuiteHub:** the hosting switch on the power bar.
 
 ## compatibility
 
-* no Harmony patches. it only uses the game's own spawn, terraform and power calls, so other mods' units, kingdoms and tiles show up in the console like any others (units are sent as positions with their kingdom, not sprites).
-* another program already using port 27777 stops the server from starting; the panel/message shows the error, and you can pick another `Port`.
+* no Harmony patches. guest powers go through the game's own power actions (what `PlayerControl.clickedFinal` calls), with the guest's brush size set for that one use and the host's brush put back right after.
+* another program on port 27777 stops the local link; the `Alt+C` panel shows the error, and you can pick another `Port`.
 
 ## for modders
 
 no Harmony patches.
 
-public methods on `CoopHost.Main.Instance`: `GetState("server")`, `ToggleServer`, `ToggleHud`.
+public methods on `CoopHost.Main.Instance`: `GetState("server")` (hosting), `ToggleServer` (asks Studio), `ToggleHud`.
 
-HTTP endpoints live under `/api/*` and all check the PIN; the page itself is served at `/`.
+the local link: frames of a 4-byte little-endian length, a kind byte (1 JSON, 2 deflated map blocks) and the payload. Studio's side is `app/electron/ipc/coopHost.ts`; the guest protocol is in `coopCore.ts`.
 
 ## known limitations
 
-* one guest console at a time is what it's built for; several browsers can connect, but they share one guest cursor and one activity feed.
-* the PIN lockout is for everyone, because playit.gg tunnels arrive from one shared address: someone guessing can lock your real friend out for 5 minutes. rotate the PIN if that happens.
-* the server speaks plain HTTP. on a LAN or Tailscale that's fine; over the open internet the PIN travels unencrypted.
-* turning the server on from SuiteHub's power bar shows the PIN on screen, so mind it if you're streaming.
-* the guest's spawn list is fixed (it doesn't list creatures from other mods, except ModernAge's vehicles).
+* guests see the map picture, units as dots and city names, not the game's sprites and animations.
+* a power that needs a held mouse drag in a particular direction (like moving units around) isn't offered.
+* the host's PC does the work for everyone: a huge world at 60x is as slow for guests as it is for the host.

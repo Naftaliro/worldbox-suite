@@ -208,7 +208,7 @@ namespace WorldRelics
         {
             if (Settings == null) return;
 
-            if ((Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) && Input.GetKeyDown(KeyCode.R))
+            if ((Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt)) && Settings.PanelKey != KeyCode.None && Input.GetKeyDown(Settings.PanelKey))
             {
                 ToggleHud();
             }
@@ -257,7 +257,7 @@ namespace WorldRelics
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
-            _windowRect = GUI.Window(941214, _windowRect, DrawHud, "WorldRelics: Walls & Ruins (Alt+R)", GameUiStyle.WindowStyle);
+            _windowRect = GUI.Window(941214, _windowRect, DrawHud, $"WorldRelics: Walls & Ruins (Alt+{Settings.PanelKey})", GameUiStyle.WindowStyle);
             GameUiStyle.DrawTooltip(949008);
         }
 

@@ -478,11 +478,89 @@ namespace EraChronicle
             try { LegendsSystem.RecordExternal(kind, name, species, kingdom, text); } catch { }
         }
 
+        // ---------- Hall of Legends viewer ----------
+
+        private bool _showLegends;
+        private Rect _legendsRect = new Rect(700, 110, 440, 500);
+        private Vector2 _legendsScroll;
+        private string _legendsFilter = "all";
+        private volatile List<LegendEntry> _legends;
+        private float _legendsAskedAt = -99f;
+        private int _legendsBusy;
+
+        private static readonly (string id, string label)[] LegendFilters = { ("all", "All"), ("hero", "Heroes"), ("kingdom", "Kingdoms"), ("great_war", "Great wars"), ("other", "Other") };
+
+        public void ToggleLegends()
+        {
+            _showLegends = !_showLegends;
+            if (_showLegends) RefreshLegends();
+        }
+
+        private void RefreshLegends()
+        {
+            if (System.Threading.Interlocked.CompareExchange(ref _legendsBusy, 1, 0) != 0) return;
+            _legendsAskedAt = Time.unscaledTime;
+            string path = ChronicleStore.CurrentPath;
+            Task.Run(() =>
+            {
+                try { _legends = ChronicleStore.ReadLegends(path); }
+                finally { System.Threading.Interlocked.Exchange(ref _legendsBusy, 0); }
+            });
+        }
+
+        private static bool Matches(LegendEntry l, string filter)
+        {
+            string k = l.Kind ?? "";
+            switch (filter)
+            {
+                case "all": return true;
+                case "hero": return k.StartsWith("hero");
+                case "kingdom": return k.StartsWith("kingdom");
+                case "great_war": return k == "great_war";
+                default: return !k.StartsWith("hero") && !k.StartsWith("kingdom") && k != "great_war";
+            }
+        }
+
+        private void DrawLegends(int id)
+        {
+            GameUiStyle.DrawCloseButton(_legendsRect, () => _showLegends = false);
+            var list = _legends;
+            int total = list?.Count ?? 0;
+            GameUiStyle.Label(ChronicleStore.CurrentPath == null ? "Load a world to see its legends." : $"{total} legend{(total == 1 ? "" : "s")} in this world, newest first",
+                "Hall of Legends|Heroes who rose and fell, kingdoms founded and fallen, great wars and other mods' moments, from this world's chronicle. WorldBox Studio's History page shows them with charts and maps.", isHeader: true);
+            GUILayout.BeginHorizontal();
+            foreach (var (fid, label) in LegendFilters)
+            {
+                if (GameUiStyle.ToggleButton(label, _legendsFilter == fid, "Show|Only this kind of legend.")) { _legendsFilter = fid; _legendsScroll = Vector2.zero; }
+            }
+            GUILayout.EndHorizontal();
+            _legendsScroll = GUILayout.BeginScrollView(_legendsScroll, GUILayout.Height(_legendsRect.height - 110));
+            int shown = 0;
+            if (list != null)
+            {
+                foreach (var l in list)
+                {
+                    if (!Matches(l, _legendsFilter)) continue;
+                    if (++shown > 300) { GameUiStyle.Subtle("… older legends are in WorldBox Studio's History page."); break; }
+                    GameUiStyle.Subtle($"Year {l.Year}: {l.Text}");
+                }
+            }
+            if (shown == 0) GameUiStyle.Subtle(_legendsBusy == 1 && list == null ? "Reading the chronicle…" : "Nothing here yet.");
+            GUILayout.EndScrollView();
+            GameUiStyle.CaptureTooltip();
+            GUI.DragWindow();
+        }
+
         private void DrawPanelGui()
         {
             if (!_showHud || Settings == null) return;
             GameUiStyle.BeginFrame();
             _windowRect = GUI.Window(941207, _windowRect, DrawHud, "EraChronicle (F7)", GameUiStyle.WindowStyle);
+            if (_showLegends)
+            {
+                if (Time.unscaledTime - _legendsAskedAt > 10f) RefreshLegends();
+                _legendsRect = GUI.Window(941218, _legendsRect, DrawLegends, "Hall of Legends", GameUiStyle.WindowStyle);
+            }
             GameUiStyle.DrawTooltip(949006);
         }
 
@@ -530,6 +608,14 @@ namespace EraChronicle
             {
                 RecordSnapshot(stats);
                 _lastSnapshotYear = year;
+            }
+
+            if (GameUiStyle.ToggleButton(
+                _showLegends ? "Hall of Legends: open" : "Open the Hall of Legends",
+                _showLegends,
+                "Hall of Legends|A window with this world's legends: heroes, kingdoms founded and fallen, great wars and other mods' moments, newest first."))
+            {
+                ToggleLegends();
             }
 
             GUILayout.Space(6);

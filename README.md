@@ -8,9 +8,9 @@ catppuccin mocha everywhere.
 
 <!-- app screenshots go here: docs/screenshots/app-home.png, app-mods.png, app-save-slots.png, app-world-editor.png, app-map-editor.png, app-diagnostics.png -->
 
-**co-op god console — two players sharing one live map with independent cameras**
+**co-op from WorldBox Studio: a guest's view of the host's world, with the game's own god powers**
 
-![WorldBox Co-Op God Console](docs/screenshots/coop-god-console.png)
+![WorldBox Studio co-op, joined to a friend's world](docs/screenshots/coop-studio-guest.png)
 
 **warden sentinel species & upgraded worldbox-style toolbar art (32×32 pixel art)**
 
@@ -79,7 +79,7 @@ each mod also works on its own. the full guide for every mod (features, hotkeys,
 * **ApexFactions** (`Alt+A`): the **Warden** sentinel species (34 animated sprites, 1v30 balance, sleeping-giant grudges, anti-alien coalitions & xeno reverse-engineering) and **living kingdoms**: almost anything alive can found a kingdom. animals, demons, ice spirits (cold ones), fire skulls, ghosts, skeletons, angels, fairies, bandits, aliens and more found one when enough of them gather; lone beings like evil & white mages, necromancers, druids and plague doctors found one once they're old or strong enough and gather followers; fire elementals serve demon kingdoms, and when they and demons threaten a city, the **Order of White Mages** sends a band to fight them. realms founded by a lone caster usually stay orders and covens (a soft cap of 600 of their own kind), but now and then one is a **Legendary Ascension** with no limit at all, and the whole world hears about it. 30 animal personalities live in the **Species Manager**, and every creature has its own toggle in the **Living Kingdoms** tab and the app. plus **dragon protectors**: a wild dragon that rests near a kingdom long enough bonds as its guardian, never burns it, hunts its enemies and is mourned when it falls (**Bless Dragon** on the Powers bar bonds one right away).
 * **WorldRelics** (`Alt+R`): wide imperial highways & strait bridges, fortified citadels around capitals, city walls, dense cities, tectonic events (**Pangaea Drift**, **Empire-Safe Rift**) and centuries-long mossy ruins.
 * **LivingWorld** (`Alt+L`): a world that changes over the centuries. **climate eras** (ice ages creeping down from the poles, great droughts, volcanic eras, verdant ages) spread as moving fronts, hold, then fade and give the land back, and habitats move with them. fire elementals suffer in the cold and the rain, and a big outbreak of them makes an ice age likelier. kingdoms with spare gold **reclaim ruined land** (ash wastes, corruption, infernal ground, creep, climate damage) a few tiles a year, crowded coastal cities **build out into the shallows**, and crowded maritime kingdoms **raise new islands**. deep ocean, straits and channels are never touched, and everything a city built stays put.
-* **CoopHost** (`Alt+C`): host-authoritative co-op god mode over LAN, Tailscale or playit.gg with a join PIN (wrong guesses lock joining for 5 minutes), and a live browser **Co-Op God Console** with its own camera, brushes, spawners and disasters.
+* **CoopHost** (`Alt+C`): **co-op from WorldBox Studio**. host on Studio's Co-op page and send friends an invite code; they get a live map of your world and every god power your game has (other mods' too), with Watch / Build / Everything permissions per guest, chat, their cursors in your game, and an encrypted connection over your home network, Tailscale or (one switch, via UPnP) the internet.
 
 ### opt-in expansion (`expansions/ModernAge/` — `Alt+M`)
 

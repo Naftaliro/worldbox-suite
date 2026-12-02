@@ -26,6 +26,7 @@ namespace WorldRelics
         public int WildOvergrowthYears = 210; // Years until a ruin is wild and overgrown (range 0 to 100000)
 
         public bool EnableDenseCities = false; // Tighter city footprints, roomier homes and faster upgrades (reversible)
+        public KeyCode PanelKey = KeyCode.R; // Opens the panel together with Alt
 
         // Pangaea Drift, Tectonic Rift and their three settings moved to LivingWorld in 1.2, which
         // carries the values over once. Keys this version doesn't know (those three, in an older

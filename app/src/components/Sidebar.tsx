@@ -1,4 +1,4 @@
-import { Home, Puzzle, Map, Save, Activity, Settings, Play, Loader2 } from 'lucide-react'
+import { Home, Puzzle, Map, Save, Users, Activity, Settings, Play, Loader2 } from 'lucide-react'
 import { useState } from 'react'
 import { useAppStore, type View } from '../store/useAppStore'
 
@@ -7,6 +7,7 @@ const NAV: { view: View; label: string; icon: React.ReactNode }[] = [
   { view: 'mods', label: 'Mods', icon: <Puzzle size={16} /> },
   { view: 'map', label: 'Map Editor', icon: <Map size={16} /> },
   { view: 'slots', label: 'Save Slots', icon: <Save size={16} /> },
+  { view: 'coop', label: 'Co-op', icon: <Users size={16} /> },
   { view: 'diagnostics', label: 'Diagnostics', icon: <Activity size={16} /> },
 ]
 

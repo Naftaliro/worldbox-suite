@@ -1,38 +1,34 @@
-[h1]CoopHost: co-op god mode in a browser[/h1]
+[h1]CoopHost: play god together[/h1]
 
-Let a friend play god in your world from any web browser. They get a live map with their own camera and can spawn creatures, paint terrain and call down disasters, all happening in your game for real. A join PIN keeps strangers out. Nobody else needs WorldBox.
+Let friends play god in your world with you. You host from WorldBox Studio, send your friends an invite code, and they get a live map of your world with every god power your game has, including creatures and powers from other mods. What they do happens in your game for real, and you decide what each friend may do.
 
-[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url].[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works completely on its own.
+[b]Requires [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url] and [url=https://github.com/Naftaliro/worldbox-suite/releases/latest]WorldBox Studio[/url] (free) for hosting and joining.[/b] Part of [url=https://github.com/Naftaliro/worldbox-suite]worldbox-suite[/url], but works on its own.
 
 [h2]Features[/h2]
 [list]
-[*][b]Built-in server[/b] on port 27777, no admin rights needed. Works on your home network, over Tailscale or through a playit.gg tunnel.
-[*][b]Co-Op God Console[/b] in the browser: a live map of kingdoms, cities, wars and units with its own pan and zoom.
-[*][b]Spawn[/b] humans, elves, orcs, dwarves, wolves, Wolfkin, bears and dragons.
-[*][b]Paint[/b] grassland, sand, deep ocean, mountains, jungle, permafrost, roads and stone walls.
-[*][b]Powers:[/b] bless & heal, lightning, meteor, fire, rain, plus pause, world peace and "start a war" (through the game's normal war start, so other mods' war rules still apply).
-[*]Your friend's cursor shows up in your game as a golden crosshair with their name, and you see a feed of what they do.
-[*][b]Join PIN:[/b] a random 6-digit PIN, rotate it any time. After 10 wrong guesses joining is paused for 5 minutes. The PIN never goes into the game log.
+[*][b]Invite codes:[/b] start hosting on Studio's Co-op page, copy the code, send it. Friends paste it into their Studio and they're in. Up to 8 at a time.
+[*][b]Every god power:[/b] guests get your game's own toolbar tabs with the game's icons and brush sizes: creatures, terrain, seeds, rain, buildings, disasters, bombs.
+[*][b]You're in charge:[/b] each guest can Watch, Build (everything that doesn't hurt) or do Everything (disasters, bombs, pausing). Change it any time, or remove a guest.
+[*][b]Live map:[/b] guests see your world's map, kingdom borders, units in their kingdom colors, city names, where you're looking and each other's cursors, with their own zoom and pan.
+[*][b]In your game:[/b] each guest's cursor shows in their color with their name, and Alt+C shows who's here and what they did.
+[*][b]Chat[/b] between you and your guests.
+[*][b]Encrypted:[/b] everything between Studios is encrypted and only works with your invite code. The game itself only talks to Studio on your own PC.
+[*][b]Reaching friends:[/b] your home network, Tailscale from anywhere, or the internet with one switch (Studio asks your router to open the port while you host, and closes it when you stop).
 [/list]
 
 [h2]Controls[/h2]
 [list]
-[*][b]Alt+C[/b]: CoopHost panel with the address to share, the PIN, server on/off, Rotate PIN, guest cursor on/off and the activity feed.
-[*]Settings (port, PIN, auto-start, units streamed) are in coophost_config.json. Your settings live in WorldBox's data folder (mods_config), not in the mod folder, so Workshop updates never reset them.
-[/list]
-
-[h2]Pairs well with[/h2]
-[list]
-[*][b]ModernAge:[/b] the console gets tanks, helicopters and jets to spawn.
-[*][b]SuiteHub:[/b] a server switch on the power bar.
+[*][b]Alt+C[/b]: CoopHost panel: hosting status, guests, start/stop hosting, guest cursors on/off and recent activity.
+[*]Hosting and joining: WorldBox Studio's Co-op page.
 [/list]
 
 [h2]Good to know[/h2]
 [list]
-[*]It's plain HTTP: fine on a LAN or Tailscale; over the open internet the PIN travels unencrypted.
-[*]The wrong-PIN lockout applies to everyone, so a stranger guessing can lock your friend out for 5 minutes. Rotate the PIN if that happens.
+[*]Your friends don't need your mods or your world, only WorldBox Studio.
+[*]Guests see the map and units as dots, not the game's sprites and animations.
+[*]Your PC does the work for everyone: a huge world at 60x is as slow for guests as for you.
 [*]No Harmony patches.
 [/list]
 
-Full guide with every setting: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/CoopHost.md]CoopHost on GitHub[/url]
+Full guide: [url=https://github.com/Naftaliro/worldbox-suite/blob/main/docs/mods/CoopHost.md]CoopHost on GitHub[/url]
 Source, issues and the rest of the pack: [url=https://github.com/Naftaliro/worldbox-suite]github.com/Naftaliro/worldbox-suite[/url]

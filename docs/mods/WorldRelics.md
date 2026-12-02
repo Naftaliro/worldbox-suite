@@ -32,7 +32,7 @@ Pangaea Drift, the Empire-Safe Tectonic Rift and rare natural rifts moved to [Li
 
 ## hotkeys & panels
 
-`Alt+R` opens the **WorldRelics panel**: built counts (wall tiles, bridges, highways, citadels, ruin sites), switches for dense cities, highways, citadels, walls, bridges and ruin decay, buttons to build highways & citadels, walls and bridges right now, **Age Ruins +60 Years**, a note pointing to LivingWorld's tectonics, and the ruin list. the key isn't configurable.
+`Alt+R` opens the **WorldRelics panel**: built counts (wall tiles, bridges, highways, citadels, ruin sites), switches for dense cities, highways, citadels, walls, bridges and ruin decay, buttons to build highways & citadels, walls and bridges right now, **Age Ruins +60 Years**, a note pointing to LivingWorld's tectonics, and the ruin list. change the key with `PanelKey` (pressed together with Alt).
 
 ## suite bar buttons (with SuiteHub)
 
@@ -47,6 +47,7 @@ in `worldrelics_config.json` and WorldBox Studio's settings editor. panel switch
 | setting | default | range | what it does |
 |---|---|---|---|
 | `EnableCityWalls` | on | | cities build walls |
+| `PanelKey` | R | | opens the panel together with Alt |
 | `MinPopForWalls` | 85 | 0–100,000 | people a city needs for walls |
 | `MinPopForIronWalls` | 260 | 0–100,000 | people for iron instead of stone |
 | `EnableSeaBridges` | on | | bridges across narrow straits |

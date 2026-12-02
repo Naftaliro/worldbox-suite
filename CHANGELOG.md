@@ -4,17 +4,21 @@ all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod i
 
 ## 1.2.3
 
-faster 60x on slow worlds, a one-switch Performance mode, and honest benchmark numbers.
+co-op rebuilt around WorldBox Studio, faster 60x on slow worlds, a one-switch Performance mode, and honest benchmark numbers.
 
 ### mods
 
+* **CoopHost, rebuilt: co-op from WorldBox Studio.** up to 1.2.2 the game ran a small web server with a 6-digit PIN and a browser page offering a dozen hand-picked powers, over plain HTTP. now the game only opens a link to Studio on your own PC (`127.0.0.1`, with a fresh token every start), and Studio does the hosting: an invite code to send, an encrypted connection (AES-256-GCM, keys from the code's 128-bit secret), up to 8 guests, and Watch / Build / Everything permissions per guest that you can change or revoke any time. guests get every god power your game's toolbar has, in its own tabs with its own icons and brush sizes (other mods' creatures and powers included), carried out as your own clicks; a live map of your world (the game's map picture, kingdom borders, units in kingdom colors, city names, your camera); chat; and their cursors in your game in their own colors. tested against the real game: a guest joined, spawned creatures, painted mountains (the change reached the guest's map) and was refused a bomb at Build. the browser page, the PIN and its lockout are gone. see [docs/mods/CoopHost.md](docs/mods/CoopHost.md).
 * **CoreScale: Auto Speed** (`AutoSpeed`, on). every simulation tick moves the world on by the same game time, so on a world where one tick costs far more than drawing the frame, the third tick of 60x adds only a few percent of game speed but costs a third of the frame rate. Auto Speed measures both and runs the fewest ticks per frame that keep the game speed within `AutoSpeedMaxLoss` (5%) of running them all; on a fast world it never steps in. Balance Lab at 60x: a long-played 9×9 archipelago at 12.9 fps instead of 9.2 for 5% less game speed, an 18×18 map of 14,000 units at 3.4 instead of 2.3 for 3% less. switch in the `F8` HUD, which shows what it settled on.
 * **CoreScale: Turbo Mode turns on Smooth Speed**, so the one switch is a full performance mode: the archipelago at 40x runs at 22.8 fps, more than twice vanilla's 10.3, with 8% more game time per second than vanilla.
 * **CoreScale: a one-time Turbo Mode tip.** when a world at 40x or 60x stays under 15 fps for a minute with Turbo Mode off, a message says once where Turbo Mode is (`ShowPerformanceTip`, on; it never shows again).
+* **EraChronicle: the Hall of Legends in the game.** the `F7` panel opens a window with this world's legends, newest first, filtered by heroes, kingdoms, great wars or other mods' moments (it used to be readable only in WorldBox Studio).
+* **every panel key can be changed:** WorldRelics (`Alt+R`), ModernAge (`Alt+M`) and CoopHost (`Alt+C`) get a `PanelKey` setting like the other mods', pressed together with Alt.
 * **VisualPolish:** the Always HD hooks are only installed once Always HD is used. they wrapped a check the game makes thousands of times a frame, for every player.
 
 ### WorldBox Studio (the app)
 
+* **Co-op page.** **Host my world**: start hosting, copy the invite code (hidden on screen unless you show it), make a new one, see and manage guests, chat, and a live map of what they see. it finds your home-network and Tailscale addresses, and **Let friends join over the internet** asks your router to forward the port (UPnP) while you host and removes it when you stop. **Join a friend**: paste a code and play in their world with their powers, a zoomable map and chat.
 * **Performance mode** on the Mods page: CoreScale's Turbo Mode as one switch, next to the difficulty & pace presets, so it's easy to find without opening the game. it changes only that setting.
 
 ### benchmarks, corrected

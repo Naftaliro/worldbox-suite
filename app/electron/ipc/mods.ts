@@ -91,6 +91,11 @@ function info(c: NonNullable<typeof cached>): InstallInfo {
   return { root: c.install.root, source: c.source, buildId: c.install.manifest?.buildId, modsDir: c.install.modsDir, others: c.others }
 }
 
+/** The game's mods_config folder (where suite mods keep their files), if the game's data folder is known. */
+export async function modsConfigDir(): Promise<string | undefined> {
+  return (await userDataPaths().catch(() => null))?.modsConfigDir
+}
+
 async function deps(): Promise<ModsDeps | null> {
   const c = await resolveInstall()
   if (!c) return null

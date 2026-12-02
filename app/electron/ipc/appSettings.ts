@@ -21,6 +21,11 @@ export interface AppSettings {
   experimentalNoticeDone?: boolean
   // suite mods the player removed, so automatic updates don't put them back
   uninstalledSuite?: string[]
+  // co-op: the name guests see, the port to host on, whether to open it on the router, and new guests' permission
+  coopName?: string
+  coopPort?: number
+  coopInternet?: boolean
+  coopLevel?: 'watch' | 'build' | 'all'
 }
 
 export const DEFAULT_SETTINGS: AppSettings = {

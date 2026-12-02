@@ -438,7 +438,7 @@ namespace SuiteHub
             ModuleButton("ApexFactions.Main", "ApexFactions Species & Wardens (Alt+A)", "ApexFactions Details|Open the Species Kingdom Manager, Sentinel Wardens, and Snake Mode controls.|Hotkey: Alt+A");
             ModuleButton("WorldRelics.Main", "WorldRelics Walls, Bridges & Ruins (Alt+R)", "WorldRelics Details|Browse fallen city ruin sites with Go buttons.|Hotkey: Alt+R");
             ModuleButton("LivingWorld.Main", "LivingWorld Climate, Tectonics & Rules (Alt+L)", "LivingWorld Details|Climate eras, reclamation, artificial islands, tectonics (Pangaea Drift, rifts) and Lock Age of Hope.|Hotkey: Alt+L");
-            ModuleButton("CoopHost.Main", "CoopHost Shared God Mode (Alt+C)", "CoopHost Details|Inspect LAN URL, PIN, and live co-op activity feed.|Hotkey: Alt+C");
+            ModuleButton("CoopHost.Main", "CoopHost Co-op (Alt+C)", "CoopHost Details|Who is in your world, hosting on/off (through WorldBox Studio) and recent co-op activity.|Hotkey: Alt+C");
             if (IsCompanionLoaded("ModernAge.Main"))
             {
                 if (GameUiStyle.Button("ModernAge Expansion (Alt+M)", "ModernAge Details|Inspect governments, trade specialties, and counter stats.|Hotkey: Alt+M")) ToggleCompanionHud("ModernAge.Main");

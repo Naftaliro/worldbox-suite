@@ -288,6 +288,27 @@ namespace EraChronicle
             _lastLegendFlush = Time.unscaledTime;
         }
 
+        /// <summary>
+        /// This world's Hall of Legends for the in-game viewer: what's in its chronicle file plus the
+        /// lines not written yet. Reads the file, so call it off the main thread.
+        /// </summary>
+        public static List<LegendEntry> ReadLegends(string path)
+        {
+            var all = new List<LegendEntry>();
+            try
+            {
+                if (!string.IsNullOrEmpty(path) && File.Exists(path))
+                {
+                    var doc = JsonConvert.DeserializeObject<WorldChronicleFile>(File.ReadAllText(path));
+                    if (doc?.Legends != null) all.AddRange(doc.Legends);
+                }
+            }
+            catch { /* being rewritten right now: the next refresh gets it */ }
+            lock (LegendLock) all.AddRange(PendingLegends);
+            all.Sort((a, b) => b.WorldTime.CompareTo(a.WorldTime));
+            return all;
+        }
+
         public static void AddLegend(LegendEntry e)
         {
             if (e == null) return;

@@ -173,9 +173,12 @@ describe('installSuiteMod', () => {
     const g = makeGame(tempDir())
     const b = bundle('CoopHost')
     await installSuiteMod({ install: g, bundled: b, isGameRunning: closed, enable: false })
+    // up to 1.2.2 CoopHost had a WebClient folder (its browser page); an update clears it out
+    write(path.join(g.modsDir, 'CoopHost', 'WebClient', 'index.html'), '<h1>old</h1>')
     await installSuiteMod({ install: g, bundled: b, isGameRunning: closed })
     expect((await readRecordsFile(g.nmlDir)).records[b.decl.uid].disabled).toBe(true)
-    expect(existsSync(path.join(g.modsDir, 'CoopHost', 'WebClient'))).toBe(true)
+    expect(existsSync(path.join(g.modsDir, 'CoopHost', 'Code'))).toBe(true)
+    expect(existsSync(path.join(g.modsDir, 'CoopHost', 'WebClient'))).toBe(false)
   })
 
   it('updates a copy left in Mods_Disabled by bringing it back first', async () => {

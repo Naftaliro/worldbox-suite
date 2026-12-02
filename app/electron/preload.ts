@@ -14,6 +14,10 @@ import type { InstallInfo, LastSession } from './ipc/mods'
 import type { ModsStatus, ModRow, SetupResult, InstallOutcome, AutoUpdateResult, ModSettingsFile } from './ipc/modsCore'
 import type { PresetInfo, PresetPreview, PresetBackupInfo } from './ipc/presetsCore'
 import type { Diagnostics, ProfilesState } from '../shared/mods'
+import type { CoopSnapshot, MapPush, CoopWho } from './ipc/coop'
+import type { HostStatus, ChatLine } from './ipc/coopHost'
+import type { GuestStatus } from './ipc/coopGuest'
+import type { Catalog as CoopCatalog, GuestLevel } from './ipc/coopCore'
 
 type Result = { success: boolean; message?: string }
 export type ModsStatusReply = { game: InstallInfo | null; status: ModsStatus | null; running: boolean; busy: string | null; userData: string }
@@ -181,6 +185,39 @@ const api = {
     onProgress: (cb: (label: string) => void) => on('mods:progress', cb),
     onLogChanged: (cb: () => void) => on('mods:logChanged', cb),
     onAutoUpdated: (cb: (res: AutoUpdateResult) => void) => on('mods:autoUpdated', cb),
+  },
+
+  coop: {
+    snapshot: (): Promise<CoopSnapshot> => ipcRenderer.invoke('coop:snapshot'),
+    world: (who: CoopWho): Promise<{ maps: MapPush[]; state: Record<string, unknown> | null; catalog: CoopCatalog | null }> => ipcRenderer.invoke('coop:world', who),
+    setName: (name: string): Promise<string> => ipcRenderer.invoke('coop:setName', name),
+    host: {
+      start: (opts: { port: number; internet: boolean; level: GuestLevel }): Promise<HostStatus> => ipcRenderer.invoke('coop:host:start', opts),
+      stop: (): Promise<HostStatus> => ipcRenderer.invoke('coop:host:stop'),
+      newInvite: (): Promise<HostStatus> => ipcRenderer.invoke('coop:host:newInvite'),
+      copyInvite: (): Promise<boolean> => ipcRenderer.invoke('coop:host:copyInvite'),
+      setLevel: (id: string, level: GuestLevel): Promise<HostStatus> => ipcRenderer.invoke('coop:host:setLevel', id, level),
+      setDefaultLevel: (level: GuestLevel): Promise<HostStatus> => ipcRenderer.invoke('coop:host:setDefaultLevel', level),
+      kick: (id: string): Promise<HostStatus> => ipcRenderer.invoke('coop:host:kick', id),
+      chat: (text: string): Promise<void> => ipcRenderer.invoke('coop:host:chat', text),
+      preview: (on: boolean): Promise<void> => ipcRenderer.invoke('coop:host:preview', on),
+    },
+    guest: {
+      join: (code: string, name: string): Promise<GuestStatus> => ipcRenderer.invoke('coop:guest:join', code, name),
+      leave: (): Promise<GuestStatus> => ipcRenderer.invoke('coop:guest:leave'),
+      act: (power: string, x: number, y: number, size: number, first: boolean) => ipcRenderer.send('coop:guest:act', power, x, y, size, first),
+      cursor: (x: number, y: number) => ipcRenderer.send('coop:guest:cursor', x, y),
+      pause: (on: boolean) => ipcRenderer.send('coop:guest:pause', on),
+      chat: (text: string): Promise<void> => ipcRenderer.invoke('coop:guest:chat', text),
+    },
+    onHost: (cb: (s: HostStatus) => void) => on('coop:host', cb),
+    onGuest: (cb: (s: GuestStatus) => void) => on('coop:guest', cb),
+    onMap: (cb: (m: MapPush) => void) => on('coop:map', cb),
+    onState: (cb: (m: { who: CoopWho; state: Record<string, unknown> }) => void) => on('coop:state', cb),
+    onHello: (cb: (m: { who: CoopWho; catalog: CoopCatalog | null }) => void) => on('coop:hello', cb),
+    onChat: (cb: (m: { who: CoopWho; line: ChatLine & { activity?: boolean } }) => void) => on('coop:chat', cb),
+    onCursors: (cb: (m: { list: { id: string; name: string; color: string; x: number; y: number }[] }) => void) => on('coop:cursors', cb),
+    onAck: (cb: (m: { seq: number; ok: boolean; error?: string }) => void) => on('coop:ack', cb),
   },
 
   diagnostics: {

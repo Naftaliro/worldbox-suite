@@ -155,8 +155,8 @@
   "suite_tog_living_world_description": "Master toggle for climate eras that shift biomes over the centuries, kingdoms reclaiming ruined land, crowded coastal cities building into the sea, and artificial islands. Fine controls in Alt+L.",
   "suite_tog_living_world_tip": "Click to toggle · LivingWorld: Alt+L",
 
-  "suite_tog_coop": "Co-Op God Console Host",
-  "suite_tog_coop_description": "Start or stop the browser Co-Op God Console server and show your LAN URL + join PIN.",
+  "suite_tog_coop": "Co-op (hosted from Studio)",
+  "suite_tog_coop_description": "Ask WorldBox Studio to start or stop hosting co-op. The invite code shows in Studio, not in the game.",
   "suite_tog_coop_tip": "Click to toggle · Co-Op: Alt+C",
 
   "suite_tog_modern_auto": "ModernAge Auto Tech",
