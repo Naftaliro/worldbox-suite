@@ -183,7 +183,8 @@ def run_session(session: dict, env: Env, out_root: Path, wait_lock_minutes: floa
                 set_out = out / f"{i:02d}-{s['name']}"
                 runs = runs_all
                 if j is not None:
-                    set_out = out / f"{j + 1:02d}-{re.sub(r'[^\w-]', '_', runs_all[j]['name'])}" / f"{i:02d}-{s['name']}"
+                    run_dir = re.sub(r'[^\w-]', '_', runs_all[j]['name'])
+                    set_out = out / f"{j + 1:02d}-{run_dir}" / f"{i:02d}-{s['name']}"
                     runs = [runs_all[j]]
                 _log(f"launch {n}/{len(launches)}: {', '.join(s['mods']) or 'no suite mods'} on" + (f", run {runs[0]['name']}" if j is not None else ""))
                 on = prepare_mods(env, profile, deploy_from_repo, only=s["mods"], root=s.get("root"))
