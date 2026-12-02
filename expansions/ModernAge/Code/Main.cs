@@ -124,7 +124,7 @@ namespace ModernAge
             Kingdom top = GetTopKingdom();
             if (top == null) return "No kingdom found yet.";
             var st = GeopoliticsAndTradeSystem.GetOrCreateState(top);
-            st.TechTier = Math.Min(3, st.TechTier + 1);
+            GeopoliticsAndTradeSystem.RaiseTier(top, st, st.TechTier + 1, null);
             GeopoliticsAndTradeSystem.EquipTierInfantry(MapBox.instance, top, st.TechTier, 15);
             return $"{top.name} advanced to Tech Tier {st.TechTier}!";
         }
@@ -221,7 +221,7 @@ namespace ModernAge
                 if (top != null)
                 {
                     var st = GeopoliticsAndTradeSystem.GetOrCreateState(top);
-                    st.TechTier = Math.Min(3, st.TechTier + 1);
+                    GeopoliticsAndTradeSystem.RaiseTier(top, st, st.TechTier + 1, null);
                     GeopoliticsAndTradeSystem.EquipTierInfantry(MapBox.instance, top, st.TechTier, 15);
                     _status = $"{top.name} advanced to Tier {st.TechTier}!";
                 }

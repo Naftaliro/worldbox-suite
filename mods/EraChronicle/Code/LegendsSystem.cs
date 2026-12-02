@@ -72,7 +72,10 @@ namespace EraChronicle
                 if (!Enabled || __instance == null || !__instance.isAlive()) return;
                 if (!IsNotable(__instance) || !IsHero(__instance)) return;
                 var e = FromActor(__instance, "hero_died");
-                e.Text = $"{e.Name}, {Article(e.Species)} of {Or(e.Kingdom, "no kingdom")}, fell after {e.Kills} kills";
+                string role = SafeRole(__instance);
+                e.Text = e.Kills > 0
+                    ? $"{e.Name}, {Article(e.Species)}{role} of {Or(e.Kingdom, "no kingdom")}, fell after {Kills(e.Kills)}"
+                    : $"{e.Name}, {Article(e.Species)}{role} of {Or(e.Kingdom, "no kingdom")}, died (renown {e.Renown})";
                 ChronicleStore.AddLegend(e);
             }
             catch { }
@@ -85,14 +88,30 @@ namespace EraChronicle
             if (rose) return;
             a.data.set(RoseFlag, true);
             var e = FromActor(a, "hero_rose");
-            e.Text = $"{e.Name} of {Or(e.Kingdom, "no kingdom")} became a legend ({e.Kills} kills, renown {e.Renown})";
+            e.Text = $"{e.Name} of {Or(e.Kingdom, "no kingdom")} became a legend ({Kills(e.Kills)}, renown {e.Renown})";
             ChronicleStore.AddLegend(e);
         }
 
+        /// <summary>
+        /// A legend: enough kills, or enough renown. Renown alone comes easily to long-lived leaders of small
+        /// orders (a druid circle's elder passes 100 without ever fighting), so without the kills it takes a
+        /// king or city leader at the renown bar, or anyone at two and a half times it.
+        /// </summary>
         private static bool IsHero(Actor a)
         {
             var s = Main.Settings;
-            return a.data != null && (a.data.kills >= s.LegendHeroKills || a.data.renown >= s.LegendHeroRenown);
+            if (a.data == null) return false;
+            if (a.data.kills >= s.LegendHeroKills) return true;
+            if (a.data.renown < s.LegendHeroRenown) return false;
+            if (a.data.renown >= s.LegendHeroRenown * 5 / 2) return true;
+            try { return a.isKing() || a.isCityLeader(); } catch { return false; }
+        }
+
+        private static string Kills(int n) => n == 1 ? "1 kill" : $"{n} kills";
+
+        private static string SafeRole(Actor a)
+        {
+            try { return a.isKing() ? " king" : a.isCityLeader() ? " city leader" : ""; } catch { return ""; }
         }
 
         /// <summary>Members of a real kingdom (classic or creature), not wild beasts or boats</summary>

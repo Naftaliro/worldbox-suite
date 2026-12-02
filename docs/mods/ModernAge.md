@@ -32,7 +32,8 @@ from tier 2, a kingdom paves a straight road between its first and last city (wh
 ### governments, trade & lend-lease
 * each kingdom has a government (Monarchy, Republic, Collectivist, Merchant League, Military Junta, Technocracy) and a trade specialty. **with GrandWarfare installed, ModernAge uses GrandWarfare's** for every kingdom, and the panel's **Gov** button changes GrandWarfare's; without it, ModernAge picks its own from the kingdom id.
 * Technocracy reaches each tier with 25% fewer people; Military Junta fields up to 6 vehicles.
-* between **allies**: an Armory State at tier 1+ sends tier gear to allies at war (lend-lease); a Research Hub lifts allies up to its own tech tier.
+* between **allies**: an Armory State at tier 1+ sends tier gear to allies at war (lend-lease); a Research Hub lifts allies toward its own tech tier, one tier every tick (about 9 seconds).
+* **in the Hall of Legends** (with EraChronicle): a kingdom entering the Blackpowder, Industrial or Modern Age, the first one of the world to get there, and the allies a Research Hub brought along (one line per hub). the first kingdom into an age, and every kingdom entering the Modern Age, is a WorldBox TV shot too (with VisualPolish). when a world is first opened with ModernAge, kingdoms catch up to their size quietly.
 * without GrandWarfare: Collectivists heal some citizens, and a Breadbasket heals the kings of kingdoms it isn't at war with.
 
 ## windows & keys

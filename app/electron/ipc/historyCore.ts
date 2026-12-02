@@ -453,6 +453,8 @@ const LEGEND_COLOR: Record<string, string> = {
   climate_era_end: '#74c7ec',
   island_raised: '#94e2d5',
   land_reclaimed: '#a6e3a1',
+  // ModernAge
+  modern_age: '#89b4fa',
 }
 
 type Mergeable = Pick<Legends, 'rulers' | 'heroes' | 'wars' | 'oldest' | 'fallen' | 'timeline'>

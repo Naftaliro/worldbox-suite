@@ -28,11 +28,11 @@ when a world loads, the eras kingdoms already have are recorded quietly first, s
 every `SnapshotIntervalYears` (5) in-game years the mod records: the year, world age, total population, every living kingdom (name, era, population, cities, king) and every active war with its dead, plus the era milestones since the last snapshot. **Record Chronicle Snapshot Now** writes one right away. a chronicle keeps at most 720 snapshots; past that the older half is thinned (every other one dropped) so a world run for thousands of years keeps its whole timeline at a coarser grain.
 
 ### hall of legends
-* **heroes:** a member of a real kingdom (classic or creature) with 25+ kills or 100+ renown becomes a legend once, and if they later die it's written down how they fell. a hero carries a small flag in their own save data, so reloading doesn't announce them twice.
+* **heroes:** a member of a real kingdom (classic or creature) with 25+ kills becomes a legend once; on renown alone it takes 100+ for a king or city leader and 250+ (two and a half times `LegendHeroRenown`) for anyone else, since long-lived elders of small orders pass 100 without ever fighting (before 1.2.3 they filled a long world's hall: in one 2,500-year world, 165 of 500 lines were heroes with no kills). once a legend, and if they later die it's written down how they fell. a hero carries a small flag in their own save data, so reloading doesn't announce them twice.
 * **kingdoms:** founded (creature kingdoms named as such) and fallen, with their age and last ruler.
 * **great wars:** wars that end with at least `LegendGreatWarDeaths` (100) dead, with their length and toll.
 * other mods can add their own lines (see *pairs well with*).
-* at most `MaxLegends` (500) are kept per world.
+* at most `MaxLegends` (500) are kept per world. over that, the least telling lines go first: heroes rising, then fallen heroes with the fewest kills, and only then the oldest kingdoms, wars and other mods' moments.
 
 ### one chronicle per world
 * each world gets a stable id stored inside its own save, so two worlds with the same name keep separate histories.
@@ -61,7 +61,7 @@ in `erachronicle_config.json` and WorldBox Studio's settings editor. values outs
 | `SnapshotIntervalYears` | 5 | 1–500 | years between snapshots |
 | `EnableLegends` | on | | the Hall of Legends |
 | `LegendHeroKills` | 25 | 5–500 | kills that make a hero a legend |
-| `LegendHeroRenown` | 100 | 10–5,000 | or this much renown |
+| `LegendHeroRenown` | 100 | 10–5,000 | or this much renown as a king or city leader (two and a half times this for anyone else) |
 | `LegendGreatWarDeaths` | 100 | 10–100,000 | dead for a war to count as great |
 | `MaxLegends` | 500 | 50–5,000 | legends kept per world |
 | `ChronicleHudKey` | `F7` | | opens the window (`None`: no key) |

@@ -516,14 +516,32 @@ namespace EraChronicle
         }
 
         /// <summary>Over the cap, "rose to fame" lines go first (oldest first), then the oldest of the rest</summary>
+        /// <summary>
+        /// Over the cap, the least telling lines go first so a long world keeps its real history: heroes
+        /// rising (their deaths say more), then fallen heroes with the fewest kills, oldest first; only then
+        /// the oldest of anything else (kingdoms, wars, other mods' moments).
+        /// </summary>
         public static void CapLegends(List<LegendEntry> legends, int max)
         {
+            legends.RemoveAll(l => l == null);
             if (legends.Count <= max) return;
             int over = legends.Count - max;
             for (int i = 0; i < legends.Count && over > 0;)
             {
-                if (legends[i] != null && legends[i].Kind == "hero_rose") { legends.RemoveAt(i); over--; }
+                if (legends[i].Kind == "hero_rose") { legends.RemoveAt(i); over--; }
                 else i++;
+            }
+            if (over > 0)
+            {
+                var drop = new List<int>();
+                for (int i = 0; i < legends.Count; i++) if (legends[i].Kind == "hero_died") drop.Add(i);
+                drop.Sort((x, y) => legends[x].Kills != legends[y].Kills ? legends[x].Kills.CompareTo(legends[y].Kills) : x.CompareTo(y));
+                if (drop.Count > over) drop.RemoveRange(over, drop.Count - over);
+                over -= drop.Count;
+                var gone = new HashSet<int>(drop);
+                int w = 0;
+                for (int i = 0; i < legends.Count; i++) if (!gone.Contains(i)) legends[w++] = legends[i];
+                legends.RemoveRange(w, legends.Count - w);
             }
             if (over > 0) legends.RemoveRange(0, over);
         }

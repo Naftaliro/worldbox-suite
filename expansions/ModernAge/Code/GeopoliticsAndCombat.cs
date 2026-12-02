@@ -146,6 +146,7 @@ namespace ModernAge
         /// </summary>
         public static void ResetWorldState()
         {
+            _catchingUp = true;
             States.Clear();
             SpawnedVehicles.Clear();
             ModernCombatPatches.ResetWorldState();
@@ -337,6 +338,18 @@ namespace ModernAge
 
         public static void TickAll()
         {
+            // the first pass after a world opens only catches tiers up to the kingdoms' size: no legends for that
+            _quietPass = _catchingUp;
+            try { TickAllPass(); }
+            finally
+            {
+                _quietPass = false;
+                FlushTaught();
+            }
+        }
+
+        private static void TickAllPass()
+        {
             var world = MapBox.instance;
             var cfg = Main.Settings;
             if (world?.kingdoms == null || cfg == null) return;
@@ -348,6 +361,7 @@ namespace ModernAge
                 Kingdom k = kingdomsSnapshot[i];
                 if (k != null && k.isCiv() && k.isAlive()) civs.Add(k);
             }
+            if (civs.Count > 0) _catchingUp = false;
 
             // One pass over the units for the whole tick (this used to rescan every unit per kingdom,
             // per lend-lease partner and per radar, stalling big worlds every 9 seconds)
@@ -371,8 +385,7 @@ namespace ModernAge
 
                     if (targetTier > st.TechTier)
                     {
-                        st.TechTier = targetTier;
-                        Debug.Log($"[ModernAge] {k.name} ({st.Government}) reached Modern Tier {st.TechTier}!");
+                        RaiseTier(k, st, targetTier, null);
                     }
                 }
 
@@ -445,11 +458,85 @@ namespace ModernAge
                 }
 
                 // Research Hub helps peaceful allies advance modern tech tiers faster
+                // one tier per tick, so an alliance catches up over a minute or so instead of all at once
                 if (allied && st.Specialty == TradeSpecialty.ResearchHub && st.TechTier > pState.TechTier)
                 {
-                    pState.TechTier = st.TechTier;
+                    RaiseTier(partner, pState, pState.TechTier + 1, k);
                 }
             }
+        }
+
+        private static bool _catchingUp = true;
+        private static bool _quietPass;
+        private static readonly Dictionary<KeyValuePair<string, int>, List<string>> _taught = new Dictionary<KeyValuePair<string, int>, List<string>>();
+
+        private static void FlushTaught()
+        {
+            if (_taught.Count == 0) return;
+            try
+            {
+                foreach (var kv in _taught)
+                {
+                    var names = kv.Value;
+                    string who = names.Count == 1 ? names[0]
+                        : names.Count == 2 ? $"{names[0]} and {names[1]}"
+                        : $"{string.Join(", ", names.GetRange(0, names.Count - 1))} and {names[names.Count - 1]}";
+                    string text = names.Count == 1
+                        ? $"{who} entered {TierNames[kv.Key.Value]}, taught by its ally {kv.Key.Key}."
+                        : $"{kv.Key.Key}'s research brought its allies {who} into {TierNames[kv.Key.Value]}.";
+                    Companions.Legend("modern_age", kv.Key.Key, "", kv.Key.Key, text);
+                }
+            }
+            catch { }
+            _taught.Clear();
+        }
+
+        public static readonly string[] TierNames = { "the Medieval Age", "the Blackpowder Age", "the Industrial Age", "the Modern Age" };
+
+        /// <summary>
+        /// A kingdom's tech tier goes up (tiers never go down): the log, a line in EraChronicle's Hall of
+        /// Legends and, for the first kingdom of the world to get there or for the modern age, a WorldBox TV
+        /// shot. <paramref name="helper"/> is the Research Hub ally that shared its research, if any.
+        /// </summary>
+        public static void RaiseTier(Kingdom k, KingdomModernState st, int tier, Kingdom helper)
+        {
+            if (k == null || st == null) return;
+            tier = Math.Max(0, Math.Min(3, tier));
+            if (tier <= st.TechTier) return;
+            bool first = true;
+            foreach (var kv in States)
+            {
+                if (kv.Value != null && kv.Value != st && kv.Value.TechTier >= tier) { first = false; break; }
+            }
+            st.TechTier = tier;
+            Debug.Log($"[ModernAge] {k.name} ({st.Government}) reached Modern Tier {tier}!");
+            if (_quietPass) return;
+            if (helper != null && !first)
+            {
+                // shared research: one line per teacher and age at the end of the pass
+                var key = new KeyValuePair<string, int>(helper.name ?? "", tier);
+                if (!_taught.TryGetValue(key, out var names)) _taught[key] = names = new List<string>();
+                names.Add(k.name ?? "?");
+                return;
+            }
+            try
+            {
+                string age = TierNames[tier];
+                string how = helper != null ? $", taught by its ally {helper.name}"
+                    : tier == 1 ? ": its soldiers carry muskets and pistols"
+                    : tier == 2 ? ": it fields tanks, fighters and its first helicopters"
+                    : ": jets, battle tanks and a radar dome over its capital";
+                string text = first
+                    ? $"{k.name} became the first kingdom of the world to enter {age}{how}."
+                    : $"{k.name} entered {age}{how}.";
+                Companions.Legend("modern_age", k.name, k.getSpecies(), k.name, text);
+                if (first || tier == 3)
+                {
+                    WorldTile cap = k.capital?.getTile();
+                    Companions.TvEvent(first ? $"{k.name}: first into {age}" : $"{k.name} enters {age}", age.Substring(4), cap, tier == 3 ? 70 : 55);
+                }
+            }
+            catch { }
         }
 
         public static int EquipTierInfantry(MapBox world, Kingdom k, int tier, int maxSoldiers)
