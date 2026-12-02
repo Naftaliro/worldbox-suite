@@ -9,6 +9,7 @@ import ModSettingsDialog from '../components/ModSettingsDialog'
 import SetupCard from '../components/SetupCard'
 import ModsStatusCards from '../components/ModsStatusCards'
 import PresetsCard from '../components/PresetsCard'
+import PerformanceCard from '../components/PerformanceCard'
 import { useModsStore } from '../store/useModsStore'
 import { useAppStore } from '../store/useAppStore'
 import type { ModRow } from '../../electron/ipc/modsCore'
@@ -82,6 +83,7 @@ export default function Mods() {
   const outdated = reply.status?.outdated ?? 0
   const missingCore = (list?.bundled ?? []).filter(b => b.tier === 'core' && !mods.some(m => m.uid === b.uid))
   const disabledAll = running || !!busy
+  const coreScale = core.find(m => m.uid.toLowerCase() === 'dev.3hz.worldbox.corescale' && m.enabled && m.hasSettings && !m.shadowedBy && !m.error)
 
   return (
     <div className="page">
@@ -114,6 +116,7 @@ export default function Mods() {
 
         {list && <ProfilesBar list={list} disabled={disabledAll} act={act} />}
         <PresetsCard disabled={disabledAll} pending={pending} act={act} />
+        {coreScale && <PerformanceCard core={coreScale} disabled={disabledAll} pending={pending} act={act} />}
 
         <Section icon={<Package size={15} />} title="WorldBox Suite" subtitle="The core pack: bigger maps, wars, diplomacy, relics and co-op. No guns.">
           {core.map(m => (

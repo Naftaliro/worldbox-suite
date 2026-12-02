@@ -12,9 +12,13 @@ faster 60x on slow worlds, a one-switch Performance mode, and honest benchmark n
 * **CoreScale: Turbo Mode turns on Smooth Speed**, so the one switch is a full performance mode: the archipelago at 40x runs at 22.8 fps, more than twice vanilla's 10.3, with 8% more game time per second than vanilla.
 * **VisualPolish:** the Always HD hooks are only installed once Always HD is used. they wrapped a check the game makes thousands of times a frame, for every player.
 
+### WorldBox Studio (the app)
+
+* **Performance mode** on the Mods page: CoreScale's Turbo Mode as one switch, next to the difficulty & pace presets, so it's easy to find without opening the game. it changes only that setting.
+
 ### benchmarks, corrected
 
-the Balance Lab used to leave each mod's settings as the player had them, and the PC they ran on had CoreScale's Turbo Mode on, so the suite numbers published with 1.2.1 and 1.2.2 were measured with Turbo. the lab now starts every mod from its defaults for each test (the player's own settings are restored afterwards, exactly). measured again at the defaults, the archipelago at 40x: **12.5 fps with the suite vs 10.3 in vanilla (+21%)**, and 17% more game time per real second; Smooth Camera while zooming: 32 fps instead of 3 on the 18×18 map at 40x, 28 instead of 9 on the archipelago at 60x. README and [docs/PERFORMANCE.md](docs/PERFORMANCE.md) now show the default-settings numbers, with the older tables labelled.
+the Balance Lab used to leave each mod's settings as the player had them, and the PC they ran on had CoreScale's Turbo Mode on, so the suite numbers published with 1.2.1 and 1.2.2 were measured with Turbo. the lab now starts every mod from its defaults for each test (the player's own settings are restored afterwards, exactly). measured again at the defaults, the archipelago at 40x: **12.5 fps with the suite vs 10.3 in vanilla (+21%)**, and 17% more game time per real second; the 18×18 map of 14,000 units at 40x: 3.3 fps vs 2.7 (+22%), 24% more game time; Smooth Camera while zooming: 32 fps instead of 3 on the 18×18 map at 40x, 28 instead of 9 on the archipelago at 60x. README and [docs/PERFORMANCE.md](docs/PERFORMANCE.md) now show the default-settings numbers, with the older tables labelled.
 
 ### for the repo
 

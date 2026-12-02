@@ -45,7 +45,17 @@ earlier sessions (suite runs with Turbo Mode on), steady windows pooled, for 1.2
 
 no frame in any archipelago scene took half a second, in any configuration.
 
-**the 18×18 map** (~14,000 units, one run each, measured before the path memory fix above, with Turbo Mode on):
+**the 18×18 map, default settings** (1.2.3; ~14,000 units, one run each, same conditions as the default-settings archipelago table):
+
+| | vanilla | suite, defaults | suite, Turbo Mode |
+|---|---|---|---|
+| steady fps | 2.7 | **3.3** (+22%) | **6.4** (+137%) |
+| game seconds per real second (steady) | 2.14 | **2.66** (+24%) | 2.57 (+20%) |
+| war scene fps / game s per s | 2.7 / 2.21 | 3.4 / **2.74** | **6.1** / 2.47 |
+| horde scene fps | 3.0 | 3.8 | **7.1** |
+| seconds lost to frames over 100 ms in the horde scene | 48.6 | 40.7 | **19.4** |
+
+the older measurement, with Turbo Mode on (before Turbo included Smooth Speed) and before the path memory fix above:
 
 | | vanilla | 1.2.0 | 1.2.1 |
 |---|---|---|---|
