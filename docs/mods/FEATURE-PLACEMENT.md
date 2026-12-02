@@ -1,6 +1,6 @@
 # feature placement audit
 
-> **status, 1.2:** everything marked *before publication* below is resolved, and most of the *should* and *can wait* items too. the [list at the end](#before-workshop-publication-the-list) says what was done for each one. still open: an in-game Hall of Legends viewer (EraChronicle), dragon protectors as their own item (decided against for now), one battle tracker for SuiteHub and WorldBox TV, ModernAge highways deferring to WorldRelics', EraChronicle recording ModernAge tier-ups, configurable keys for WorldRelics, CoopHost and ModernAge, and trailing comments on every config field.
+> **status, 1.2:** everything marked *before publication* below is resolved, and most of the *should* and *can wait* items too. the [list at the end](#before-workshop-publication-the-list) says what was done for each one. still open after 1.2: an in-game Hall of Legends viewer (EraChronicle; **done in 1.2.3**), dragon protectors as their own item (decided against for now), one battle tracker for SuiteHub and WorldBox TV, ModernAge highways deferring to WorldRelics', EraChronicle recording ModernAge tier-ups, configurable keys for WorldRelics, CoopHost and ModernAge (**done in 1.2.3**, and every window is a button on SuiteHub's Suite: Windows tab), and trailing comments on every config field. 1.2.3 also tested saves with GrandWarfare's spy traits loaded without GrandWarfare (fine, see below).
 
 notes for the owner, ahead of publishing each mod as its own Steam Workshop item. the question for every feature: is it in the mod a subscriber would look for it in, does it work when that mod is the only one installed, and does anything surprise someone who subscribed to just one mod. based on the 1.1.0 code (`mods/*/Code`, `expansions/ModernAge/Code`, configs, locales, `mod.json`); the 1.2 work in progress isn't covered except where noted.
 
@@ -135,7 +135,7 @@ right place, kept separate for good reason.
 | CoreScale's strategic-zoom culling | (interacts with) VisualPolish HD zoom | VisualPolish moves `QualityChanger.isLowRes`, so CoreScale culls later, never with Always HD | CoreScale could test the camera's zoom directly. **can wait** |
 | SuiteHub's War Monitor pact marker | reads `GrandWarfare.Main.DefensePacts` (a static field) by reflection | silently stops working if that field is renamed | keep the field name stable or expose a method |
 | saves with Wardens, creature kingdoms, ModernAge items/units | ApexFactions / ModernAge enabled at load | WorldBox can refuse to load the world; the app's repair tool handles it, Workshop users don't have it | say it on the Workshop pages (done for both) |
-| saves with GrandWarfare's `suite_spy` / `suite_counter_intel` traits | GrandWarfare at load | untested whether the game drops unknown traits quietly | **test before publication** |
+| saves with GrandWarfare's `suite_spy` / `suite_counter_intel` traits | GrandWarfare at load | none: the game drops unknown traits quietly | **tested in 1.2.3:** a world saved with 6 spies and 4 spymasters loaded without GrandWarfare with every unit, no traits and 0 errors |
 | SuiteHub world builder presets 16x16 and 20x10 | maybe CoreScale (`MapSizeLibrary.isSizeValid` is only widened by CoreScale) | untested whether vanilla accepts those sizes | **test before publication**; if not, hide those presets when CoreScale is absent |
 
 ## hotkeys
