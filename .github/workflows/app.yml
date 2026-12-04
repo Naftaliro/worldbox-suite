@@ -155,11 +155,25 @@ jobs:
       run:
         working-directory: .
     steps:
+      # the source, for the mods zip below (checked out first: checkout empties the folder)
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6.0.0
         with:
           pattern: worldbox-studio-*
           merge-multiple: true
           path: dist
+
+      # The suite mods on their own, for apps that install them from the release (Kestrel's Nest):
+      # WorldBoxSuite-mods-<version>.zip and its .sha256, checked by those apps before unpacking
+      - name: Build the mods zip and its sha256
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          python3 scripts/build_mods_zip.py --tag "$TAG" --out dist
+          cd dist && sha256sum -c WorldBoxSuite-mods-*.zip.sha256
 
       - name: Create draft release
         env:
@@ -171,6 +185,7 @@ jobs:
           **Windows:** download `WorldBox-Studio-Setup-*.exe` and run it (no admin needed). It keeps itself up to date. The `-win.zip` is the portable version.
           **macOS:** the `.dmg` for your Mac (`arm64` for Apple silicon, `x64` for Intel). It isn't notarized yet, so right-click the app and choose Open the first time.
           **Linux:** the `.AppImage` (updates itself) or the `.deb`.
+          **Just the mods:** `WorldBoxSuite-mods-*.zip` has the suite mods on their own (`mods/` and `expansions/`), with its sha256 in the `.sha256` file next to it.
           NOTES
           if [ "$SIGNED" = "true" ]; then
             echo "Built by GitHub Actions from this tag. The Windows files are signed by Mitchell Berg with Microsoft Artifact Signing, and the app checks that signature before installing an update." >> notes.md
