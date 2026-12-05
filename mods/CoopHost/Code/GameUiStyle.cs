@@ -97,7 +97,7 @@ namespace CoopHost
         private static Canvas _windowsCanvas;
         private static float _scaleCheckedAt = -99f;
 
-        private static void UpdateScale()
+        internal static void UpdateScale()
         {
             float now = Time.unscaledTime;
             if (now - _scaleCheckedAt < 1f && _scaleCheckedAt > 0f) return;

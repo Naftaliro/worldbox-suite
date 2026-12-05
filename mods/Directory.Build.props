@@ -28,6 +28,8 @@
     <Reference Include="UnityEngine.IMGUIModule"><HintPath>$(WorldBoxManaged)/UnityEngine.IMGUIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.InputLegacyModule"><HintPath>$(WorldBoxManaged)/UnityEngine.InputLegacyModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.TextRenderingModule"><HintPath>$(WorldBoxManaged)/UnityEngine.TextRenderingModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.ImageConversionModule"><HintPath>$(WorldBoxManaged)/UnityEngine.ImageConversionModule.dll</HintPath><Private>false</Private></Reference>
+    <Reference Include="UnityEngine.UIModule"><HintPath>$(WorldBoxManaged)/UnityEngine.UIModule.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="UnityEngine.UI"><HintPath>$(WorldBoxManaged)/UnityEngine.UI.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="0Harmony"><HintPath>$(WorldBoxManaged)/0Harmony.dll</HintPath><Private>false</Private></Reference>
     <Reference Include="NeoModLoader"><HintPath>$(WorldBoxManaged)/NeoModLoader.dll</HintPath><Private>false</Private></Reference>

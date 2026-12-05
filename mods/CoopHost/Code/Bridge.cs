@@ -11,7 +11,7 @@ using UnityEngine;
 namespace CoopHost
 {
     /// <summary>
-    /// The link between the game and WorldBox Studio on the same PC. It listens on 127.0.0.1 only, so
+    /// The link between the game and the co-op app (Kestrel's Nest or WorldBox Studio) on the same PC. It listens on 127.0.0.1 only, so
     /// nothing outside this computer can reach it; Studio does the hosting, the encryption and the
     /// guests. Studio proves it's the player's own copy with a token from coop_bridge.json in the
     /// mod's data folder (only programs running as this Windows user can read it).

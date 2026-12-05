@@ -9,10 +9,11 @@ using UnityEngine;
 namespace CoopHost
 {
     /// <summary>
-    /// Co-op, hosted by WorldBox Studio. The game side: a link to Studio on this PC only (Bridge),
+    /// Co-op, hosted by an app on this PC (Kestrel's Nest or WorldBox Studio). The game side: a link
+    /// to that app on this PC only (Bridge),
     /// the world's picture and state for the guests (WorldStream), the guests' god powers carried out
     /// as the host's own clicks (PowerCatalog), and their cursors and an activity feed in the game.
-    /// Studio does everything that faces the network: invites, encryption, permissions, kicking.
+    /// The app does everything that faces the network: invites, encryption, permissions, kicking.
     /// </summary>
     public class Main : MonoBehaviour, IMod
     {
@@ -42,6 +43,11 @@ namespace CoopHost
         private Texture2D _cursorTex;
         private GUIStyle _cursorLabelStyle;
         private float _lastWarn = -99f;
+        // the linked app's name, from its hello; WorldBox Studio's hello has none
+        private string _appName;
+
+        private const string AnyApp = "Kestrel's Nest or WorldBox Studio";
+        private string AppName => _bridge != null && _bridge.Connected ? (_appName ?? "WorldBox Studio") : AnyApp;
 
         private class Cursor { public string Name; public Color Color; public float X, Y, Seen; }
 
@@ -60,7 +66,7 @@ namespace CoopHost
             _panelRunner.Configure(true, DrawPanel);
             Settings = CoopHostConfig.LoadOrCreate(_declare.FolderPath);
 
-            // a fresh token every start: Studio reads it from this file, nobody else can
+            // a fresh token every start: the app reads it from this file, nobody else can
             string token = CoopHostConfig.NewToken();
             _bridge = new Bridge(Settings.Port, token);
             _stream = new WorldStream(_bridge);
@@ -77,7 +83,7 @@ namespace CoopHost
                 }, Formatting.Indented));
             }
             catch (Exception e) { Debug.LogWarning("[CoopHost] couldn't write coop_bridge.json: " + e.Message); }
-            Debug.Log($"[CoopHost] Loaded v{_declare.Version}; local link for WorldBox Studio on 127.0.0.1:{Settings.Port}" + (ok ? "" : " FAILED: " + _bridge.LastError));
+            Debug.Log($"[CoopHost] Loaded v{_declare.Version}; local link for the co-op app on 127.0.0.1:{Settings.Port}" + (ok ? "" : " FAILED: " + _bridge.LastError));
         }
 
         public void OnUnload() => _bridge?.Stop();
@@ -93,12 +99,12 @@ namespace CoopHost
 
         public bool GetState(string key) => key == "server" && _hosting;
 
-        /// <summary>SuiteHub's power-bar button: ask Studio to start or stop hosting (the invite code shows in Studio, not on screen).</summary>
+        /// <summary>SuiteHub's power-bar button: ask the app to start or stop hosting (the invite code shows in the app, not on screen).</summary>
         public string ToggleServer()
         {
-            if (_bridge == null || !_bridge.Connected) return "Co-op is hosted from WorldBox Studio: open its Co-op page while the game runs.";
+            if (_bridge == null || !_bridge.Connected) return $"Co-op is hosted from {AnyApp}: open its Co-op page while the game runs.";
             _bridge.SendJson(new JObject { ["t"] = _hosting ? "stopHosting" : "startHosting" });
-            return _hosting ? "Asked WorldBox Studio to stop hosting." : "Asked WorldBox Studio to start hosting: the invite code is on its Co-op page.";
+            return _hosting ? $"Asked {AppName} to stop hosting." : $"Asked {AppName} to start hosting: the invite code is on its Co-op page.";
         }
 
         private void Update()
@@ -116,6 +122,7 @@ namespace CoopHost
                     _guests.Clear();
                     _cursors.Clear();
                 }
+                if (!_bridge.Connected) _appName = null;
                 if (_bridge.JustConnected)
                 {
                     _bridge.JustConnected = false;
@@ -180,6 +187,8 @@ namespace CoopHost
                     _stream.Resync();
                     break;
                 case "hello":
+                    string app = (string)m["app"];
+                    if (!string.IsNullOrEmpty(app)) _appName = Clean(app, 40);
                     SendHello();
                     break;
                 case "hosting":
@@ -295,6 +304,11 @@ namespace CoopHost
             Camera cam = Camera.main;
             if (cam == null) return;
             EnsureCursorStyles();
+            // screen pixels per suite unit: 1 at 1080p, about 2 at 4K (the same scale as the panels)
+            GameUiStyle.UpdateScale();
+            float k = GameUiStyle.Scale;
+            int fontSize = Mathf.RoundToInt(11f * k);
+            if (_cursorLabelStyle.fontSize != fontSize) _cursorLabelStyle.fontSize = fontSize;
             float now = Time.unscaledTime;
             foreach (Cursor c in _cursors.Values)
             {
@@ -304,9 +318,9 @@ namespace CoopHost
                 float sx = scr.x, sy = Screen.height - scr.y;
                 Color prev = GUI.color;
                 GUI.color = c.Color;
-                GUI.DrawTexture(new Rect(sx - 14f, sy - 14f, 28f, 28f), _cursorTex);
+                GUI.DrawTexture(new Rect(sx - 14f * k, sy - 14f * k, 28f * k, 28f * k), _cursorTex);
                 _cursorLabelStyle.normal.textColor = c.Color;
-                GUI.Label(new Rect(sx - 70f, sy - 30f, 140f, 16f), c.Name, _cursorLabelStyle);
+                GUI.Label(new Rect(sx - 70f * k, sy - 30f * k, 140f * k, 16f * k), c.Name, _cursorLabelStyle);
                 GUI.color = prev;
             }
         }
@@ -325,10 +339,10 @@ namespace CoopHost
         {
             GameUiStyle.DrawCloseButton(_windowRect, ToggleHud);
             bool linked = _bridge != null && _bridge.Connected;
-            string status = !linked ? "WorldBox Studio isn't connected" : _hosting ? $"Hosting: {_guestCount} guest{(_guestCount == 1 ? "" : "s")}" : "WorldBox Studio connected, not hosting";
-            GameUiStyle.Label(status, "Co-op|Co-op is hosted from WorldBox Studio's Co-op page: it makes the invite code, keeps the connection encrypted and lets you set what each guest may do.", isHeader: true);
+            string status = !linked ? "No co-op app connected" : _hosting ? $"Hosting: {_guestCount} guest{(_guestCount == 1 ? "" : "s")}" : $"{AppName} connected, not hosting";
+            GameUiStyle.Label(status, $"Co-op|Co-op is hosted from the Co-op page of {AppName}: it makes the invite code, keeps the connection encrypted and lets you set what each guest may do.", isHeader: true);
             if (_bridge != null && !string.IsNullOrEmpty(_bridge.LastError)) GameUiStyle.Subtle("Local link error: " + _bridge.LastError);
-            if (!linked) GameUiStyle.Subtle("Open WorldBox Studio and its Co-op page to host.");
+            if (!linked) GameUiStyle.Subtle($"Open {AnyApp} and its Co-op page to host.");
 
             foreach (JObject g in _guests)
             {
@@ -337,7 +351,7 @@ namespace CoopHost
             }
 
             GUILayout.Space(6);
-            if (linked && GameUiStyle.Button(_hosting ? "Stop hosting" : "Start hosting", "Hosting|Asks WorldBox Studio to start or stop hosting. The invite code shows in Studio, not here, so it stays off a stream."))
+            if (linked && GameUiStyle.Button(_hosting ? "Stop hosting" : "Start hosting", $"Hosting|Asks {AppName} to start or stop hosting. The invite code shows in the app, not here, so it stays off a stream."))
                 AddLog(ToggleServer());
 
             if (GameUiStyle.ToggleButton($"Guest cursors in game: {(Settings.ShowGuestCursorInGame ? "ON" : "OFF")}", Settings.ShowGuestCursorInGame,

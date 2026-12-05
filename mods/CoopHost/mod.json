@@ -3,7 +3,7 @@
   "author": "naftaliro",
   "version": "1.2.3",
   "GUID": "dev.3hz.worldbox.coophost",
-  "description": "Play god together: host from WorldBox Studio and send friends an invite code; they get a live map of your world and every god power your game has, with permissions you set, all encrypted. Panel: Alt+C.",
+  "description": "Play god together: host from Kestrel's Nest or WorldBox Studio and send friends an invite code; they get a live map of your world and every god power your game has, with permissions you set, all encrypted. Panel: Alt+C.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
   "iconPath": "preview.png",
   "tags": [

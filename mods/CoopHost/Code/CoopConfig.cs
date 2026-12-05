@@ -8,7 +8,7 @@ namespace CoopHost
     [Serializable]
     public class CoopHostConfig
     {
-        public int Port = 27777; // Local port WorldBox Studio talks to the game on; only this PC can reach it (range 1024 to 65535)
+        public int Port = 27777; // Local port the co-op app (Kestrel's Nest or WorldBox Studio) talks to the game on; only this PC can reach it (range 1024 to 65535)
         public bool ShowGuestCursorInGame = true; // Show each guest's cursor and name in your game
         public KeyCode PanelKey = KeyCode.C; // Opens the panel together with Alt
         public int MaxStreamedUnits = 3000; // Units sent to guests a few times a second; more is busier on a slow connection (range 200 to 20000)

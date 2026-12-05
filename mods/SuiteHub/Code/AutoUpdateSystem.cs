@@ -57,19 +57,19 @@ namespace SuiteHub
     /// Updates aren't the hub's job: the old in-game updater (it downloaded the repository unsigned
     /// and overwrote mod folders, sometimes while the game had them open) is gone. Where updates
     /// come from depends on where NeoModLoader loaded the mod from: a Steam Workshop folder is kept
-    /// current by Steam; a copy in WorldBox's Mods folder by WorldBox Studio (or by hand).
+    /// current by Steam; a copy in WorldBox's Mods folder by Kestrel's Nest or WorldBox Studio (or by hand).
     /// </summary>
     public static class AutoUpdateSystem
     {
         public static bool FromWorkshop(string modFolder) => !string.IsNullOrEmpty(modFolder) && SuiteData.IsWorkshopFolder(modFolder);
 
         public static string StatusLabel(string modFolder) =>
-            FromWorkshop(modFolder) ? "Steam Workshop" : "WorldBox Studio or by hand";
+            FromWorkshop(modFolder) ? "Steam Workshop" : "Kestrel's Nest, WorldBox Studio or by hand";
 
         public static string StatusTooltip(string modFolder) =>
             FromWorkshop(modFolder)
                 ? "Mod Updates|These mods came from the Steam Workshop, so Steam keeps them up to date. Your settings live outside the mod folders and survive every update."
-                : "Mod Updates|These mods are in WorldBox's Mods folder. WorldBox Studio updates them from signed releases while WorldBox is closed and keeps your settings; if you installed them by hand, install a new version the same way.";
+                : "Mod Updates|These mods are in WorldBox's Mods folder. Kestrel's Nest or WorldBox Studio updates them from the suite's releases while WorldBox is closed and keeps your settings; if you installed them by hand, install a new version the same way.";
 
         public static string PopPendingToast() => null;
     }
