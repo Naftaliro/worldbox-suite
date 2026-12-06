@@ -117,7 +117,23 @@ export function cleanName(s: unknown, max = 24): string {
   return out || 'Guest'
 }
 
-export const GUEST_COLORS = ['#f5c2e7', '#89dceb', '#a6e3a1', '#fab387', '#f9e2af', '#cba6f7', '#94e2d5', '#f38ba8']
+// The host's chat colour is the host's alone, so no guest's lines can look like the host's
+export const HOST_COLOR = '#cba6f7'
+export const GUEST_COLORS = ['#f5c2e7', '#89dceb', '#a6e3a1', '#fab387', '#f9e2af', '#eba0ac', '#94e2d5', '#f38ba8']
+
+// A guest's name as shown to everyone: the name they asked for, numbered when the host or
+// another guest already has it ("Alex (2)"), compared without case or surrounding spaces.
+// Looks only: what a guest may do comes from its connection and level, never its name
+export function uniqueName(wanted: string, taken: readonly string[], max = 24): string {
+  const key = (s: string) => s.trim().toLowerCase()
+  const used = new Set(taken.map(key))
+  if (!used.has(key(wanted))) return wanted
+  for (let n = 2; ; n++) {
+    const tail = ` (${n})`
+    const name = [...wanted].slice(0, Math.max(1, max - tail.length)).join('').trim() + tail
+    if (!used.has(key(name))) return name
+  }
+}
 
 // ---------------- frames ----------------
 

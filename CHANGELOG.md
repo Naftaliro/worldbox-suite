@@ -2,6 +2,12 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## unreleased
+
+### app
+
+* **co-op: a guest can't look like the host in chat.** the host's chat colour is the host's alone (it was also the sixth guest's), and a guest who joins with the host's name, or a name another guest already has, is shown numbered ("Alex (2)"). looks only: what a guest may do always came from its own connection and level, never its name.
+
 ## 1.2.4
 
 CoopHost works with Kestrel's Nest too, and guests' cursors are readable on big screens.

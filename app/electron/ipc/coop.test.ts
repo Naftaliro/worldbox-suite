@@ -3,7 +3,7 @@ import net from 'net'
 import zlib from 'zlib'
 import crypto from 'crypto'
 import {
-  encodeInvite, decodeInvite, mayUse, RateLimit, cleanName, applyMapUpdate, encodeFullLayer, connectSecure, FrameReader,
+  encodeInvite, decodeInvite, mayUse, RateLimit, cleanName, uniqueName, GUEST_COLORS, HOST_COLOR, applyMapUpdate, encodeFullLayer, connectSecure, FrameReader,
   type Catalog, type MapLayer,
 } from './coopCore'
 import { CoopHost, localAddresses } from './coopHost'
@@ -121,6 +121,14 @@ describe('rules', () => {
     expect(cleanName('  <b>Ana</b>\u0007 ')).toBe('bAna/b')
     expect(cleanName('')).toBe('Guest')
     expect(cleanName('x'.repeat(50)).length).toBe(24)
+  })
+
+  it("a guest can't take the host's name or colour", () => {
+    expect(GUEST_COLORS).not.toContain(HOST_COLOR)
+    expect(uniqueName('Sam', ['Host'])).toBe('Sam')
+    expect(uniqueName('host', ['Host'])).toBe('host (2)')
+    expect(uniqueName('Alex', ['Host', 'alex', 'Alex (2)'])).toBe('Alex (3)')
+    expect(uniqueName('x'.repeat(24), ['Host', 'x'.repeat(24)]).length).toBe(24)
   })
 
   it('tailscale and home addresses are found, virtual adapters skipped', () => {

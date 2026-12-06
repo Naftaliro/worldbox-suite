@@ -10,7 +10,7 @@ import { EventEmitter } from 'events'
 import { promises as fs } from 'fs'
 import zlib from 'zlib'
 import {
-  acceptSecure, applyDecoded, decodeMapUpdate, cleanName, encodeFullLayer, encodeInvite, FrameReader, GUEST_COLORS, KIND_JSON, KIND_MAP, KIND_ZJSON,
+  acceptSecure, applyDecoded, decodeMapUpdate, cleanName, encodeFullLayer, encodeInvite, FrameReader, GUEST_COLORS, HOST_COLOR, uniqueName, KIND_JSON, KIND_MAP, KIND_ZJSON,
   mayUse, parsePayload, RateLimit, SecureChannel, DEFAULT_HOST_PORT,
   type Catalog, type GuestLevel, type MapLayer, type MapUpdate, type PowerInfo,
 } from './coopCore'
@@ -265,7 +265,7 @@ export class CoopHost extends EventEmitter {
   chat(text: string) {
     const t = String(text ?? '').trim().slice(0, 300)
     if (!t) return
-    this.chatLine({ at: Date.now(), from: this.opts.hostName?.() || 'Host', color: '#cba6f7', text: t })
+    this.chatLine({ at: Date.now(), from: this.opts.hostName?.() || 'Host', color: HOST_COLOR, text: t })
   }
 
   private refreshInvite() {
@@ -315,8 +315,9 @@ export class CoopHost extends EventEmitter {
     ch.on('close', () => clearTimeout(timer))
   }
 
-  private addGuest(ch: SecureChannel, name: string, addr: string) {
+  private addGuest(ch: SecureChannel, asked: string, addr: string) {
     const id = crypto.randomBytes(6).toString('hex')
+    const name = uniqueName(asked, [this.opts.hostName?.() || 'Host', ...[...this.guests.values()].map(x => x.name)])
     const color = GUEST_COLORS[this.colorNext++ % GUEST_COLORS.length]
     const g: Guest = {
       id, name, color, level: this.status.defaultLevel, addr, joinedAt: Date.now(), ch,
