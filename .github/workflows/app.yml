@@ -84,15 +84,17 @@ jobs:
         run: echo "::notice::Windows build is unsigned (no Azure secrets, or not a tag build). Updates are checked by the sha512 in latest.yml."
 
       # The signing options are added here instead of package.json, so local builds and
-      # pull requests still build without Azure.
+      # pull requests still build without Azure. Repository variables AZURE_SIGNING_ENDPOINT,
+      # AZURE_SIGNING_ACCOUNT and AZURE_CERT_PROFILE override the names (Kestrel's Nest's
+      # scripts/azure-signing.ps1 sets them when it had to pick others).
       - name: Build and sign installer and zip
         if: env.SIGN == 'true'
         shell: bash
         run: |
           npm pkg set "build.win.azureSignOptions.publisherName=Mitchell Berg" \
-            build.win.azureSignOptions.endpoint=https://eus.codesigning.azure.net \
-            build.win.azureSignOptions.codeSigningAccountName=knoxlauncher \
-            build.win.azureSignOptions.certificateProfileName=knoxlauncher
+            "build.win.azureSignOptions.endpoint=${{ vars.AZURE_SIGNING_ENDPOINT || 'https://eus.codesigning.azure.net' }}" \
+            "build.win.azureSignOptions.codeSigningAccountName=${{ vars.AZURE_SIGNING_ACCOUNT || 'knoxlauncher' }}" \
+            "build.win.azureSignOptions.certificateProfileName=${{ vars.AZURE_CERT_PROFILE || 'knoxlauncher' }}"
           npm run build:win -- --publish never
         env:
           AZURE_TENANT_ID: ${{ secrets.AZURE_TENANT_ID }}
