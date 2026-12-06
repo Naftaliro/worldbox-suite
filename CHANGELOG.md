@@ -2,6 +2,20 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## 1.2.4
+
+CoopHost works with Kestrel's Nest too, and guests' cursors are readable on big screens.
+
+### mods
+
+* **CoopHost names the app it's linked to.** the game's link to a co-op app on your own PC now works the same for Kestrel's Nest (the multi-game app) as for WorldBox Studio, and the CoopHost window says which one is connected ("Kestrel's Nest connected, not hosting"). with no app connected it says "No co-op app connected" and names both.
+* **CoopHost: guests' cursors follow the game's window size.** the cursors and name tags guests have in your world were drawn at a fixed pixel size, which made them tiny on 1440p and 4K screens; they now scale with the suite windows.
+* **wording:** SuiteHub's Mod Updates tip, its CoopHost button and CoopHost's settings comments name both apps.
+
+### for the repo
+
+* the mods' build references Unity's UI and image-conversion modules, which some mods used without declaring them.
+
 ## 1.2.3
 
 co-op rebuilt around WorldBox Studio, faster 60x on slow worlds, a one-switch Performance mode, and honest benchmark numbers.

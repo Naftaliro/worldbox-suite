@@ -1,7 +1,7 @@
 {
   "name": "VisualPolish",
   "author": "naftaliro",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "GUID": "dev.3hz.worldbox.visualpolish",
   "description": "Sharper zoom-out detail and a closer zoom-in, distinct kingdom colors and clear borders, lighting presets, day/night and vignette, always-day, F6 photo mode, and WorldBox TV, a camera that follows whatever is most interesting. Panel: F9.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
