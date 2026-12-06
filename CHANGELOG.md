@@ -2,6 +2,12 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## unreleased
+
+### app
+
+* **security:** Electron 44.12.1, with the upstream fixes for Chromium, V8, ANGLE and Skia it brings.
+
 ## 1.2.5
 
 A co-op fix: guests can't pass as the host in chat.
