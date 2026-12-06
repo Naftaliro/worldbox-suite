@@ -2,7 +2,9 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
-## unreleased
+## 1.2.5
+
+A co-op fix: guests can't pass as the host in chat.
 
 ### app
 

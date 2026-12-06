@@ -1,7 +1,7 @@
 {
   "name": "CoopHost",
   "author": "naftaliro",
-  "version": "1.2.4",
+  "version": "1.2.5",
   "GUID": "dev.3hz.worldbox.coophost",
   "description": "Play god together: host from Kestrel's Nest or WorldBox Studio and send friends an invite code; they get a live map of your world and every god power your game has, with permissions you set, all encrypted. Panel: Alt+C.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
