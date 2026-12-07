@@ -190,9 +190,13 @@ describe('mod.json written by NML\'s uploader', () => {
     expect(await hashManagedContent(path.join(g.modsDir, 'CoreScale'))).toBe(before)
   })
 
-  it('an update keeps the Workshop id and the disclosure, and takes the release\'s tags', async () => {
+  it('an update keeps the disclosure, and takes the release\'s tags and Workshop id', async () => {
+    // the release's mod.json carries the real Workshop id (1.2.7+); an id the installed file got
+    // from an upload of its own doesn't override it
+    const releaseId = JSON.parse(repoJson()).steam_id
+    expect(releaseId).toBeGreaterThan(0)
     const merged = JSON.parse(carryOverNmlKeys(repoJson(), nmlJson(3400000002))!)
-    expect(merged.steam_id).toBe(3400000002)
+    expect(merged.steam_id).toBe(releaseId)
     expect(merged.ai_attribution).toBe('not_ai')
     expect(merged.tags).toEqual(JSON.parse(repoJson()).tags)
     expect(merged.version).toBe(JSON.parse(repoJson()).version)
@@ -203,7 +207,7 @@ describe('mod.json written by NML\'s uploader', () => {
     write(path.join(g.modsDir, 'CoreScale', 'Code', 'Main.cs'), '// old version')
     expect(await outdatedSuiteFolders(d)).toEqual(['CoreScale'])
     await installFromBundle(d, ['CoreScale'])
-    expect(JSON.parse(readFileSync(path.join(g.modsDir, 'CoreScale', 'mod.json'), 'utf8')).steam_id).toBe(3400000002)
+    expect(JSON.parse(readFileSync(path.join(g.modsDir, 'CoreScale', 'mod.json'), 'utf8')).steam_id).toBe(releaseId)
     expect(await outdatedSuiteFolders(d)).toEqual([])
   })
 })
