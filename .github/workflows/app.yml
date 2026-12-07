@@ -177,6 +177,31 @@ jobs:
           python3 scripts/build_mods_zip.py --tag "$TAG" --out dist
           cd dist && sha256sum -c WorldBoxSuite-mods-*.zip.sha256
 
+      # The publisher's signature of that checksum file (.sha256.sig), with the Ed25519 release key
+      # Kestrel's Nest uses for its own releases (CHECKSUMS_SIGNING_KEY; its docs/SIGNING.md). An
+      # app that carries the key's public half installs only mods signed by it. Until the secret
+      # is set this only warns, so a release isn't held up
+      - name: Sign the mods checksum
+        env:
+          CHECKSUMS_SIGNING_KEY: ${{ secrets.CHECKSUMS_SIGNING_KEY }}
+        run: |
+          if [ -z "$CHECKSUMS_SIGNING_KEY" ]; then
+            echo "::warning::CHECKSUMS_SIGNING_KEY isn't set, so the mods checksum isn't signed (apps with the release key will not install these mods)"
+            exit 0
+          fi
+          cd dist
+          for f in WorldBoxSuite-mods-*.zip.sha256; do
+            node -e '
+              const c = require("crypto"), fs = require("fs")
+              const k = c.createPrivateKey(process.env.CHECKSUMS_SIGNING_KEY)
+              if (k.asymmetricKeyType !== "ed25519") throw new Error("CHECKSUMS_SIGNING_KEY is not an Ed25519 key")
+              const data = fs.readFileSync(process.argv[1]), pub = c.createPublicKey(k), sig = c.sign(null, data, k)
+              if (!c.verify(null, data, pub, sig)) throw new Error("the new signature does not check out")
+              fs.writeFileSync(process.argv[2], sig.toString("base64") + "\n")
+              console.log(`signed ${process.argv[1]} with the key ${pub.export({ format: "jwk" }).x}`)
+            ' "$f" "$f.sig"
+          done
+
       - name: Create draft release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -187,7 +212,7 @@ jobs:
           **Windows:** download `WorldBox-Studio-Setup-*.exe` and run it (no admin needed). It keeps itself up to date. The `-win.zip` is the portable version.
           **macOS:** the `.dmg` for your Mac (`arm64` for Apple silicon, `x64` for Intel). It isn't notarized yet, so right-click the app and choose Open the first time.
           **Linux:** the `.AppImage` (updates itself) or the `.deb`.
-          **Just the mods:** `WorldBoxSuite-mods-*.zip` has the suite mods on their own (`mods/` and `expansions/`), with its sha256 in the `.sha256` file next to it.
+          **Just the mods:** `WorldBoxSuite-mods-*.zip` has the suite mods on their own (`mods/` and `expansions/`), with its sha256 in the `.sha256` file next to it (and, once the release key is set up, that file's signature in the `.sig`).
           NOTES
           if [ "$SIGNED" = "true" ]; then
             echo "Built by GitHub Actions from this tag. The Windows files are signed by Mitchell Berg with Microsoft Artifact Signing, and the app checks that signature before installing an update." >> notes.md
