@@ -2,6 +2,15 @@
 
 all notable changes to worldbox-suite. the app (WorldBox Studio) and every mod in the pack share one version number.
 
+## 1.2.7
+
+A release-signing update: nothing changes in the mods or the app.
+
+* **release:** the mods pack's checksum is now signed with the publisher's release key
+  (`WorldBoxSuite-mods-<version>.zip.sha256.sig`), so Kestrel's Nest can tell the pack really
+  comes from this project before it installs it.
+* **mods:** every mod.json carries its Steam Workshop id.
+
 ## 1.2.6
 
 A security update for the app: a newer Electron.

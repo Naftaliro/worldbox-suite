@@ -1,7 +1,7 @@
 {
   "name": "SuiteHub",
   "author": "naftaliro",
-  "version": "1.2.6",
+  "version": "1.2.7",
   "GUID": "dev.3hz.worldbox.suitehub",
   "description": "Two power-bar tabs for the suite mods you have installed, a live war ticker, a war & diplomacy monitor with a jump-to-battle button, and an in-game multi-continent world builder. Works alone; each suite mod adds its own buttons. F2 to F5.",
   "RepoUrl": "https://github.com/naftaliro/worldbox-suite",
